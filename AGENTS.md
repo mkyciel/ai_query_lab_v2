@@ -1,27 +1,24 @@
-# ai_query_lab 项目协作约定
+# ai_query_lab_v2 项目协作约定
 
-## 项目定位（最高优先级）
-- 本项目是面向数据产品经理的**本地借贷 AI 问数练手实验室**。
-- **第一目标**：帮助用户彻底讲清楚并实操理解语义层、本体（Ontology）、虚拟知识图谱（OBDA）、RAG、Agent 与评测各自解决什么问题（可用于简历与面试）；**第二目标**才是把代码做出来，最终形成一个可对外发布或者可发布到github的作品供面试演示使用。
-- **技术小白友好原则**：用户是技术小白（非工程师），凡是 Agent 能代劳的工程配置、脚本执行、环境排查和命令运行都由 Agent 主动做好；只有涉及私钥/账号等 Agent 实在无法代劳的操作，才提供零门槛、一步一步的保姆级教程。
-- 每个关键设计决策都必须能用业务语言解释；重要阶段收尾时，整理简明学习笔记并提出 2–3 个面试式追问。
+## 项目定位与目标
+- 本仓库是 `ai_query_lab` 的 **v2.0 演进版**（原 v1.0 仓库冻结归档，严禁修改）。
+- 目标：在更接近真实企业数仓（20 表、300+ 字段、24 个月、40+ 指标、口径冲突、拉链表与数据质量问题）和严格隔离的盲测集上，客观量化指标语义层（L1）、本体 OBDA（L2）、混合 RAG（L3）、护栏（L4）、Agent 编排（L5）各自的边际贡献与代价。
+- 用户是数据产品经理（非工程师），沟通须用通俗业务语言解释关键取舍。
+
+## 测试集隔离红线（最高优先级，Gemini 与 Codex 均须严格遵守）
+- 严禁读取、列举或引用桌面交接目录 `/Users/xgz/Desktop/ai_query_lab_v2_claude_handoff/` 中的任何外部测试集文件（仅允许在 Phase A 结束时一次性向该目录写入出题方交付文档）。
+- 外部测试集不得进入本仓库；评测脚本跑测试集时严禁把题目原文和标准 SQL 写入报告、Excel、`eval_history.json` 或 `logs/llm_calls/`。
+- 严禁在任何代码、正则或配置中为特定考题编写题号、单题关键词或特定数值特判。
+- 仅面向出题方的「埋入事件说明」严禁提交到本仓库。
 
 ## 技术栈与核心目录
-- Python 3 + SQLite 与本地实验台（`src/app.py`、`src/web/index.html`）。
-- `data/business/lending.db`：4 张模拟借贷表（`user`、`credit_application`、`loan_application`、`repayment_plan`）。
-- `data/platform/`：指标注册表、本体、OBDA 映射、SHACL 约束与模型配置。`knowledge/` 预留给 Phase 3。
-- `src/`：指标语义层、OBDA、问数管线、审计、评测与 Web 服务。
-- `eval/`：固定评测基准和历史索引。`eval/runs/` 存放报告与核验表。
-- `logs/llm_calls/`：仅保留在本地的模型调用记录。`docs/` 存放数据口径、路线图与学习笔记。
-
-## 业务与安全红线
-- **确定性闸门**：模型负责意图理解、查询生成与解释，绝不凭空编造数字，绝不绕过本地校验/SQL 防火墙直接执行未受控 SQL。
-- **数据边界**：全程仅使用本地模拟数据，不引入真实业务数据，不打印或提交 API Key / Token。
-- **评测诚信**：不得为迁就规则或模型而篡改评测题集；失败用例必须如实记录原因。
+- Python 3 + SQLite + 本地 Web 实验台（`src/app.py`、`src/web/index.html`）。
+- `data/business/lending.db`：v1 冻结库（保留供 Phase B 基线对比与存量单测）；`data/business/lending_v2.db`：v2 24 个月仿真数仓（2025-01-01 至 2026-12-31，`as_of=2027-01-15`）。
+- `data/platform/`：指标库、本体、OBDA 映射、知识手册、护栏与模型配置（`.env` 与 `model_provider.json` 严禁入库）。
+- `tools/`：`generate_lending_data.py`、`generate_lending_data_v2.py`、`verify_v2_data_and_metrics.py` 等数据与校验工具。
+- `docs/`：`data_dictionary_v2.md`、`business_glossary_v2.md` 等业务资产文档。
 
 ## 常用验证命令
-- 本体与数据库校验用 `python3 src/validate_ontology.py`。
-- 基准校验用 `python3 src/baseline_text2sql.py --verify-ground-truth`。
-- 评测总览更新用 `python3 tools/update_eval_overview.py`。
-- 单元测试用 `python3 -m unittest discover -s tests -v`。
-- 启动本地实验台用 `python3 src/app.py`。
+- 存量单测与 v2 单测：`python3 -m unittest discover -s tests -v`
+- v2 数据与 40+ 指标全量核验：`python3 tools/verify_v2_data_and_metrics.py`
+- 本体与 SHACL 校验：`python3 src/validate_ontology.py`
