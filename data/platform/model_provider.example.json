@@ -1,0 +1,7 @@
+{
+  "provider": "openai_compatible",
+  "base_url": "https://your-provider.example.com/v1",
+  "model": "your-cheap-model",
+  "api_key_env": "AI_QUERY_LAB_API_KEY",
+  "timeout_seconds": 45
+}

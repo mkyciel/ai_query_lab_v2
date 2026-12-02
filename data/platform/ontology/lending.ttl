@@ -1,0 +1,341 @@
+@prefix lend: <https://example.org/ai-query-lab/lending#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix schema: <https://schema.org/> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+
+lend:Ontology a owl:Ontology ;
+    rdfs:label "借贷业务本体"@zh .
+
+lend:cardinality a owl:AnnotationProperty .
+lend:isSensitive a owl:AnnotationProperty .
+
+lend:User a owl:Class ;
+    rdfs:label "用户"@zh ;
+    rdfs:comment "一条记录代表一位注册用户。"@zh ;
+    rdfs:subClassOf schema:Person .
+
+lend:CreditApplication a owl:Class ;
+    rdfs:label "授信申请"@zh ;
+    rdfs:comment "一条记录代表一次授信申请与审批。"@zh ;
+    rdfs:subClassOf schema:LoanOrCredit .
+
+lend:LoanApplication a owl:Class ;
+    rdfs:label "借款申请"@zh ;
+    rdfs:comment "一条记录代表一次借款申请或额度支用。"@zh ;
+    rdfs:subClassOf schema:FinancialProduct .
+
+lend:RepaymentPlan a owl:Class ;
+    rdfs:label "还款计划"@zh ;
+    rdfs:comment "一条记录代表一笔借款的一期还款计划。"@zh ;
+    rdfs:subClassOf schema:Schedule .
+
+lend:User owl:disjointWith lend:CreditApplication .
+lend:User owl:disjointWith lend:LoanApplication .
+lend:User owl:disjointWith lend:RepaymentPlan .
+lend:CreditApplication owl:disjointWith lend:LoanApplication .
+lend:CreditApplication owl:disjointWith lend:RepaymentPlan .
+lend:LoanApplication owl:disjointWith lend:RepaymentPlan .
+
+lend:hasCreditApplication a owl:ObjectProperty ;
+    rdfs:domain lend:User ;
+    rdfs:range lend:CreditApplication ;
+    owl:inverseOf lend:creditApplicant ;
+    lend:cardinality "1:N" ;
+    rdfs:label "发起授信"@zh ;
+    rdfs:comment "一位用户可提交多笔授信申请。"@zh .
+lend:creditApplicant a owl:ObjectProperty ;
+    rdfs:domain lend:CreditApplication ;
+    rdfs:range lend:User ;
+    owl:inverseOf lend:hasCreditApplication ;
+    lend:cardinality "N:1" ;
+    rdfs:label "授信申请人"@zh ;
+    rdfs:comment "每条授信申请记录关联一条用户记录。"@zh .
+
+lend:enablesLoan a owl:ObjectProperty ;
+    rdfs:domain lend:CreditApplication ;
+    rdfs:range lend:LoanApplication ;
+    owl:inverseOf lend:enabledByCredit ;
+    lend:cardinality "1:N" ;
+    rdfs:label "授信对应借款"@zh ;
+    rdfs:comment "一笔授信可对应多笔借款。"@zh .
+lend:enabledByCredit a owl:ObjectProperty ;
+    rdfs:domain lend:LoanApplication ;
+    rdfs:range lend:CreditApplication ;
+    owl:inverseOf lend:enablesLoan ;
+    lend:cardinality "N:1" ;
+    rdfs:label "对应授信"@zh ;
+    rdfs:comment "每条借款申请记录关联一条授信申请记录。"@zh .
+
+lend:hasRepaymentPlan a owl:ObjectProperty ;
+    rdfs:domain lend:LoanApplication ;
+    rdfs:range lend:RepaymentPlan ;
+    owl:inverseOf lend:scheduledForLoan ;
+    lend:cardinality "1:N" ;
+    rdfs:label "包含还款计划"@zh ;
+    rdfs:comment "一笔借款可有多期还款计划。"@zh .
+lend:scheduledForLoan a owl:ObjectProperty ;
+    rdfs:domain lend:RepaymentPlan ;
+    rdfs:range lend:LoanApplication ;
+    owl:inverseOf lend:hasRepaymentPlan ;
+    lend:cardinality "N:1" ;
+    rdfs:label "所属借款"@zh ;
+    rdfs:comment "每条还款计划记录关联一条借款申请记录。"@zh .
+
+lend:hasLoanApplication a owl:ObjectProperty ;
+    rdfs:domain lend:User ;
+    rdfs:range lend:LoanApplication ;
+    owl:inverseOf lend:loanApplicant ;
+    lend:cardinality "1:N" ;
+    rdfs:label "发起借款"@zh ;
+    rdfs:comment "一位用户可提交多笔借款申请，借款表直接保存用户外键。"@zh .
+lend:loanApplicant a owl:ObjectProperty ;
+    rdfs:domain lend:LoanApplication ;
+    rdfs:range lend:User ;
+    owl:inverseOf lend:hasLoanApplication ;
+    lend:cardinality "N:1" ;
+    rdfs:label "借款申请人"@zh ;
+    rdfs:comment "每条借款申请记录关联一条用户记录。"@zh .
+
+lend:user_id a owl:DatatypeProperty ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( lend:User lend:CreditApplication lend:LoanApplication ) ] ;
+    rdfs:range xsd:string ;
+    rdfs:label "用户标识"@zh ;
+    rdfs:comment "用户主键。授信申请与借款申请表中的同名列是指向用户的外键。 授信申请人对应的 user.user_id 外键。 借款人对应的 user.user_id 外键。"@zh .
+
+lend:register_time a owl:DatatypeProperty ;
+    rdfs:domain lend:User ;
+    rdfs:range xsd:dateTime ;
+    rdfs:label "注册时间"@zh ;
+    rdfs:comment "用户完成注册的时间。用于注册队列。"@zh .
+
+lend:gender a owl:DatatypeProperty ;
+    rdfs:domain lend:User ;
+    rdfs:range xsd:string ;
+    rdfs:label "性别"@zh ;
+    rdfs:comment "用户登记性别。 合法存储值（大小写敏感）：male、female、unknown。"@zh .
+
+lend:age a owl:DatatypeProperty ;
+    rdfs:domain lend:User ;
+    rdfs:range xsd:integer ;
+    rdfs:label "年龄"@zh ;
+    rdfs:comment "用户登记年龄，单位为岁。"@zh .
+
+lend:city_level a owl:DatatypeProperty ;
+    rdfs:domain lend:User ;
+    rdfs:range xsd:string ;
+    rdfs:label "城市等级"@zh ;
+    rdfs:comment "用户所在城市分层。 合法存储值（大小写敏感）：first、second、third、other。"@zh .
+
+lend:region a owl:DatatypeProperty ;
+    rdfs:domain lend:User ;
+    rdfs:range xsd:string ;
+    rdfs:label "大区"@zh ;
+    rdfs:comment "用户所在大区。 合法存储值（大小写敏感）：east_china、north_china、south_china、west_china。"@zh .
+
+lend:register_channel a owl:DatatypeProperty ;
+    rdfs:domain lend:User ;
+    rdfs:range xsd:string ;
+    rdfs:label "注册渠道"@zh ;
+    rdfs:comment "user.channel 记录用户从哪个渠道注册，粒度是用户。 合法存储值（大小写敏感）：organic、app、partner、telemarketing。"@zh .
+
+lend:risk_level a owl:DatatypeProperty ;
+    rdfs:domain lend:User ;
+    rdfs:range xsd:string ;
+    rdfs:label "注册风险等级"@zh ;
+    rdfs:comment "用户注册时的初始风险分层，时点为注册。 合法存储值（大小写敏感）：A、B、C、D。"@zh .
+
+lend:phone_masked a owl:DatatypeProperty ;
+    rdfs:domain lend:User ;
+    rdfs:range xsd:string ;
+    rdfs:label "脱敏手机号"@zh ;
+    rdfs:comment "模拟脱敏手机号，属于敏感属性，受只读问数防火墙保护。"@zh ;
+    lend:isSensitive true .
+
+lend:credit_apply_id a owl:DatatypeProperty ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( lend:CreditApplication lend:LoanApplication ) ] ;
+    rdfs:range xsd:string ;
+    rdfs:label "授信申请标识"@zh ;
+    rdfs:comment "授信主键，借款表中的同名列是所支用授信的外键。 借款所支用的 credit_application.credit_apply_id 外键。"@zh .
+
+lend:credit_channel a owl:DatatypeProperty ;
+    rdfs:domain lend:CreditApplication ;
+    rdfs:range xsd:string ;
+    rdfs:label "授信动作渠道"@zh ;
+    rdfs:comment "credit_application.channel 记录发起授信申请的渠道，粒度是授信申请。 合法存储值（大小写敏感）：app、h5、mini_program、partner_api。"@zh .
+
+lend:product_type a owl:DatatypeProperty ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( lend:CreditApplication lend:LoanApplication ) ] ;
+    rdfs:range xsd:string ;
+    rdfs:label "产品类型"@zh ;
+    rdfs:comment "申请选择的产品类型。 借款所选产品类型。 合法存储值（大小写敏感）：cash_loan、installment、credit_line。"@zh .
+
+lend:credit_apply_time a owl:DatatypeProperty ;
+    rdfs:domain lend:CreditApplication ;
+    rdfs:range xsd:dateTime ;
+    rdfs:label "授信申请时间"@zh ;
+    rdfs:comment "credit_application.apply_time 为提交授信申请的时间，用于申请数与申请队列通过率。"@zh .
+
+lend:apply_amount a owl:DatatypeProperty ;
+    rdfs:domain lend:CreditApplication ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "申请授信额度"@zh ;
+    rdfs:comment "用户申请的授信额度，单位为元。"@zh .
+
+lend:approved_amount a owl:DatatypeProperty ;
+    rdfs:domain lend:CreditApplication ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "获批额度"@zh ;
+    rdfs:comment "审批通过的授信额度，单位为元。拒绝或待审批时记 0。"@zh .
+
+lend:credit_status a owl:DatatypeProperty ;
+    rdfs:domain lend:CreditApplication ;
+    rdfs:range xsd:string ;
+    rdfs:label "授信状态"@zh ;
+    rdfs:comment "待审批记录尚未形成审批结论，授信通过率分母只含通过与拒绝。 合法存储值（大小写敏感）：approved、rejected、pending。"@zh .
+
+lend:risk_grade a owl:DatatypeProperty ;
+    rdfs:domain lend:CreditApplication ;
+    rdfs:range xsd:string ;
+    rdfs:label "授信风险等级"@zh ;
+    rdfs:comment "授信评审时的风险等级，时点为授信评审。 合法存储值（大小写敏感）：A、B、C、D。"@zh .
+
+lend:reject_reason a owl:DatatypeProperty ;
+    rdfs:domain lend:CreditApplication ;
+    rdfs:range xsd:string ;
+    rdfs:label "授信拒绝原因"@zh ;
+    rdfs:comment "未获批的原因，可能为空。"@zh .
+
+lend:decision_time a owl:DatatypeProperty ;
+    rdfs:domain lend:CreditApplication ;
+    rdfs:range xsd:dateTime ;
+    rdfs:label "审批决策时间"@zh ;
+    rdfs:comment "授信审批决策时点，用于审批发生期的获批额度统计。状态是否形成结论由 credit_status 决定。"@zh .
+
+lend:loan_apply_id a owl:DatatypeProperty ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( lend:LoanApplication lend:RepaymentPlan ) ] ;
+    rdfs:range xsd:string ;
+    rdfs:label "借款申请标识"@zh ;
+    rdfs:comment "借款主键，还款计划中的同名列是所属借款的外键。 还款计划所属借款的 loan_application.loan_apply_id 外键。"@zh .
+
+lend:loan_channel a owl:DatatypeProperty ;
+    rdfs:domain lend:LoanApplication ;
+    rdfs:range xsd:string ;
+    rdfs:label "借款动作渠道"@zh ;
+    rdfs:comment "loan_application.channel 记录发起借款或支用的渠道，粒度是借款申请。 合法存储值（大小写敏感）：app、h5、mini_program、partner_api。"@zh .
+
+lend:loan_apply_time a owl:DatatypeProperty ;
+    rdfs:domain lend:LoanApplication ;
+    rdfs:range xsd:dateTime ;
+    rdfs:label "借款申请时间"@zh ;
+    rdfs:comment "loan_application.apply_time 为提交借款申请的时间，用于借款申请队列。"@zh .
+
+lend:loan_amount a owl:DatatypeProperty ;
+    rdfs:domain lend:LoanApplication ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "申请借款金额"@zh ;
+    rdfs:comment "用户申请的借款金额，单位为元。"@zh .
+
+lend:term_months a owl:DatatypeProperty ;
+    rdfs:domain lend:LoanApplication ;
+    rdfs:range xsd:integer ;
+    rdfs:label "借款期限"@zh ;
+    rdfs:comment "合同期限，单位为月。 合法存储值（大小写敏感）：3、6、9、12。"@zh .
+
+lend:annual_interest_rate a owl:DatatypeProperty ;
+    rdfs:domain lend:LoanApplication ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "年化利率"@zh ;
+    rdfs:comment "以比值存储，0.18 表示 18%。"@zh .
+
+lend:loan_status a owl:DatatypeProperty ;
+    rdfs:domain lend:LoanApplication ;
+    rdfs:range xsd:string ;
+    rdfs:label "借款状态"@zh ;
+    rdfs:comment "通过、拒绝、取消或已实际放款。 合法存储值（大小写敏感）：approved、rejected、cancelled、disbursed。"@zh .
+
+lend:disbursement_time a owl:DatatypeProperty ;
+    rdfs:domain lend:LoanApplication ;
+    rdfs:range xsd:dateTime ;
+    rdfs:label "实际放款时间"@zh ;
+    rdfs:comment "实际放款发生时点，未放款时为空。区分申请队列和放款发生期。"@zh .
+
+lend:disbursed_amount a owl:DatatypeProperty ;
+    rdfs:domain lend:LoanApplication ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "实际放款本金"@zh ;
+    rdfs:comment "实际放款本金，单位为元，服务费单独统计。未放款时记 0。"@zh .
+
+lend:service_fee a owl:DatatypeProperty ;
+    rdfs:domain lend:LoanApplication ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "放款服务费"@zh ;
+    rdfs:comment "放款时产生的服务费，单位为元。"@zh .
+
+lend:repayment_id a owl:DatatypeProperty ;
+    rdfs:domain lend:RepaymentPlan ;
+    rdfs:range xsd:string ;
+    rdfs:label "还款计划标识"@zh ;
+    rdfs:comment "单期还款计划主键。"@zh .
+
+lend:installment_no a owl:DatatypeProperty ;
+    rdfs:domain lend:RepaymentPlan ;
+    rdfs:range xsd:integer ;
+    rdfs:label "还款期次"@zh ;
+    rdfs:comment "从 1 开始编号。"@zh .
+
+lend:due_date a owl:DatatypeProperty ;
+    rdfs:domain lend:RepaymentPlan ;
+    rdfs:range xsd:date ;
+    rdfs:label "应还日期"@zh ;
+    rdfs:comment "合同约定应还日期。日初口径以严格早于快照日作为已到期。"@zh .
+
+lend:principal_due a owl:DatatypeProperty ;
+    rdfs:domain lend:RepaymentPlan ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "应还本金"@zh ;
+    rdfs:comment "本期应还本金，单位为元。"@zh .
+
+lend:interest_due a owl:DatatypeProperty ;
+    rdfs:domain lend:RepaymentPlan ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "应还利息"@zh ;
+    rdfs:comment "本期应还利息，单位为元。"@zh .
+
+lend:total_due a owl:DatatypeProperty ;
+    rdfs:domain lend:RepaymentPlan ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "应还总额"@zh ;
+    rdfs:comment "本期应还本金与利息之和，单位为元。"@zh .
+
+lend:paid_date a owl:DatatypeProperty ;
+    rdfs:domain lend:RepaymentPlan ;
+    rdfs:range xsd:date ;
+    rdfs:label "实际还款日期"@zh ;
+    rdfs:comment "实际结清日期，未还时为空。快照计入实际还款日期不晚于快照日的还款。"@zh .
+
+lend:paid_principal a owl:DatatypeProperty ;
+    rdfs:domain lend:RepaymentPlan ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "已还本金"@zh ;
+    rdfs:comment "本期实际已还本金，单位为元。"@zh .
+
+lend:paid_interest a owl:DatatypeProperty ;
+    rdfs:domain lend:RepaymentPlan ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "已还利息"@zh ;
+    rdfs:comment "本期实际已还利息，单位为元。"@zh .
+
+lend:repayment_status a owl:DatatypeProperty ;
+    rdfs:domain lend:RepaymentPlan ;
+    rdfs:range xsd:string ;
+    rdfs:label "还款状态"@zh ;
+    rdfs:comment "paid 表示已还（可能逾期后还清），overdue 表示当前逾期未还，unpaid 表示快照下尚未到期且未还。 合法存储值（大小写敏感）：paid、unpaid、overdue。"@zh .
+
+lend:overdue_days a owl:DatatypeProperty ;
+    rdfs:domain lend:RepaymentPlan ;
+    rdfs:range xsd:integer ;
+    rdfs:label "逾期天数"@zh ;
+    rdfs:comment "已还按实际还款日期减应还日期；未还按快照日减应还日期。提前或按期还款以及尚未到期均记 0。"@zh .

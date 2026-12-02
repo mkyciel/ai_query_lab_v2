@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "questions": [
+    {"id": "R01", "query": "为什么计算授信通过率时分母不能包含 pending 状态的记录？", "relevant_doc_ids": ["DOC-1.1"]},
+    {"id": "R02", "query": "进件还在排队等结果，算审核成功占比时要把这些单子放进去吗？", "relevant_doc_ids": ["DOC-1.1"]},
+    {"id": "R03", "query": "同叫 channel 的三个字段分别代表什么？报表里的放款渠道默认看哪个？", "relevant_doc_ids": ["DOC-1.2"]},
+    {"id": "R04", "query": "拉新入口、进件入口和提款入口在报表里怎么区分？", "relevant_doc_ids": ["DOC-1.2"]},
+    {"id": "R05", "query": "一笔授信允许拆成多笔借款吗？关联借款时怎样避免重复汇总授信额度？", "relevant_doc_ids": ["DOC-1.3"]},
+    {"id": "R06", "query": "一张批单能分几回提款？明细摊开后额度怎么避免翻倍？", "relevant_doc_ids": ["DOC-1.3"]},
+    {"id": "R07", "query": "2025年3月提交的借款申请总金额与实际放款总金额相差多少？业务上为什么会有差额？", "relevant_doc_ids": ["DOC-1.4"]},
+    {"id": "R08", "query": "客户填的和钱到卡不一致，撤件、卡在出款环节的单子怎么算？", "relevant_doc_ids": ["DOC-1.4"]},
+    {"id": "R09", "query": "合同本金里包不包平台收取的手续费？要怎么按半年加总这笔收费？", "relevant_doc_ids": ["DOC-1.5"]},
+    {"id": "R10", "query": "账单还没到缴款日会拖低拖欠比例吗？补交过的又怎么算？", "relevant_doc_ids": ["DOC-1.6"]},
+    {"id": "R11", "query": "开户打标和审单打标能充当到账当日的客群评级吗？", "relevant_doc_ids": ["DOC-1.7"]},
+    {"id": "R12", "query": "有星号的联系方式可以带走吗？能直接动底表或算下月会发多少吗？", "relevant_doc_ids": ["DOC-1.8"]}
+  ]
+}

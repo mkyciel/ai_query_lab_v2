@@ -1,0 +1,421 @@
+{
+  "namespace": "https://example.org/ai-query-lab/lending#",
+  "classes": {
+    "User": {
+      "table": "user",
+      "primary_key": "user_id",
+      "attributes": {
+        "user_id": {
+          "column": "user_id"
+        },
+        "register_time": {
+          "column": "register_time"
+        },
+        "gender": {
+          "column": "gender",
+          "enum": "gender"
+        },
+        "age": {
+          "column": "age"
+        },
+        "city_level": {
+          "column": "city_level",
+          "enum": "city_level"
+        },
+        "region": {
+          "column": "region",
+          "enum": "region"
+        },
+        "register_channel": {
+          "column": "channel",
+          "enum": "register_channel"
+        },
+        "risk_level": {
+          "column": "risk_level",
+          "enum": "risk"
+        },
+        "phone_masked": {
+          "column": "phone_masked"
+        }
+      }
+    },
+    "CreditApplication": {
+      "table": "credit_application",
+      "primary_key": "credit_apply_id",
+      "attributes": {
+        "credit_apply_id": {
+          "column": "credit_apply_id"
+        },
+        "user_id": {
+          "column": "user_id"
+        },
+        "credit_channel": {
+          "column": "channel",
+          "enum": "action_channel"
+        },
+        "product_type": {
+          "column": "product_type",
+          "enum": "product_type"
+        },
+        "credit_apply_time": {
+          "column": "apply_time"
+        },
+        "apply_amount": {
+          "column": "apply_amount"
+        },
+        "approved_amount": {
+          "column": "approved_amount"
+        },
+        "credit_status": {
+          "column": "credit_status",
+          "enum": "credit_status"
+        },
+        "risk_grade": {
+          "column": "risk_grade",
+          "enum": "risk"
+        },
+        "reject_reason": {
+          "column": "reject_reason"
+        },
+        "decision_time": {
+          "column": "decision_time"
+        }
+      }
+    },
+    "LoanApplication": {
+      "table": "loan_application",
+      "primary_key": "loan_apply_id",
+      "attributes": {
+        "loan_apply_id": {
+          "column": "loan_apply_id"
+        },
+        "user_id": {
+          "column": "user_id"
+        },
+        "credit_apply_id": {
+          "column": "credit_apply_id"
+        },
+        "loan_channel": {
+          "column": "channel",
+          "enum": "action_channel"
+        },
+        "product_type": {
+          "column": "product_type",
+          "enum": "product_type"
+        },
+        "loan_apply_time": {
+          "column": "apply_time"
+        },
+        "loan_amount": {
+          "column": "loan_amount"
+        },
+        "term_months": {
+          "column": "term_months",
+          "enum": "term_months"
+        },
+        "annual_interest_rate": {
+          "column": "annual_interest_rate"
+        },
+        "loan_status": {
+          "column": "loan_status",
+          "enum": "loan_status"
+        },
+        "disbursement_time": {
+          "column": "disbursement_time"
+        },
+        "disbursed_amount": {
+          "column": "disbursed_amount"
+        },
+        "service_fee": {
+          "column": "service_fee"
+        }
+      }
+    },
+    "RepaymentPlan": {
+      "table": "repayment_plan",
+      "primary_key": "repayment_id",
+      "attributes": {
+        "repayment_id": {
+          "column": "repayment_id"
+        },
+        "loan_apply_id": {
+          "column": "loan_apply_id"
+        },
+        "installment_no": {
+          "column": "installment_no"
+        },
+        "due_date": {
+          "column": "due_date"
+        },
+        "principal_due": {
+          "column": "principal_due"
+        },
+        "interest_due": {
+          "column": "interest_due"
+        },
+        "total_due": {
+          "column": "total_due"
+        },
+        "paid_date": {
+          "column": "paid_date"
+        },
+        "paid_principal": {
+          "column": "paid_principal"
+        },
+        "paid_interest": {
+          "column": "paid_interest"
+        },
+        "repayment_status": {
+          "column": "repayment_status",
+          "enum": "repayment_status"
+        },
+        "overdue_days": {
+          "column": "overdue_days"
+        }
+      }
+    }
+  },
+  "relationships": {
+    "hasCreditApplication": {
+      "from_class": "User",
+      "from_column": "user_id",
+      "to_class": "CreditApplication",
+      "to_column": "user_id",
+      "cardinality": "1:N",
+      "inverse": "creditApplicant"
+    },
+    "creditApplicant": {
+      "from_class": "CreditApplication",
+      "from_column": "user_id",
+      "to_class": "User",
+      "to_column": "user_id",
+      "cardinality": "N:1",
+      "inverse": "hasCreditApplication"
+    },
+    "enablesLoan": {
+      "from_class": "CreditApplication",
+      "from_column": "credit_apply_id",
+      "to_class": "LoanApplication",
+      "to_column": "credit_apply_id",
+      "cardinality": "1:N",
+      "inverse": "enabledByCredit"
+    },
+    "enabledByCredit": {
+      "from_class": "LoanApplication",
+      "from_column": "credit_apply_id",
+      "to_class": "CreditApplication",
+      "to_column": "credit_apply_id",
+      "cardinality": "N:1",
+      "inverse": "enablesLoan"
+    },
+    "hasRepaymentPlan": {
+      "from_class": "LoanApplication",
+      "from_column": "loan_apply_id",
+      "to_class": "RepaymentPlan",
+      "to_column": "loan_apply_id",
+      "cardinality": "1:N",
+      "inverse": "scheduledForLoan"
+    },
+    "scheduledForLoan": {
+      "from_class": "RepaymentPlan",
+      "from_column": "loan_apply_id",
+      "to_class": "LoanApplication",
+      "to_column": "loan_apply_id",
+      "cardinality": "N:1",
+      "inverse": "hasRepaymentPlan"
+    },
+    "hasLoanApplication": {
+      "from_class": "User",
+      "from_column": "user_id",
+      "to_class": "LoanApplication",
+      "to_column": "user_id",
+      "cardinality": "1:N",
+      "inverse": "loanApplicant"
+    },
+    "loanApplicant": {
+      "from_class": "LoanApplication",
+      "from_column": "user_id",
+      "to_class": "User",
+      "to_column": "user_id",
+      "cardinality": "N:1",
+      "inverse": "hasLoanApplication"
+    }
+  },
+  "enum_aliases": {
+    "gender": {
+      "male": [
+        "男"
+      ],
+      "female": [
+        "女"
+      ],
+      "unknown": [
+        "未知"
+      ]
+    },
+    "city_level": {
+      "first": [
+        "一线",
+        "一线城市"
+      ],
+      "second": [
+        "二线",
+        "二线城市"
+      ],
+      "third": [
+        "三线",
+        "三线城市"
+      ],
+      "other": [
+        "其他",
+        "其他城市"
+      ]
+    },
+    "region": {
+      "east_china": [
+        "华东",
+        "华东区"
+      ],
+      "north_china": [
+        "华北",
+        "华北区"
+      ],
+      "south_china": [
+        "华南",
+        "华南区"
+      ],
+      "west_china": [
+        "华西",
+        "华西区"
+      ]
+    },
+    "register_channel": {
+      "organic": [
+        "自然流量",
+        "自然"
+      ],
+      "app": [
+        "应用"
+      ],
+      "partner": [
+        "合作方"
+      ],
+      "telemarketing": [
+        "电销"
+      ]
+    },
+    "action_channel": {
+      "app": [
+        "应用"
+      ],
+      "h5": [
+        "网页"
+      ],
+      "mini_program": [
+        "小程序"
+      ],
+      "partner_api": [
+        "合作方接口"
+      ]
+    },
+    "risk": {
+      "A": [
+        "A级",
+        "A级风险"
+      ],
+      "B": [
+        "B级",
+        "B级风险"
+      ],
+      "C": [
+        "C级",
+        "C级风险"
+      ],
+      "D": [
+        "D级",
+        "D级风险"
+      ]
+    },
+    "product_type": {
+      "cash_loan": [
+        "现金贷"
+      ],
+      "installment": [
+        "分期消费",
+        "消费分期"
+      ],
+      "credit_line": [
+        "循环额度"
+      ]
+    },
+    "credit_status": {
+      "approved": [
+        "通过",
+        "获批",
+        "审批通过"
+      ],
+      "rejected": [
+        "拒绝",
+        "拒批"
+      ],
+      "pending": [
+        "待审批",
+        "待审核"
+      ]
+    },
+    "loan_status": {
+      "approved": [
+        "通过",
+        "已通过",
+        "待放款"
+      ],
+      "rejected": [
+        "拒绝",
+        "拒贷"
+      ],
+      "cancelled": [
+        "取消",
+        "已取消"
+      ],
+      "disbursed": [
+        "已放款",
+        "实际放款",
+        "成功放款",
+        "下款"
+      ]
+    },
+    "repayment_status": {
+      "paid": [
+        "已还",
+        "已还清"
+      ],
+      "unpaid": [
+        "未还",
+        "未到期"
+      ],
+      "overdue": [
+        "逾期",
+        "逾期未还"
+      ]
+    },
+    "term_months": {
+      "3": [
+        "3个月",
+        "3月"
+      ],
+      "6": [
+        "6个月",
+        "6月"
+      ],
+      "9": [
+        "9个月",
+        "9月"
+      ],
+      "12": [
+        "12个月",
+        "12月"
+      ]
+    }
+  },
+  "r2rml_example": "@prefix rr: <http://www.w3.org/ns/r2rml#> .\n@prefix lend: <https://example.org/ai-query-lab/lending#> .\n\n<#CreditApplicationMap> a rr:TriplesMap ;\n    rr:logicalTable [ rr:tableName \"credit_application\" ] ;\n    rr:subjectMap [ rr:template \"https://example.org/ai-query-lab/credit/{credit_apply_id}\" ;\n                    rr:class lend:CreditApplication ] ;\n    rr:predicateObjectMap [ rr:predicate lend:approved_amount ;\n                            rr:objectMap [ rr:column \"approved_amount\" ] ] .\n\n<#LoanApplicationMap> a rr:TriplesMap ;\n    rr:logicalTable [ rr:tableName \"loan_application\" ] ;\n    rr:subjectMap [ rr:template \"https://example.org/ai-query-lab/loan/{loan_apply_id}\" ;\n                    rr:class lend:LoanApplication ] ;\n    rr:predicateObjectMap [\n        rr:predicate lend:enabledByCredit ;\n        rr:objectMap [\n            rr:parentTriplesMap <#CreditApplicationMap> ;\n            rr:joinCondition [ rr:child \"credit_apply_id\" ; rr:parent \"credit_apply_id\" ]\n        ]\n    ] ."
+}

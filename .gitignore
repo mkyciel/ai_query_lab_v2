@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.DS_Store
+.env
+data/platform/model_provider.json
+logs/llm_calls/*.jsonl

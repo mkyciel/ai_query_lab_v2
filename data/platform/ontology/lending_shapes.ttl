@@ -1,0 +1,170 @@
+@prefix lend: <https://example.org/ai-query-lab/lending#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+lend:UserShape a sh:NodeShape ;
+    sh:targetClass lend:User ;
+    sh:property lend:UserKey, lend:User_gender, lend:User_city_level, lend:User_region, lend:User_register_channel, lend:User_risk_level .
+
+lend:UserKey a sh:PropertyShape ;
+    sh:path lend:user_id ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1 ;
+    sh:message "用户主键必须有且非空"@zh .
+
+lend:User_gender a sh:PropertyShape ;
+    sh:path lend:gender ;
+    sh:in ( "male" "female" "unknown" ) ;
+    sh:message "性别必须使用区分大小写的合法存储编码"@zh .
+
+lend:User_city_level a sh:PropertyShape ;
+    sh:path lend:city_level ;
+    sh:in ( "first" "second" "third" "other" ) ;
+    sh:message "城市等级必须使用区分大小写的合法存储编码"@zh .
+
+lend:User_region a sh:PropertyShape ;
+    sh:path lend:region ;
+    sh:in ( "east_china" "north_china" "south_china" "west_china" ) ;
+    sh:message "大区必须使用区分大小写的合法存储编码"@zh .
+
+lend:User_register_channel a sh:PropertyShape ;
+    sh:path lend:register_channel ;
+    sh:in ( "organic" "app" "partner" "telemarketing" ) ;
+    sh:message "注册渠道必须使用区分大小写的合法存储编码"@zh .
+
+lend:User_risk_level a sh:PropertyShape ;
+    sh:path lend:risk_level ;
+    sh:in ( "A" "B" "C" "D" ) ;
+    sh:message "注册风险等级必须使用区分大小写的合法存储编码"@zh .
+
+lend:CreditApplicationShape a sh:NodeShape ;
+    sh:targetClass lend:CreditApplication ;
+    sh:property lend:CreditApplicationKey, lend:CreditApplication_credit_channel, lend:CreditApplication_product_type, lend:CreditApplication_credit_status, lend:CreditApplication_risk_grade ;
+    sh:or (
+        [ sh:not [ sh:property [ sh:path lend:credit_status ; sh:hasValue "approved" ] ] ]
+        [ sh:property [ sh:path lend:approved_amount ; sh:minCount 1 ; sh:minExclusive 0 ] ]
+    ) ;
+    sh:message "已通过授信的获批额度必须大于 0"@zh .
+
+lend:CreditApplicationKey a sh:PropertyShape ;
+    sh:path lend:credit_apply_id ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1 ;
+    sh:message "授信申请主键必须有且非空"@zh .
+
+lend:CreditApplication_credit_channel a sh:PropertyShape ;
+    sh:path lend:credit_channel ;
+    sh:in ( "app" "h5" "mini_program" "partner_api" ) ;
+    sh:message "授信动作渠道必须使用区分大小写的合法存储编码"@zh .
+
+lend:CreditApplication_product_type a sh:PropertyShape ;
+    sh:path lend:product_type ;
+    sh:in ( "cash_loan" "installment" "credit_line" ) ;
+    sh:message "产品类型必须使用区分大小写的合法存储编码"@zh .
+
+lend:CreditApplication_credit_status a sh:PropertyShape ;
+    sh:path lend:credit_status ;
+    sh:in ( "approved" "rejected" "pending" ) ;
+    sh:message "授信状态必须使用区分大小写的合法存储编码"@zh .
+
+lend:CreditApplication_risk_grade a sh:PropertyShape ;
+    sh:path lend:risk_grade ;
+    sh:in ( "A" "B" "C" "D" ) ;
+    sh:message "授信风险等级必须使用区分大小写的合法存储编码"@zh .
+
+lend:LoanApplicationShape a sh:NodeShape ;
+    sh:targetClass lend:LoanApplication ;
+    sh:property lend:LoanApplicationKey, lend:LoanApplication_loan_channel, lend:LoanApplication_product_type, lend:LoanApplication_term_months, lend:LoanApplication_loan_status ;
+    sh:or (
+        [ sh:not [ sh:property [ sh:path lend:loan_status ; sh:hasValue "disbursed" ] ] ]
+        [ sh:property [ sh:path lend:disbursed_amount ; sh:minCount 1 ; sh:minExclusive 0 ] ]
+    ) ;
+    sh:message "已放款借款的实际放款金额必须大于 0"@zh .
+
+lend:LoanApplicationKey a sh:PropertyShape ;
+    sh:path lend:loan_apply_id ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1 ;
+    sh:message "借款申请主键必须有且非空"@zh .
+
+lend:LoanApplication_loan_channel a sh:PropertyShape ;
+    sh:path lend:loan_channel ;
+    sh:in ( "app" "h5" "mini_program" "partner_api" ) ;
+    sh:message "借款动作渠道必须使用区分大小写的合法存储编码"@zh .
+
+lend:LoanApplication_product_type a sh:PropertyShape ;
+    sh:path lend:product_type ;
+    sh:in ( "cash_loan" "installment" "credit_line" ) ;
+    sh:message "产品类型必须使用区分大小写的合法存储编码"@zh .
+
+lend:LoanApplication_term_months a sh:PropertyShape ;
+    sh:path lend:term_months ;
+    sh:in ( 3 6 9 12 ) ;
+    sh:message "借款期限必须使用区分大小写的合法存储编码"@zh .
+
+lend:LoanApplication_loan_status a sh:PropertyShape ;
+    sh:path lend:loan_status ;
+    sh:in ( "approved" "rejected" "cancelled" "disbursed" ) ;
+    sh:message "借款状态必须使用区分大小写的合法存储编码"@zh .
+
+lend:RepaymentPlanShape a sh:NodeShape ;
+    sh:targetClass lend:RepaymentPlan ;
+    sh:property lend:RepaymentPlanKey, lend:RepaymentPlan_repayment_status, lend:RepaymentPaidDate, lend:RepaymentDueDate, lend:RepaymentOverdueDays ;
+    sh:sparql lend:OverdueDaysAtSnapshot .
+
+lend:RepaymentPlanKey a sh:PropertyShape ;
+    sh:path lend:repayment_id ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1 ;
+    sh:message "还款计划主键必须有且非空"@zh .
+
+lend:RepaymentPlan_repayment_status a sh:PropertyShape ;
+    sh:path lend:repayment_status ;
+    sh:in ( "paid" "unpaid" "overdue" ) ;
+    sh:message "还款状态必须使用区分大小写的合法存储编码"@zh .
+
+lend:RepaymentPaidDate a sh:PropertyShape ;
+    sh:path lend:paid_date ;
+    sh:datatype xsd:date ;
+    sh:maxInclusive "2025-07-15"^^xsd:date ;
+    sh:message "实际还款日期必须是日期，且不晚于 2025-07-15"@zh .
+
+lend:RepaymentDueDate a sh:PropertyShape ;
+    sh:path lend:due_date ;
+    sh:minCount 1 ;
+    sh:datatype xsd:date ;
+    sh:message "每期必须有合法的应还日期"@zh .
+
+lend:RepaymentOverdueDays a sh:PropertyShape ;
+    sh:path lend:overdue_days ;
+    sh:minCount 1 ;
+    sh:datatype xsd:integer ;
+    sh:minInclusive 0 ;
+    sh:message "逾期天数必须是非负整数"@zh .
+
+# 使用日历序数计算两个日期的差值。同一年内及跨闰年均按实际天数计算。
+# 本地执行器可合并相同属性值的记录来运行这条逐记录规则，再展开违例计数。
+lend:OverdueDaysAtSnapshot a sh:SPARQLConstraint ;
+    lend:rowLocalPaths ( lend:due_date lend:paid_date lend:overdue_days ) ;
+    sh:message "逾期天数必须与 2025-07-15 快照和实际还款日期一致"@zh ;
+    sh:select """PREFIX lend: <https://example.org/ai-query-lab/lending#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+SELECT $this WHERE {
+    $this lend:due_date ?due ; lend:overdue_days ?days .
+    OPTIONAL { $this lend:paid_date ?paid }
+    BIND(xsd:dateTime(CONCAT(STR(COALESCE(?paid, "2025-07-15"^^xsd:date)), "T00:00:00Z")) AS ?endDate)
+    BIND(xsd:dateTime(CONCAT(STR(?due), "T00:00:00Z")) AS ?dueDate)
+    BIND(YEAR(?endDate) - IF(MONTH(?endDate) <= 2, 1, 0) AS ?ey)
+    BIND(YEAR(?dueDate) - IF(MONTH(?dueDate) <= 2, 1, 0) AS ?dy)
+    BIND(IF(MONTH(?endDate) <= 2, MONTH(?endDate) + 9, MONTH(?endDate) - 3) AS ?em)
+    BIND(IF(MONTH(?dueDate) <= 2, MONTH(?dueDate) + 9, MONTH(?dueDate) - 3) AS ?dm)
+    BIND(365 * ?ey + FLOOR(?ey / 4) - FLOOR(?ey / 100) + FLOOR(?ey / 400)
+         + FLOOR((153 * ?em + 2) / 5) + DAY(?endDate) AS ?endDay)
+    BIND(365 * ?dy + FLOOR(?dy / 4) - FLOOR(?dy / 100) + FLOOR(?dy / 400)
+         + FLOOR((153 * ?dm + 2) / 5) + DAY(?dueDate) AS ?dueDay)
+    FILTER (?days != IF(?endDay > ?dueDay, ?endDay - ?dueDay, 0))
+}""" .

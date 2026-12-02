@@ -1,0 +1,391 @@
+{
+  "version": "1.0",
+  "enums": {
+    "region": {
+      "east_china": [
+        "华东",
+        "华东区"
+      ],
+      "north_china": [
+        "华北",
+        "华北区"
+      ],
+      "south_china": [
+        "华南",
+        "华南区"
+      ],
+      "west_china": [
+        "华西",
+        "华西区"
+      ]
+    },
+    "city_level": {
+      "first": [
+        "一线",
+        "一线城市"
+      ],
+      "second": [
+        "二线",
+        "二线城市"
+      ],
+      "third": [
+        "三线",
+        "三线城市"
+      ],
+      "other": [
+        "其他",
+        "其他城市"
+      ]
+    },
+    "product_type": {
+      "cash_loan": [
+        "现金贷"
+      ],
+      "installment": [
+        "分期",
+        "分期消费"
+      ],
+      "credit_line": [
+        "循环额度"
+      ]
+    },
+    "action_channel": {
+      "app": [
+        "APP",
+        "应用"
+      ],
+      "h5": [
+        "H5",
+        "网页",
+        "移动网页"
+      ],
+      "mini_program": [
+        "小程序",
+        "微信小程序"
+      ],
+      "partner_api": [
+        "合作方接口",
+        "合作渠道接口"
+      ]
+    },
+    "register_channel": {
+      "organic": [
+        "自然流量",
+        "自然注册"
+      ],
+      "app": [
+        "APP",
+        "应用"
+      ],
+      "partner": [
+        "合作方",
+        "合作渠道"
+      ],
+      "telemarketing": [
+        "电销",
+        "电话营销"
+      ]
+    },
+    "risk_grade": {
+      "A": [
+        "A级",
+        "A档"
+      ],
+      "B": [
+        "B级",
+        "B档"
+      ],
+      "C": [
+        "C级",
+        "C档"
+      ],
+      "D": [
+        "D级",
+        "D档"
+      ]
+    }
+  },
+  "dimension_enums": {
+    "channel": "action_channel",
+    "credit_channel": "action_channel",
+    "risk_level": "risk_grade"
+  },
+  "metrics": [
+    {
+      "metric_id": "credit_application_count",
+      "name": "授信申请数",
+      "aliases": [
+        "授信申请笔数",
+        "授信申请总笔数",
+        "授信申请量"
+      ],
+      "answer_type": "scalar_number",
+      "default_time_field": "apply_time",
+      "allowed_time_fields": {
+        "apply_time": "ca.apply_time"
+      },
+      "base_from": "credit_application AS ca LEFT JOIN user AS u ON ca.user_id = u.user_id",
+      "base_where": [],
+      "select_expr": "COUNT(*)",
+      "allowed_dimensions": {
+        "region": "u.region",
+        "city_level": "u.city_level",
+        "register_channel": "u.channel",
+        "risk_level": "u.risk_level",
+        "product_type": "ca.product_type",
+        "channel": "ca.channel",
+        "action_channel": "ca.channel",
+        "credit_channel": "ca.channel",
+        "risk_grade": "ca.risk_grade"
+      }
+    },
+    {
+      "metric_id": "credit_approval_rate",
+      "name": "授信通过率",
+      "aliases": [
+        "过件率",
+        "授信过件率",
+        "授信审批通过率"
+      ],
+      "answer_type": "scalar_rate",
+      "default_time_field": "apply_time",
+      "allowed_time_fields": {
+        "apply_time": "ca.apply_time",
+        "decision_time": "ca.decision_time"
+      },
+      "base_from": "credit_application AS ca LEFT JOIN user AS u ON ca.user_id = u.user_id",
+      "base_where": [
+        "ca.credit_status IN ('approved','rejected')"
+      ],
+      "select_expr": "1.0 * SUM(CASE WHEN ca.credit_status = 'approved' THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0)",
+      "allowed_dimensions": {
+        "region": "u.region",
+        "city_level": "u.city_level",
+        "register_channel": "u.channel",
+        "risk_level": "u.risk_level",
+        "product_type": "ca.product_type",
+        "channel": "ca.channel",
+        "action_channel": "ca.channel",
+        "credit_channel": "ca.channel",
+        "risk_grade": "ca.risk_grade"
+      }
+    },
+    {
+      "metric_id": "avg_approved_amount",
+      "name": "笔均获批授信额度",
+      "aliases": [
+        "平均授信额度",
+        "笔均授信额度",
+        "平均获批额度"
+      ],
+      "answer_type": "scalar_number",
+      "default_time_field": "decision_time",
+      "allowed_time_fields": {
+        "decision_time": "ca.decision_time",
+        "apply_time": "ca.apply_time"
+      },
+      "base_from": "credit_application AS ca LEFT JOIN user AS u ON ca.user_id = u.user_id",
+      "base_where": [
+        "ca.credit_status = 'approved'",
+        "ca.approved_amount > 0"
+      ],
+      "select_expr": "AVG(ca.approved_amount)",
+      "allowed_dimensions": {
+        "region": "u.region",
+        "city_level": "u.city_level",
+        "register_channel": "u.channel",
+        "risk_level": "u.risk_level",
+        "product_type": "ca.product_type",
+        "channel": "ca.channel",
+        "action_channel": "ca.channel",
+        "credit_channel": "ca.channel",
+        "risk_grade": "ca.risk_grade"
+      }
+    },
+    {
+      "metric_id": "loan_application_count",
+      "name": "借款申请数",
+      "aliases": [
+        "借款申请笔数",
+        "借款申请总笔数",
+        "支用申请",
+        "支用申请笔数"
+      ],
+      "answer_type": "scalar_number",
+      "default_time_field": "apply_time",
+      "allowed_time_fields": {
+        "apply_time": "la.apply_time"
+      },
+      "base_from": "loan_application AS la LEFT JOIN user AS u ON la.user_id = u.user_id LEFT JOIN credit_application AS ca ON la.credit_apply_id = ca.credit_apply_id",
+      "base_where": [],
+      "select_expr": "COUNT(*)",
+      "allowed_dimensions": {
+        "region": "u.region",
+        "city_level": "u.city_level",
+        "register_channel": "u.channel",
+        "risk_level": "u.risk_level",
+        "product_type": "la.product_type",
+        "channel": "la.channel",
+        "action_channel": "la.channel",
+        "credit_channel": "ca.channel",
+        "risk_grade": "ca.risk_grade"
+      }
+    },
+    {
+      "metric_id": "disbursed_amount",
+      "name": "实际放款金额",
+      "aliases": [
+        "放款金额",
+        "放款总额",
+        "实际放款总金额",
+        "下款总额",
+        "下款金额",
+        "放款本金"
+      ],
+      "answer_type": "scalar_number",
+      "default_time_field": "disbursement_time",
+      "allowed_time_fields": {
+        "disbursement_time": "la.disbursement_time",
+        "apply_time": "la.apply_time"
+      },
+      "base_from": "loan_application AS la LEFT JOIN user AS u ON la.user_id = u.user_id LEFT JOIN credit_application AS ca ON la.credit_apply_id = ca.credit_apply_id",
+      "base_where": [
+        "la.loan_status = 'disbursed'"
+      ],
+      "select_expr": "SUM(la.disbursed_amount)",
+      "allowed_dimensions": {
+        "region": "u.region",
+        "city_level": "u.city_level",
+        "register_channel": "u.channel",
+        "risk_level": "u.risk_level",
+        "product_type": "la.product_type",
+        "channel": "la.channel",
+        "action_channel": "la.channel",
+        "credit_channel": "ca.channel",
+        "risk_grade": "ca.risk_grade"
+      }
+    },
+    {
+      "metric_id": "disbursed_count",
+      "name": "放款笔数",
+      "aliases": [
+        "已放款借款笔数",
+        "下款笔数",
+        "成功放款笔数"
+      ],
+      "answer_type": "scalar_number",
+      "default_time_field": "disbursement_time",
+      "allowed_time_fields": {
+        "disbursement_time": "la.disbursement_time",
+        "apply_time": "la.apply_time"
+      },
+      "base_from": "loan_application AS la LEFT JOIN user AS u ON la.user_id = u.user_id LEFT JOIN credit_application AS ca ON la.credit_apply_id = ca.credit_apply_id",
+      "base_where": [
+        "la.loan_status = 'disbursed'"
+      ],
+      "select_expr": "COUNT(*)",
+      "allowed_dimensions": {
+        "region": "u.region",
+        "city_level": "u.city_level",
+        "register_channel": "u.channel",
+        "risk_level": "u.risk_level",
+        "product_type": "la.product_type",
+        "channel": "la.channel",
+        "action_channel": "la.channel",
+        "credit_channel": "ca.channel",
+        "risk_grade": "ca.risk_grade"
+      }
+    },
+    {
+      "metric_id": "repayment_completion_rate",
+      "name": "还款完成率",
+      "aliases": [
+        "已到期还款完成率",
+        "已到期实还期数占比"
+      ],
+      "answer_type": "scalar_rate",
+      "default_time_field": "due_date",
+      "allowed_time_fields": {
+        "due_date": "rp.due_date"
+      },
+      "base_from": "repayment_plan AS rp LEFT JOIN loan_application AS la ON rp.loan_apply_id = la.loan_apply_id LEFT JOIN user AS u ON la.user_id = u.user_id LEFT JOIN credit_application AS ca ON la.credit_apply_id = ca.credit_apply_id",
+      "base_where": [
+        "rp.due_date < :as_of"
+      ],
+      "select_expr": "1.0 * SUM(CASE WHEN rp.repayment_status = 'paid' AND rp.paid_date <= :as_of THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0)",
+      "allowed_dimensions": {
+        "region": "u.region",
+        "city_level": "u.city_level",
+        "register_channel": "u.channel",
+        "risk_level": "u.risk_level",
+        "product_type": "la.product_type",
+        "channel": "la.channel",
+        "action_channel": "la.channel",
+        "credit_channel": "ca.channel",
+        "risk_grade": "ca.risk_grade"
+      }
+    },
+    {
+      "metric_id": "overdue_principal",
+      "name": "逾期未还本金",
+      "aliases": [
+        "逾期本金",
+        "当前逾期本金",
+        "逾期未还本金总额"
+      ],
+      "answer_type": "scalar_number",
+      "default_time_field": "due_date",
+      "allowed_time_fields": {
+        "due_date": "rp.due_date"
+      },
+      "base_from": "repayment_plan AS rp LEFT JOIN loan_application AS la ON rp.loan_apply_id = la.loan_apply_id LEFT JOIN user AS u ON la.user_id = u.user_id LEFT JOIN credit_application AS ca ON la.credit_apply_id = ca.credit_apply_id",
+      "base_where": [
+        "rp.due_date < :as_of",
+        "(rp.paid_date IS NULL OR rp.paid_date > :as_of)"
+      ],
+      "select_expr": "SUM(rp.principal_due)",
+      "allowed_dimensions": {
+        "region": "u.region",
+        "city_level": "u.city_level",
+        "register_channel": "u.channel",
+        "risk_level": "u.risk_level",
+        "product_type": "la.product_type",
+        "channel": "la.channel",
+        "action_channel": "la.channel",
+        "credit_channel": "ca.channel",
+        "risk_grade": "ca.risk_grade"
+      }
+    },
+    {
+      "metric_id": "service_fee_total",
+      "name": "放款服务费总额",
+      "aliases": [
+        "服务费总额",
+        "放款服务费",
+        "下款服务费"
+      ],
+      "answer_type": "scalar_number",
+      "default_time_field": "disbursement_time",
+      "allowed_time_fields": {
+        "disbursement_time": "la.disbursement_time",
+        "apply_time": "la.apply_time"
+      },
+      "base_from": "loan_application AS la LEFT JOIN user AS u ON la.user_id = u.user_id LEFT JOIN credit_application AS ca ON la.credit_apply_id = ca.credit_apply_id",
+      "base_where": [
+        "la.loan_status = 'disbursed'"
+      ],
+      "select_expr": "SUM(la.service_fee)",
+      "allowed_dimensions": {
+        "region": "u.region",
+        "city_level": "u.city_level",
+        "register_channel": "u.channel",
+        "risk_level": "u.risk_level",
+        "product_type": "la.product_type",
+        "channel": "la.channel",
+        "action_channel": "la.channel",
+        "credit_channel": "ca.channel",
+        "risk_grade": "ca.risk_grade"
+      }
+    }
+  ]
+}
