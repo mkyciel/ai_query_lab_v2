@@ -19,6 +19,12 @@
 - `docs/`：`data_dictionary_v2.md`、`business_glossary_v2.md` 等业务资产文档。
 
 ## 常用验证命令
-- 存量单测与 v2 单测：`python3 -m unittest discover -s tests -v`
-- v2 数据与 40+ 指标全量核验：`python3 tools/verify_v2_data_and_metrics.py`
-- 本体与 SHACL 校验：`python3 src/validate_ontology.py`
+- 本体与 SHACL 校验（v1 / v2）：`python3 src/validate_ontology.py`、`python3 src/validate_ontology_v2.py`
+- v2 数据与 46 指标全量核验：`python3 tools/verify_v2_data_and_metrics.py`
+- 单元测试（按模块快跑 / 全量回归）：`python3 -m unittest discover -s tests -p 'test_<模块>*.py' -v` / `python3 -m unittest discover -s tests -v`
+
+## 高效协作约定（v2 提速规范）
+- **先定契约 + 多工作树并行**：多模块需求由主控先定接口 JSON 与文件路径，再通过 `codex-worker --worktree` 并行派发互不冲突的后端模块。
+- **按专长分工**：前端 HTML/CSS/SVG 页面、纯业务文档和小修补优先由主控直接完成；大块 Python 后端引擎、复杂算法、大规模测试与只读 Code Review 派发 Codex。
+- **颗粒度与思考深度分级**：单次 Codex 任务聚焦 1–3 个文件；常规开发与审查默认 `--effort medium`，高复杂度算法或安全核心才开 `high`；任务书注明本机无 `node`（JS 语法检查用 `/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc` 或 Python）。
+- **验收分级跑测**：开发期只跑当前模块单测；合并 `main` 前统一执行全量回归与只读审查。

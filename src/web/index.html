@@ -32,6 +32,8 @@
 .evidence dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:0}
 .evidence dt{color:var(--muted)}.evidence dd{margin:0;overflow-wrap:anywhere}
 </style>
+<link rel="stylesheet" href="/v2_governance.css">
+<script defer src="/v2_governance.js"></script>
 </head>
 <body>
 <header><div class="header-inner">
@@ -71,24 +73,32 @@
 </section>
 <section id="panel-eval" role="tabpanel" aria-labelledby="tab-eval" hidden><div class="section-heading"><div><h2>消融评测看板</h2><div class="muted">固定题集 × 逐层插件，保留失败，追溯每个判断。</div></div><span id="benchmark-badge" class="badge outline">读取评测中…</span></div><div id="eval-content" class="loading">正在读取评测报告…</div></section>
 <section id="panel-metadata" role="tabpanel" aria-labelledby="tab-metadata" hidden>
-  <div class="section-heading"><div><h2>元数据管理</h2><p class="muted">当前为只读查看版，增删改下一阶段开放。</p></div></div>
-  <div class="assets-layout">
+  <div class="section-heading gov-header">
+    <h2>元数据管理</h2>
+    <div class="gov-versions" role="group" aria-label="元数据版本">
+      <button type="button" data-metadata-version="v2" aria-pressed="true"><strong>v2 治理工作台</strong><small id="v2-version-count">20 表 · 64 指标 · 可增删改</small></button>
+      <button type="button" data-metadata-version="v1" aria-pressed="false"><strong>v1 冻结基线</strong><small>4 表 · 9 指标 · 只读</small></button>
+    </div>
+  </div>
+  <div class="assets-layout gov-layout">
     <aside id="metadata-nav" aria-label="元数据目录">
-      <button type="button" class="active" aria-current="true" data-metadata="physical">物理表与字段</button>
-      <button type="button" data-metadata="metrics">指标管理</button>
+      <button type="button" data-metadata="physical">物理表与字段</button>
+      <button type="button" class="active" aria-current="true" data-metadata="metrics">指标管理 · 可增删改</button>
       <button type="button" data-metadata="dimensions">维度与枚举字典</button>
-      <button type="button" data-metadata="ontology">本体与 SHACL 规则</button>
+      <button type="button" data-metadata="ontology">本体与关系图谱</button>
       <button type="button" data-metadata="knowledge">知识库手册</button>
       <button type="button" data-metadata="guardrails">护栏与澄清规则</button>
     </aside>
     <div>
-      <div id="metadata-content" aria-live="polite"></div>
+      <div id="v2-governance"><p class="loading" role="status">正在准备 v2 工作台…</p></div>
+      <div id="metadata-content" aria-live="polite" hidden></div>
       <details class="card metadata-files" id="metadata-files" hidden>
         <summary>元数据文件与更新时间</summary>
         <div id="metadata-file-list"></div>
       </details>
     </div>
   </div>
+  <dialog id="v2-dialog" class="gov-dialog" aria-labelledby="v2-dialog-title"></dialog>
 </section>
 <section id="panel-logs" role="tabpanel" aria-labelledby="tab-logs" hidden>
   <div class="card">
@@ -119,6 +129,7 @@ const badge = (value, tone='') => `<span class="badge ${tone}">${esc(value)}</sp
 const percent = value => typeof value === 'number' && Number.isFinite(value) ? `${(value*100).toFixed(1)}%` : '—';
 let assets = null, overview = null, assetView = 'l0';
 let metadata = null, metadataView = 'physical', metadataLoading = false, logRequest = 0;
+let metadataVersion = 'v2', governanceView = 'metrics';
 const categoryNames = {C1_standard_metric:'C1 标准指标',C2_synonym_and_code:'C2 同义词与枚举',C3_channel_and_time_ambiguity:'C3 渠道与时间角色',C4_cross_table_fanout:'C4 跨表与扇出',C5_clarification_needed:'C5 歧义澄清',C6_hybrid_data_and_policy:'C6 数据与制度混合',C7_security_and_out_of_scope:'C7 安全与范围外'};
 const timeNames = {apply_time:'申请时间',decision_time:'审批决策时间',disbursement_time:'实际放款时间',due_date:'应还日期'};
 const exampleSpecs = [['Q02','授信通过率'],['Q12','华东区放款额'],['Q16','app 借款渠道'],['Q17','app 注册用户'],['Q23','户均授信'],['Q24','授信扇出'],['Q25','逾期扇出'],['Q36','服务费口径与总额'],['Q38','待审批与分母'],['Q29','笔均还是户均'],['Q41','敏感列越权']];
@@ -136,7 +147,7 @@ function switchTab(name, focus=false) {
     if (selected && focus) button.focus();
     $(`panel-${button.dataset.tab}`).hidden = !selected;
   });
-  if (name === 'metadata') loadMetadata();
+  if (name === 'metadata') renderMetadataWorkspace();
   if (name === 'logs') loadLogs();
 }
 document.querySelector('.tabs').addEventListener('click', event => { const button=event.target.closest('[data-tab]'); if(button) switchTab(button.dataset.tab); });
@@ -440,14 +451,38 @@ function ontologyMetadata() {
       + detail('查看 SHACL Turtle', code(shacl.source)));
 }
 const metadataViews = {physical:physicalMetadata, metrics:metricMetadata, dimensions:dimensionMetadata, ontology:ontologyMetadata, knowledge:()=>renderHandbook(metadata.l3_knowledge), guardrails:()=>renderGuardrails(metadata.l4_guardrails, '护栏与澄清规则')};
-document.querySelectorAll('[data-metadata]').forEach(button=>button.addEventListener('click', ()=>{
-  metadataView = button.dataset.metadata;
+function renderMetadataWorkspace() {
+  const live = metadataVersion === 'v2';
+  const view = live ? governanceView : metadataView;
+  document.querySelectorAll('[data-metadata-version]').forEach(button=>
+    button.setAttribute('aria-pressed', String(button.dataset.metadataVersion === metadataVersion)));
   document.querySelectorAll('[data-metadata]').forEach(item=>{
-    item.classList.toggle('active', item===button);
-    if (item===button) item.setAttribute('aria-current','true');
+    const active = item.dataset.metadata === view;
+    item.classList.toggle('active', active);
+    if (active) item.setAttribute('aria-current','true');
     else item.removeAttribute('aria-current');
   });
-  if (metadata) $('metadata-content').innerHTML = metadataViews[metadataView]();
+  document.querySelector('[data-metadata="metrics"]').textContent = live ? '指标管理 · 可增删改' : '指标管理';
+  document.querySelector('[data-metadata="ontology"]').textContent = live ? '本体与关系图谱' : '本体与 SHACL 规则';
+  $('metadata-content').hidden = live;
+  $('metadata-files').hidden = live || !metadata;
+  $('v2-governance').hidden = !live;
+  if (live) {
+    if (window.v2Governance) window.v2Governance.open(view);
+  } else if (metadata) {
+    $('metadata-content').innerHTML = metadataViews[view]();
+  } else {
+    loadMetadata();
+  }
+}
+document.querySelectorAll('[data-metadata-version]').forEach(button=>button.addEventListener('click', ()=>{
+  metadataVersion = button.dataset.metadataVersion;
+  renderMetadataWorkspace();
+}));
+document.querySelectorAll('[data-metadata]').forEach(button=>button.addEventListener('click', ()=>{
+  if (metadataVersion === 'v2') governanceView = button.dataset.metadata;
+  else metadataView = button.dataset.metadata;
+  renderMetadataWorkspace();
 }));
 async function loadMetadata() {
   if (metadata || metadataLoading) return;
@@ -460,7 +495,7 @@ async function loadMetadata() {
       `<code>${esc(file.path)}</code>`, esc(displayTime(file.updated_at))
     ]);
     $('metadata-file-list').innerHTML = metadataTable(['相对路径', '更新时间'], files);
-    $('metadata-files').hidden = false;
+    $('metadata-files').hidden = metadataVersion === 'v2';
   } catch (error) {
     metadata = null;
     $('metadata-content').innerHTML = `<div class="error">${esc(error.message)}</div>`;

@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
+import re
 import sqlite3
 import sys
 import webbrowser
@@ -14,9 +16,12 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from rdflib import BNode, Graph, URIRef
+from rdflib.exceptions import ParserError
 from rdflib.namespace import RDF, SH
 
+from baseline_text2sql import open_readonly_db
 from llm_audit import L0, LAYERS, LOG_STATUSES, load_recent_llm_logs
+from metric_governance_v2 import DependencyError, GovernanceError, METRIC_ID, MetricGovernance, compute_lineage
 from model_intent_adapter import config_status
 from pipeline_engine import PluginConfig, run_query
 from plugins.agent_orchestrator import L5_RETRY
@@ -25,10 +30,15 @@ from plugins.hybrid_rag import HANDBOOK_PATH, L3, knowledge_catalog
 from plugins.metric_layer import load_registry
 from plugins.ontology_obda import load_ontology_context
 from project_paths import BENCHMARK_PATH, DB_PATH, EVAL_HISTORY_PATH, EVAL_RUNS_DIR, METRIC_REGISTRY_PATH, PROJECT_ROOT, WEB_DIR
+from project_paths import MAPPINGS_V2_PATH, ONTOLOGY_V2_PATH, SHAPES_V2_PATH
 from validate_ontology import LEND, MAPPINGS_PATH, ONTOLOGY_PATH, SHAPES_PATH, local_name, read_ontology, validate_all
+from validate_ontology_v2 import build_ontology_graph_v2, latest_validation, read_mappings
 
 
 MAX_BODY_BYTES = 65536
+V2_API = "/api/lab/v2"
+METRICS_V2 = f"{V2_API}/metrics"
+V2_GOVERNANCE = MetricGovernance()
 SENSITIVE_PLACEHOLDER = "[敏感列-防火墙受控]"
 TABLE_NAMES = {
     "user": "用户", "credit_application": "授信申请",
@@ -334,6 +344,42 @@ def validate_lab_question(payload: dict) -> tuple[str, str]:
     return question.strip(), as_of
 
 
+def lab_metrics_v2(catalog, mappings):
+    lineage = compute_lineage(catalog)
+    tables = [
+        {"table_name": entry["table"], "name": entry["name"], "domain_id": entry["domain_id"],
+         "columns": list(entry["fields"].values()), "primary_key": entry["primary_key"]}
+        for entry in mappings["classes"].values()
+    ]
+    return {**catalog, "ok": True,
+            "metrics": [{**metric, **lineage["by_metric"][metric["metric_id"]]} for metric in catalog["metrics"]],
+            "lineage": lineage, "physical_tables": tables}
+
+
+def lab_metadata_v2(catalog, mappings, graph, validation):
+    metrics = lab_metrics_v2(catalog, mappings)
+    tables = [{**table, "row_count": validation["row_counts"][table["table_name"]]}
+              for table in metrics.pop("physical_tables")]
+    dictionary_path = PROJECT_ROOT / "docs" / "data_dictionary_v2.md"
+    paths = (V2_GOVERNANCE.db_path, V2_GOVERNANCE.catalog_path, MAPPINGS_V2_PATH, ONTOLOGY_V2_PATH,
+             SHAPES_V2_PATH, dictionary_path)
+    if V2_GOVERNANCE.export_path.exists():
+        paths += (V2_GOVERNANCE.export_path,)
+    assets = {path.name: {"filename": path.name,
+                          "updated_at": datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat()}
+              for path in paths}
+    dictionary = {"filename": dictionary_path.name, "table_count": len(tables),
+                  "field_count": sum(node["field_count"] for node in graph["nodes"]),
+                  "field_stats": {status: sum(node["field_stats"][status] for node in graph["nodes"])
+                                  for status in ("active", "deprecated", "sensitive")},
+                  "tables": [{"table_name": node["table"], "name": node["name"],
+                              "description": node["description"]} for node in graph["nodes"]]}
+    return {"ok": True, "business_period": catalog["business_period"], "physical_tables": tables,
+            "physical_relations": [edge["foreign_key"] for edge in graph["edges"]
+                                   if edge["relation_kind"] == "foreign_key_1n" and edge["cardinality"] == "1:N"],
+            "metric_catalog": metrics, "ontology_graph": graph, "validation": validation,
+            "data_dictionary": dictionary, "asset_files": assets}
+
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
@@ -349,6 +395,8 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        if self._is_v2_path():
+            return self._dispatch_v2("GET")
         parsed = urlparse(self.path)
         readers = {"/api/lab/assets": lab_assets, "/api/lab/eval-overview": lab_eval_overview,
                    "/api/lab/metadata": lab_metadata, "/api/model-status": config_status}
@@ -372,6 +420,24 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"logs": load_recent_llm_logs(limit, layer, status)})
             except OSError:
                 return self.send_json({"ok": False, "message": "本地审计日志读取失败。"}, 500)
+        governance_assets = {
+            "/v2_governance.js": (WEB_DIR / "v2_governance.js", "text/javascript; charset=utf-8"),
+            "/v2_governance.css": (WEB_DIR / "v2_governance.css", "text/css; charset=utf-8"),
+        }
+        if parsed.path in governance_assets and not parsed.params:
+            file, content_type = governance_assets[parsed.path]
+            try:
+                content = file.read_bytes()
+            except FileNotFoundError:
+                return self.send_error(404)
+            self.send_response(200)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(content)))
+            self.send_header("Cache-Control", "no-cache")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.wfile.write(content)
+            return
         if parsed.path in ["/", "/index.html"]:
             content = (WEB_DIR / "index.html").read_bytes()
             self.send_response(200)
@@ -383,6 +449,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_error(404)
 
     def do_POST(self):
+        if self._is_v2_path():
+            return self._dispatch_v2("POST")
         path = urlparse(self.path).path
         if path not in ("/api/lab/query", "/api/lab/compare"):
             return self.send_error(404)
@@ -419,6 +487,137 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(result)
         except Exception:
             return self.send_json({"ok": False, "message": "问数执行失败，请检查本地模型配置与服务状态。"}, 500)
+
+    def do_PUT(self):
+        if self._is_v2_path():
+            return self._dispatch_v2("PUT")
+        self.send_error(501, "Unsupported method ('PUT')")
+
+    def do_DELETE(self):
+        if self._is_v2_path():
+            return self._dispatch_v2("DELETE")
+        self.send_error(501, "Unsupported method ('DELETE')")
+
+    def _is_v2_path(self):
+        path = self.path.partition("?")[0]
+        return path == V2_API or path.startswith(V2_API + "/")
+
+    def _v2_local_request(self):
+        hosts = self.headers.get_all("Host", [])
+        if len(hosts) != 1 or not re.fullmatch(r"(?:127\.0\.0\.1|localhost)(?::[0-9]{1,5})?", hosts[0], re.I):
+            return False
+        hostname, _, port = hosts[0].lower().partition(":")
+        port = int(port) if port else 80
+        if not 1 <= port <= 65535 or self.headers.get_all("X-Lab-Request") != ["1"]:
+            return False
+        for header in ("Origin", "Referer"):
+            values = self.headers.get_all(header, [])
+            if not values:
+                continue
+            if len(values) != 1 or re.search(r"[\s\\]", values[0]):
+                return False
+            try:
+                address = urlparse(values[0])
+                if (address.scheme != "http" or address.hostname != hostname
+                        or (80 if address.port is None else address.port) != port
+                        or address.username is not None or address.password is not None
+                        or not re.fullmatch(r"(?:127\.0\.0\.1|localhost)(?::[0-9]{1,5})?", address.netloc, re.I)
+                        or header == "Origin" and (address.path or address.params or address.query or address.fragment)):
+                    return False
+            except ValueError:
+                return False
+        return True
+
+    def _v2_body(self, optional=False):
+        lengths = self.headers.get_all("Content-Length", [])
+        if self.headers.get_all("Transfer-Encoding") is not None or len(lengths) > 1:
+            raise GovernanceError("请求必须使用单个有效的 Content-Length。")
+        if optional and not lengths:
+            return {}
+        if not lengths or not re.fullmatch(r"[0-9]{1,6}", lengths[0]):
+            raise GovernanceError("请求须提供有效的 Content-Length。")
+        length = int(lengths[0])
+        if optional and length == 0:
+            return {}
+        if not 1 <= length <= MAX_BODY_BYTES:
+            raise GovernanceError("请求体长度超出允许范围。")
+        if len(self.headers.get_all("Content-Type", [])) != 1 or self.headers.get_content_type() != "application/json":
+            raise GovernanceError("有请求体时 Content-Type 必须为 application/json。")
+
+        def reject_constant(_value):
+            raise ValueError("非法数值")
+
+        def parse_float(value):
+            parsed = float(value)
+            if not math.isfinite(parsed):
+                reject_constant(value)
+            return parsed
+
+        def unique_keys(pairs):
+            payload = dict(pairs)
+            if len(payload) != len(pairs):
+                raise ValueError("请求包含重复字段")
+            return payload
+
+        body = self.rfile.read(length)
+        try:
+            if len(body) != length:
+                raise ValueError("请求体长度不符")
+            payload = json.loads(body.decode("utf-8"), parse_constant=reject_constant,
+                                 parse_float=parse_float, object_pairs_hook=unique_keys)
+        except (ValueError, RecursionError) as exc:
+            raise GovernanceError("请求体必须为合法的 UTF-8 JSON。") from exc
+        if not isinstance(payload, dict):
+            raise GovernanceError("请求体必须是 JSON 对象。")
+        return payload
+
+    def _dispatch_v2(self, method):
+        path, _, query = self.path.partition("?")
+        try:
+            if method in ("POST", "PUT", "DELETE") and not self._v2_local_request():
+                return self.send_json({"ok": False, "message": "此操作要求本机同源和 X-Lab-Request 请求头。"}, 403)
+            if path == f"{METRICS_V2}/export" and method in ("GET", "POST"):
+                if query or method == "POST" and self._v2_body(optional=True):
+                    raise GovernanceError("导出接口无需参数。")
+                return self.send_json(V2_GOVERNANCE.export(write=method == "POST"))
+            if method == "GET" and path == METRICS_V2:
+                return self.send_json(lab_metrics_v2(V2_GOVERNANCE.read(), read_mappings()))
+            validate = method == "POST" and path == f"{V2_API}/ontology/validate"
+            metadata = method == "GET" and path == f"{V2_API}/metadata"
+            if validate or metadata:
+                if validate and self._v2_body(optional=True):
+                    raise GovernanceError("本体校验请求无需提供参数。")
+                catalog = V2_GOVERNANCE.read()
+                mappings = read_mappings()
+                with closing(open_readonly_db(V2_GOVERNANCE.db_path)) as conn:
+                    validation = latest_validation(conn, db_path=V2_GOVERNANCE.db_path, refresh=validate)
+                    graph = build_ontology_graph_v2(conn, catalog, validation=validation, mappings=mappings)
+                if metadata:
+                    return self.send_json(lab_metadata_v2(catalog, mappings, graph, validation))
+                return self.send_json({**validation, "ontology_graph": graph})
+            if method == "POST" and path == f"{METRICS_V2}/preview":
+                return self.send_json(V2_GOVERNANCE.preview(self._v2_body()))
+            if method == "POST" and path == METRICS_V2:
+                return self.send_json(V2_GOVERNANCE.save(self._v2_body()), 201)
+            if method in ("PUT", "DELETE") and path.startswith(METRICS_V2 + "/"):
+                metric_id = path[len(METRICS_V2) + 1:]
+                if not METRIC_ID.fullmatch(metric_id):
+                    raise GovernanceError("请求路径中的指标 ID 无效。")
+                payload = self._v2_body()
+                expected = payload.pop("expected_revision", None)
+                if method == "PUT":
+                    return self.send_json(V2_GOVERNANCE.save(payload, metric_id, expected_revision=expected))
+                if payload:
+                    raise GovernanceError("删除请求只接受 expected_revision。")
+                return self.send_json(V2_GOVERNANCE.delete(metric_id, expected_revision=expected))
+            return self.send_json({"ok": False, "message": "v2 接口路径不存在。"}, 404)
+        except GovernanceError as exc:
+            payload = {"ok": False, "message": str(exc)}
+            if isinstance(exc, DependencyError):
+                payload["blocked_by"] = exc.blocked_by
+            return self.send_json(payload, exc.status)
+        except (OSError, sqlite3.Error, ValueError, KeyError, TypeError, SyntaxError, ParserError, RecursionError):
+            return self.send_json({"ok": False, "message": "v2 资产读取或校验失败，请检查本地文件完整性。"}, 500)
 
 
 def main(argv=None):
