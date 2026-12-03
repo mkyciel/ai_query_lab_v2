@@ -1,0 +1,1303 @@
+@prefix lend: <https://example.org/lending/v2#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+lend:User_user_id_Required a sh:PropertyShape ;
+    sh:targetClass lend:User ;
+    sh:path lend:User_user_id ;
+    sh:minCount 1 ;
+    sh:message "用户唯一编号为主键组成字段，必须有值。"@zh .
+
+lend:User_gender_Enum a sh:PropertyShape ;
+    sh:targetClass lend:User ;
+    sh:path lend:User_gender ;
+    sh:in ( "male" "female" "unknown" ) ;
+    sh:message "登记性别，报表前需规范化应符合字段字典的规范枚举。"@zh .
+
+lend:User_city_level_Enum a sh:PropertyShape ;
+    sh:targetClass lend:User ;
+    sh:path lend:User_city_level ;
+    sh:in ( "first" "second" "third" "other" ) ;
+    sh:message "当前城市级别应符合字段字典的规范枚举。"@zh .
+
+lend:User_region_Enum a sh:PropertyShape ;
+    sh:targetClass lend:User ;
+    sh:path lend:User_region ;
+    sh:in ( "east_china" "north_china" "south_china" "west_china" ) ;
+    sh:message "当前所属大区应符合字段字典的规范枚举。"@zh .
+
+lend:User_channel_Enum a sh:PropertyShape ;
+    sh:targetClass lend:User ;
+    sh:path lend:User_channel ;
+    sh:in ( "app" "h5" "mini_program" "partner_api" ) ;
+    sh:message "注册归因入口应符合字段字典的规范枚举。"@zh .
+
+lend:User_risk_level_Enum a sh:PropertyShape ;
+    sh:targetClass lend:User ;
+    sh:path lend:User_risk_level ;
+    sh:in ( "A" "B" "C" "D" ) ;
+    sh:message "当前用户风险级别应符合字段字典的规范枚举。"@zh .
+
+lend:User_phone_masked_Private a sh:PropertyShape ;
+    sh:targetClass lend:User ;
+    sh:path lend:User_phone_masked ;
+    sh:maxCount 0 ;
+    sh:message "用户的合成手机号掩码是敏感字段，分析映射禁止读取。"@zh .
+
+lend:User_id_card_masked_Private a sh:PropertyShape ;
+    sh:targetClass lend:User ;
+    sh:path lend:User_id_card_masked ;
+    sh:maxCount 0 ;
+    sh:message "用户的合成证件号掩码是敏感字段，分析映射禁止读取。"@zh .
+
+lend:User_bank_card_masked_Private a sh:PropertyShape ;
+    sh:targetClass lend:User ;
+    sh:path lend:User_bank_card_masked ;
+    sh:maxCount 0 ;
+    sh:message "用户的合成银行卡号掩码是敏感字段，分析映射禁止读取。"@zh .
+
+lend:User_email_masked_Private a sh:PropertyShape ;
+    sh:targetClass lend:User ;
+    sh:path lend:User_email_masked ;
+    sh:maxCount 0 ;
+    sh:message "用户的合成邮箱掩码是敏感字段，分析映射禁止读取。"@zh .
+
+lend:User_init_risk_tier_v1_Enum a sh:PropertyShape ;
+    sh:targetClass lend:User ;
+    sh:path lend:User_init_risk_tier_v1 ;
+    sh:in ( "1"^^<http://www.w3.org/2001/XMLSchema#integer> "2"^^<http://www.w3.org/2001/XMLSchema#integer> "3"^^<http://www.w3.org/2001/XMLSchema#integer> "4"^^<http://www.w3.org/2001/XMLSchema#integer> ) ;
+    sh:message "旧版初始用户风险档位应符合字段字典的规范枚举。"@zh .
+
+lend:User_user_status_Enum a sh:PropertyShape ;
+    sh:targetClass lend:User ;
+    sh:path lend:User_user_status ;
+    sh:in ( "active" "closed" ) ;
+    sh:message "用户账户状态应符合字段字典的规范枚举。"@zh .
+
+lend:User_register_device_Enum a sh:PropertyShape ;
+    sh:targetClass lend:User ;
+    sh:path lend:User_register_device ;
+    sh:in ( "ios" "android" "web" ) ;
+    sh:message "注册终端类型应符合字段字典的规范枚举。"@zh .
+
+lend:UserRiskLevelHist_user_id_Required a sh:PropertyShape ;
+    sh:targetClass lend:UserRiskLevelHist ;
+    sh:path lend:UserRiskLevelHist_user_id ;
+    sh:minCount 1 ;
+    sh:message "所属用户为主键组成字段，必须有值。"@zh .
+
+lend:UserRiskLevelHist_valid_from_Required a sh:PropertyShape ;
+    sh:targetClass lend:UserRiskLevelHist ;
+    sh:path lend:UserRiskLevelHist_valid_from ;
+    sh:minCount 1 ;
+    sh:message "风险版本生效日期，包含当天为主键组成字段，必须有值。"@zh .
+
+lend:UserRiskLevelHist_is_current_Enum a sh:PropertyShape ;
+    sh:targetClass lend:UserRiskLevelHist ;
+    sh:path lend:UserRiskLevelHist_is_current ;
+    sh:in ( "0"^^<http://www.w3.org/2001/XMLSchema#integer> "1"^^<http://www.w3.org/2001/XMLSchema#integer> ) ;
+    sh:message "是否为最新有效版本应符合字段字典的规范枚举。"@zh .
+
+lend:UserRiskLevelHist_risk_level_Enum a sh:PropertyShape ;
+    sh:targetClass lend:UserRiskLevelHist ;
+    sh:path lend:UserRiskLevelHist_risk_level ;
+    sh:in ( "A" "B" "C" "D" ) ;
+    sh:message "本有效期内的用户风险级别应符合字段字典的规范枚举。"@zh .
+
+lend:UserRiskLevelHist_risk_tier_code_Enum a sh:PropertyShape ;
+    sh:targetClass lend:UserRiskLevelHist ;
+    sh:path lend:UserRiskLevelHist_risk_tier_code ;
+    sh:in ( "1"^^<http://www.w3.org/2001/XMLSchema#integer> "2"^^<http://www.w3.org/2001/XMLSchema#integer> "3"^^<http://www.w3.org/2001/XMLSchema#integer> "4"^^<http://www.w3.org/2001/XMLSchema#integer> ) ;
+    sh:message "风险等级的数字档位应符合字段字典的规范枚举。"@zh .
+
+lend:UserRiskLevelHist_eval_source_Enum a sh:PropertyShape ;
+    sh:targetClass lend:UserRiskLevelHist ;
+    sh:path lend:UserRiskLevelHist_eval_source ;
+    sh:in ( "onboarding" "periodic" "behavioral" ) ;
+    sh:message "风险评估来源应符合字段字典的规范枚举。"@zh .
+
+lend:UserRiskLevelHist_change_reason_Enum a sh:PropertyShape ;
+    sh:targetClass lend:UserRiskLevelHist ;
+    sh:path lend:UserRiskLevelHist_change_reason ;
+    sh:in ( "initial" "usage_update" "payment_history" "bureau_refresh" ) ;
+    sh:message "本版本形成原因应符合字段字典的规范枚举。"@zh .
+
+lend:UserRiskLevelHist_review_channel_Enum a sh:PropertyShape ;
+    sh:targetClass lend:UserRiskLevelHist ;
+    sh:path lend:UserRiskLevelHist_review_channel ;
+    sh:in ( "app" "h5" "mini_program" "partner_api" ) ;
+    sh:message "评估所记录的来源渠道应符合字段字典的规范枚举。"@zh .
+
+lend:UserCityLevelHist_user_id_Required a sh:PropertyShape ;
+    sh:targetClass lend:UserCityLevelHist ;
+    sh:path lend:UserCityLevelHist_user_id ;
+    sh:minCount 1 ;
+    sh:message "所属用户为主键组成字段，必须有值。"@zh .
+
+lend:UserCityLevelHist_valid_from_Required a sh:PropertyShape ;
+    sh:targetClass lend:UserCityLevelHist ;
+    sh:path lend:UserCityLevelHist_valid_from ;
+    sh:minCount 1 ;
+    sh:message "城市版本生效日期，包含当天为主键组成字段，必须有值。"@zh .
+
+lend:UserCityLevelHist_is_current_Enum a sh:PropertyShape ;
+    sh:targetClass lend:UserCityLevelHist ;
+    sh:path lend:UserCityLevelHist_is_current ;
+    sh:in ( "0"^^<http://www.w3.org/2001/XMLSchema#integer> "1"^^<http://www.w3.org/2001/XMLSchema#integer> ) ;
+    sh:message "是否为最新有效版本应符合字段字典的规范枚举。"@zh .
+
+lend:UserCityLevelHist_city_level_Enum a sh:PropertyShape ;
+    sh:targetClass lend:UserCityLevelHist ;
+    sh:path lend:UserCityLevelHist_city_level ;
+    sh:in ( "first" "second" "third" "other" ) ;
+    sh:message "当期城市等级应符合字段字典的规范枚举。"@zh .
+
+lend:UserCityLevelHist_city_tier_old_Enum a sh:PropertyShape ;
+    sh:targetClass lend:UserCityLevelHist ;
+    sh:path lend:UserCityLevelHist_city_tier_old ;
+    sh:in ( "1"^^<http://www.w3.org/2001/XMLSchema#integer> "2"^^<http://www.w3.org/2001/XMLSchema#integer> "3"^^<http://www.w3.org/2001/XMLSchema#integer> "4"^^<http://www.w3.org/2001/XMLSchema#integer> ) ;
+    sh:message "旧版城市数字档位应符合字段字典的规范枚举。"@zh .
+
+lend:UserCityLevelHist_region_Enum a sh:PropertyShape ;
+    sh:targetClass lend:UserCityLevelHist ;
+    sh:path lend:UserCityLevelHist_region ;
+    sh:in ( "east_china" "north_china" "south_china" "west_china" ) ;
+    sh:message "当期所属的业务大区应符合字段字典的规范枚举。"@zh .
+
+lend:UserCityLevelHist_location_source_Enum a sh:PropertyShape ;
+    sh:targetClass lend:UserCityLevelHist ;
+    sh:path lend:UserCityLevelHist_location_source ;
+    sh:in ( "registration" "address_review" ) ;
+    sh:message "地址信息来源类型应符合字段字典的规范枚举。"@zh .
+
+lend:UserCityLevelHist_change_reason_Enum a sh:PropertyShape ;
+    sh:targetClass lend:UserCityLevelHist ;
+    sh:path lend:UserCityLevelHist_change_reason ;
+    sh:in ( "initial" "relocation" "tier_review" ) ;
+    sh:message "本版本形成原因应符合字段字典的规范枚举。"@zh .
+
+lend:UserTag_user_id_Required a sh:PropertyShape ;
+    sh:targetClass lend:UserTag ;
+    sh:path lend:UserTag_user_id ;
+    sh:minCount 1 ;
+    sh:message "所属用户为主键组成字段，必须有值。"@zh .
+
+lend:UserTag_lifecycle_stage_Enum a sh:PropertyShape ;
+    sh:targetClass lend:UserTag ;
+    sh:path lend:UserTag_lifecycle_stage ;
+    sh:in ( "registered" "borrower" "repeat" ) ;
+    sh:message "用户业务生命周期阶段应符合字段字典的规范枚举。"@zh .
+
+lend:UserTag_credit_intent_tag_Enum a sh:PropertyShape ;
+    sh:targetClass lend:UserTag ;
+    sh:path lend:UserTag_credit_intent_tag ;
+    sh:in ( "high" "low" ) ;
+    sh:message "信用需求意向标签应符合字段字典的规范枚举。"@zh .
+
+lend:UserTag_preferred_channel_Enum a sh:PropertyShape ;
+    sh:targetClass lend:UserTag ;
+    sh:path lend:UserTag_preferred_channel ;
+    sh:in ( "app" "h5" "mini_program" "partner_api" ) ;
+    sh:message "当前偏好渠道，原值可能需要清洗应符合字段字典的规范枚举。"@zh .
+
+lend:UserTag_is_repeat_borrower_Enum a sh:PropertyShape ;
+    sh:targetClass lend:UserTag ;
+    sh:path lend:UserTag_is_repeat_borrower ;
+    sh:in ( "0"^^<http://www.w3.org/2001/XMLSchema#integer> "1"^^<http://www.w3.org/2001/XMLSchema#integer> ) ;
+    sh:message "是否有复借应符合字段字典的规范枚举。"@zh .
+
+lend:UserTag_high_value_flag_Enum a sh:PropertyShape ;
+    sh:targetClass lend:UserTag ;
+    sh:path lend:UserTag_high_value_flag ;
+    sh:in ( "0"^^<http://www.w3.org/2001/XMLSchema#integer> "1"^^<http://www.w3.org/2001/XMLSchema#integer> ) ;
+    sh:message "是否为高价值客群应符合字段字典的规范枚举。"@zh .
+
+lend:UserTag_price_sensitive_flag_Enum a sh:PropertyShape ;
+    sh:targetClass lend:UserTag ;
+    sh:path lend:UserTag_price_sensitive_flag ;
+    sh:in ( "0"^^<http://www.w3.org/2001/XMLSchema#integer> "1"^^<http://www.w3.org/2001/XMLSchema#integer> ) ;
+    sh:message "是否有价格敏感标签应符合字段字典的规范枚举。"@zh .
+
+lend:UserTag_coupon_responder_flag_Enum a sh:PropertyShape ;
+    sh:targetClass lend:UserTag ;
+    sh:path lend:UserTag_coupon_responder_flag ;
+    sh:in ( "0"^^<http://www.w3.org/2001/XMLSchema#integer> "1"^^<http://www.w3.org/2001/XMLSchema#integer> ) ;
+    sh:message "是否有优惠券核销记录应符合字段字典的规范枚举。"@zh .
+
+lend:UserTag_risk_warning_flag_Enum a sh:PropertyShape ;
+    sh:targetClass lend:UserTag ;
+    sh:path lend:UserTag_risk_warning_flag ;
+    sh:in ( "0"^^<http://www.w3.org/2001/XMLSchema#integer> "1"^^<http://www.w3.org/2001/XMLSchema#integer> ) ;
+    sh:message "是否带当前风险预警标签应符合字段字典的规范枚举。"@zh .
+
+lend:UserTag_marketing_opt_in_Enum a sh:PropertyShape ;
+    sh:targetClass lend:UserTag ;
+    sh:path lend:UserTag_marketing_opt_in ;
+    sh:in ( "0"^^<http://www.w3.org/2001/XMLSchema#integer> "1"^^<http://www.w3.org/2001/XMLSchema#integer> ) ;
+    sh:message "是否允许营销触达应符合字段字典的规范枚举。"@zh .
+
+lend:UserTag_rfm_segment_Enum a sh:PropertyShape ;
+    sh:targetClass lend:UserTag ;
+    sh:path lend:UserTag_rfm_segment ;
+    sh:in ( "high_value" "engaged" "developing" ) ;
+    sh:message "用户经营价值分层应符合字段字典的规范枚举。"@zh .
+
+lend:UserTag_legacy_segment_code_Enum a sh:PropertyShape ;
+    sh:targetClass lend:UserTag ;
+    sh:path lend:UserTag_legacy_segment_code ;
+    sh:in ( "HV" "STD" ) ;
+    sh:message "旧客群分层代码应符合字段字典的规范枚举。"@zh .
+
+lend:ProductConfig_product_id_Required a sh:PropertyShape ;
+    sh:targetClass lend:ProductConfig ;
+    sh:path lend:ProductConfig_product_id ;
+    sh:minCount 1 ;
+    sh:message "产品唯一编号为主键组成字段，必须有值。"@zh .
+
+lend:ProductConfig_product_type_Enum a sh:PropertyShape ;
+    sh:targetClass lend:ProductConfig ;
+    sh:path lend:ProductConfig_product_type ;
+    sh:in ( "cash_loan" "installment" "credit_line" "smb_loan" ) ;
+    sh:message "产品所属类别应符合字段字典的规范枚举。"@zh .
+
+lend:ProductConfig_interest_method_Enum a sh:PropertyShape ;
+    sh:targetClass lend:ProductConfig ;
+    sh:path lend:ProductConfig_interest_method ;
+    sh:in ( "simple_annual" ) ;
+    sh:message "合同计息方式应符合字段字典的规范枚举。"@zh .
+
+lend:ProductConfig_repayment_method_Enum a sh:PropertyShape ;
+    sh:targetClass lend:ProductConfig ;
+    sh:path lend:ProductConfig_repayment_method ;
+    sh:in ( "equal_principal" ) ;
+    sh:message "计划还款方式应符合字段字典的规范枚举。"@zh .
+
+lend:ProductConfig_min_amount_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:ProductConfig ;
+    sh:path lend:ProductConfig_min_amount ;
+    sh:minInclusive 0 ;
+    sh:message "配置的最低借款金额的金额应大于或等于零。"@zh .
+
+lend:ProductConfig_max_amount_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:ProductConfig ;
+    sh:path lend:ProductConfig_max_amount ;
+    sh:minInclusive 0 ;
+    sh:message "配置的最高借款金额的金额应大于或等于零。"@zh .
+
+lend:ProductConfig_allow_early_settle_Enum a sh:PropertyShape ;
+    sh:targetClass lend:ProductConfig ;
+    sh:path lend:ProductConfig_allow_early_settle ;
+    sh:in ( "0"^^<http://www.w3.org/2001/XMLSchema#integer> "1"^^<http://www.w3.org/2001/XMLSchema#integer> ) ;
+    sh:message "产品是否支持提前结清应符合字段字典的规范枚举。"@zh .
+
+lend:ProductConfig_allow_extension_Enum a sh:PropertyShape ;
+    sh:targetClass lend:ProductConfig ;
+    sh:path lend:ProductConfig_allow_extension ;
+    sh:in ( "0"^^<http://www.w3.org/2001/XMLSchema#integer> "1"^^<http://www.w3.org/2001/XMLSchema#integer> ) ;
+    sh:message "产品是否支持展期应符合字段字典的规范枚举。"@zh .
+
+lend:ProductConfig_legacy_prod_flag_Enum a sh:PropertyShape ;
+    sh:targetClass lend:ProductConfig ;
+    sh:path lend:ProductConfig_legacy_prod_flag ;
+    sh:in ( "0"^^<http://www.w3.org/2001/XMLSchema#integer> "1"^^<http://www.w3.org/2001/XMLSchema#integer> ) ;
+    sh:message "旧产品分类标记应符合字段字典的规范枚举。"@zh .
+
+lend:ProductConfig_currency_Enum a sh:PropertyShape ;
+    sh:targetClass lend:ProductConfig ;
+    sh:path lend:ProductConfig_currency ;
+    sh:in ( "CNY" ) ;
+    sh:message "产品币种应符合字段字典的规范枚举。"@zh .
+
+lend:ProductConfig_product_status_Enum a sh:PropertyShape ;
+    sh:targetClass lend:ProductConfig ;
+    sh:path lend:ProductConfig_product_status ;
+    sh:in ( "active" ) ;
+    sh:message "产品运营状态应符合字段字典的规范枚举。"@zh .
+
+lend:PricingTierConfig_pricing_id_Required a sh:PropertyShape ;
+    sh:targetClass lend:PricingTierConfig ;
+    sh:path lend:PricingTierConfig_pricing_id ;
+    sh:minCount 1 ;
+    sh:message "定价配置唯一编号为主键组成字段，必须有值。"@zh .
+
+lend:PricingTierConfig_risk_level_Enum a sh:PropertyShape ;
+    sh:targetClass lend:PricingTierConfig ;
+    sh:path lend:PricingTierConfig_risk_level ;
+    sh:in ( "A" "B" "C" "D" ) ;
+    sh:message "本配置适用的风险级别应符合字段字典的规范枚举。"@zh .
+
+lend:PricingTierConfig_min_amount_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:PricingTierConfig ;
+    sh:path lend:PricingTierConfig_min_amount ;
+    sh:minInclusive 0 ;
+    sh:message "适用配置的金额下限的金额应大于或等于零。"@zh .
+
+lend:PricingTierConfig_max_amount_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:PricingTierConfig ;
+    sh:path lend:PricingTierConfig_max_amount ;
+    sh:minInclusive 0 ;
+    sh:message "适用配置的金额上限的金额应大于或等于零。"@zh .
+
+lend:PricingTierConfig_fee_rounding_rule_Enum a sh:PropertyShape ;
+    sh:targetClass lend:PricingTierConfig ;
+    sh:path lend:PricingTierConfig_fee_rounding_rule ;
+    sh:in ( "cent_half_up" ) ;
+    sh:message "报价的金额舍入规则标签应符合字段字典的规范枚举。"@zh .
+
+lend:MarketingCampaign_campaign_id_Required a sh:PropertyShape ;
+    sh:targetClass lend:MarketingCampaign ;
+    sh:path lend:MarketingCampaign_campaign_id ;
+    sh:minCount 1 ;
+    sh:message "活动唯一编号为主键组成字段，必须有值。"@zh .
+
+lend:MarketingCampaign_channel_code_Enum a sh:PropertyShape ;
+    sh:targetClass lend:MarketingCampaign ;
+    sh:path lend:MarketingCampaign_channel_code ;
+    sh:in ( "app" "h5" "mini_program" "partner_api" ) ;
+    sh:message "活动投放渠道，统计前统一大小写应符合字段字典的规范枚举。"@zh .
+
+lend:MarketingCampaign_campaign_type_Enum a sh:PropertyShape ;
+    sh:targetClass lend:MarketingCampaign ;
+    sh:path lend:MarketingCampaign_campaign_type ;
+    sh:in ( "acquisition" "retention" ) ;
+    sh:message "活动类型应符合字段字典的规范枚举。"@zh .
+
+lend:MarketingCampaign_target_region_Enum a sh:PropertyShape ;
+    sh:targetClass lend:MarketingCampaign ;
+    sh:path lend:MarketingCampaign_target_region ;
+    sh:in ( "east_china" "north_china" "south_china" "west_china" ) ;
+    sh:message "活动指定大区。空值表示未设区域限制应符合字段字典的规范枚举。"@zh .
+
+lend:MarketingCampaign_target_segment_Enum a sh:PropertyShape ;
+    sh:targetClass lend:MarketingCampaign ;
+    sh:path lend:MarketingCampaign_target_segment ;
+    sh:in ( "eligible" "new_borrower" ) ;
+    sh:message "活动目标客群应符合字段字典的规范枚举。"@zh .
+
+lend:MarketingCampaign_budget_amount_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:MarketingCampaign ;
+    sh:path lend:MarketingCampaign_budget_amount ;
+    sh:minInclusive 0 ;
+    sh:message "活动计划预算的金额应大于或等于零。"@zh .
+
+lend:MarketingCampaign_actual_spend_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:MarketingCampaign ;
+    sh:path lend:MarketingCampaign_actual_spend ;
+    sh:minInclusive 0 ;
+    sh:message "活动实际发生的支出的金额应大于或等于零。"@zh .
+
+lend:MarketingCampaign_campaign_status_Enum a sh:PropertyShape ;
+    sh:targetClass lend:MarketingCampaign ;
+    sh:path lend:MarketingCampaign_campaign_status ;
+    sh:in ( "completed" ) ;
+    sh:message "活动阶段状态应符合字段字典的规范枚举。"@zh .
+
+lend:CouponGrant_coupon_id_Required a sh:PropertyShape ;
+    sh:targetClass lend:CouponGrant ;
+    sh:path lend:CouponGrant_coupon_id ;
+    sh:minCount 1 ;
+    sh:message "优惠券发放记录编号为主键组成字段，必须有值。"@zh .
+
+lend:CouponGrant_coupon_type_Enum a sh:PropertyShape ;
+    sh:targetClass lend:CouponGrant ;
+    sh:path lend:CouponGrant_coupon_type ;
+    sh:in ( "fee_discount" ) ;
+    sh:message "券的用途应符合字段字典的规范枚举。"@zh .
+
+lend:CouponGrant_coupon_status_Enum a sh:PropertyShape ;
+    sh:targetClass lend:CouponGrant ;
+    sh:path lend:CouponGrant_coupon_status ;
+    sh:in ( "granted" "claimed" "redeemed" "expired" ) ;
+    sh:message "快照日券的状态应符合字段字典的规范枚举。"@zh .
+
+lend:CouponGrant_face_value_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:CouponGrant ;
+    sh:path lend:CouponGrant_face_value ;
+    sh:minInclusive 0 ;
+    sh:message "券面额度的金额应大于或等于零。"@zh .
+
+lend:CouponGrant_min_loan_amount_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:CouponGrant ;
+    sh:path lend:CouponGrant_min_loan_amount ;
+    sh:minInclusive 0 ;
+    sh:message "用券最低借款金额的金额应大于或等于零。"@zh .
+
+lend:CouponGrant_actual_subsidy_amt_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:CouponGrant ;
+    sh:path lend:CouponGrant_actual_subsidy_amt ;
+    sh:minInclusive 0 ;
+    sh:message "核销时实际发生的补贴的金额应大于或等于零。"@zh .
+
+lend:CouponGrant_subsidy_bearer_Enum a sh:PropertyShape ;
+    sh:targetClass lend:CouponGrant ;
+    sh:path lend:CouponGrant_subsidy_bearer ;
+    sh:in ( "platform" "joint" ) ;
+    sh:message "补贴承担方类型应符合字段字典的规范枚举。"@zh .
+
+lend:CouponGrant_issue_channel_Enum a sh:PropertyShape ;
+    sh:targetClass lend:CouponGrant ;
+    sh:path lend:CouponGrant_issue_channel ;
+    sh:in ( "app" "h5" "mini_program" "partner_api" ) ;
+    sh:message "券的发放渠道应符合字段字典的规范枚举。"@zh .
+
+lend:ChannelAcquisitionCost_stat_date_Required a sh:PropertyShape ;
+    sh:targetClass lend:ChannelAcquisitionCost ;
+    sh:path lend:ChannelAcquisitionCost_stat_date ;
+    sh:minCount 1 ;
+    sh:message "渠道投放统计日为主键组成字段，必须有值。"@zh .
+
+lend:ChannelAcquisitionCost_channel_Required a sh:PropertyShape ;
+    sh:targetClass lend:ChannelAcquisitionCost ;
+    sh:path lend:ChannelAcquisitionCost_channel ;
+    sh:minCount 1 ;
+    sh:message "注册归因渠道为主键组成字段，必须有值。"@zh .
+
+lend:ChannelAcquisitionCost_channel_Enum a sh:PropertyShape ;
+    sh:targetClass lend:ChannelAcquisitionCost ;
+    sh:path lend:ChannelAcquisitionCost_channel ;
+    sh:in ( "app" "h5" "mini_program" "partner_api" ) ;
+    sh:message "注册归因渠道应符合字段字典的规范枚举。"@zh .
+
+lend:ChannelAcquisitionCost_ad_spend_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:ChannelAcquisitionCost ;
+    sh:path lend:ChannelAcquisitionCost_ad_spend ;
+    sh:minInclusive 0 ;
+    sh:message "实际广告投放费用的金额应大于或等于零。"@zh .
+
+lend:ChannelAcquisitionCost_channel_fee_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:ChannelAcquisitionCost ;
+    sh:path lend:ChannelAcquisitionCost_channel_fee ;
+    sh:minInclusive 0 ;
+    sh:message "渠道费用的金额应大于或等于零。"@zh .
+
+lend:ChannelAcquisitionCost_total_cost_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:ChannelAcquisitionCost ;
+    sh:path lend:ChannelAcquisitionCost_total_cost ;
+    sh:minInclusive 0 ;
+    sh:message "广告费与渠道费合计的金额应大于或等于零。"@zh .
+
+lend:ChannelAcquisitionCost_currency_Enum a sh:PropertyShape ;
+    sh:targetClass lend:ChannelAcquisitionCost ;
+    sh:path lend:ChannelAcquisitionCost_currency ;
+    sh:in ( "CNY" ) ;
+    sh:message "费用币种应符合字段字典的规范枚举。"@zh .
+
+lend:CreditBureauSnapshot_bureau_snapshot_id_Required a sh:PropertyShape ;
+    sh:targetClass lend:CreditBureauSnapshot ;
+    sh:path lend:CreditBureauSnapshot_bureau_snapshot_id ;
+    sh:minCount 1 ;
+    sh:message "征信快照编号为主键组成字段，必须有值。"@zh .
+
+lend:CreditBureauSnapshot_bureau_risk_tier_Enum a sh:PropertyShape ;
+    sh:targetClass lend:CreditBureauSnapshot ;
+    sh:path lend:CreditBureauSnapshot_bureau_risk_tier ;
+    sh:in ( "low" "medium" "high" ) ;
+    sh:message "征信报告风险分层应符合字段字典的规范枚举。"@zh .
+
+lend:CreditBureauSnapshot_external_debt_balance_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:CreditBureauSnapshot ;
+    sh:path lend:CreditBureauSnapshot_external_debt_balance ;
+    sh:minInclusive 0 ;
+    sh:message "征信观察到的外部债务余额的金额应大于或等于零。"@zh .
+
+lend:CreditBureauSnapshot_blacklist_hit_flag_Enum a sh:PropertyShape ;
+    sh:targetClass lend:CreditBureauSnapshot ;
+    sh:path lend:CreditBureauSnapshot_blacklist_hit_flag ;
+    sh:in ( "0"^^<http://www.w3.org/2001/XMLSchema#integer> "1"^^<http://www.w3.org/2001/XMLSchema#integer> ) ;
+    sh:message "是否命中黑名单应符合字段字典的规范枚举。"@zh .
+
+lend:CreditBureauSnapshot_fraud_hit_flag_Enum a sh:PropertyShape ;
+    sh:targetClass lend:CreditBureauSnapshot ;
+    sh:path lend:CreditBureauSnapshot_fraud_hit_flag ;
+    sh:in ( "0"^^<http://www.w3.org/2001/XMLSchema#integer> "1"^^<http://www.w3.org/2001/XMLSchema#integer> ) ;
+    sh:message "是否命中欺诈标识应符合字段字典的规范枚举。"@zh .
+
+lend:CreditBureauSnapshot_total_credit_limit_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:CreditBureauSnapshot ;
+    sh:path lend:CreditBureauSnapshot_total_credit_limit ;
+    sh:minInclusive 0 ;
+    sh:message "征信载明的总授信额度的金额应大于或等于零。"@zh .
+
+lend:CreditBureauSnapshot_report_vendor_Enum a sh:PropertyShape ;
+    sh:targetClass lend:CreditBureauSnapshot ;
+    sh:path lend:CreditBureauSnapshot_report_vendor ;
+    sh:in ( "bureau_sim_a" "bureau_sim_b" ) ;
+    sh:message "征信报告的数据供应方应符合字段字典的规范枚举。"@zh .
+
+lend:CreditBureauSnapshot_resume_flag_Enum a sh:PropertyShape ;
+    sh:targetClass lend:CreditBureauSnapshot ;
+    sh:path lend:CreditBureauSnapshot_resume_flag ;
+    sh:in ( "0"^^<http://www.w3.org/2001/XMLSchema#integer> "1"^^<http://www.w3.org/2001/XMLSchema#integer> ) ;
+    sh:message "有近期查询记录的标记应符合字段字典的规范枚举。"@zh .
+
+lend:CreditApplication_credit_apply_id_Required a sh:PropertyShape ;
+    sh:targetClass lend:CreditApplication ;
+    sh:path lend:CreditApplication_credit_apply_id ;
+    sh:minCount 1 ;
+    sh:message "授信申请唯一编号为主键组成字段，必须有值。"@zh .
+
+lend:CreditApplication_channel_Enum a sh:PropertyShape ;
+    sh:targetClass lend:CreditApplication ;
+    sh:path lend:CreditApplication_channel ;
+    sh:in ( "app" "h5" "mini_program" "partner_api" ) ;
+    sh:message "授信动作渠道应符合字段字典的规范枚举。"@zh .
+
+lend:CreditApplication_product_type_Enum a sh:PropertyShape ;
+    sh:targetClass lend:CreditApplication ;
+    sh:path lend:CreditApplication_product_type ;
+    sh:in ( "cash_loan" "installment" "credit_line" "smb_loan" ) ;
+    sh:message "申请的产品类别应符合字段字典的规范枚举。"@zh .
+
+lend:CreditApplication_apply_amount_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:CreditApplication ;
+    sh:path lend:CreditApplication_apply_amount ;
+    sh:minInclusive 0 ;
+    sh:message "申请的授信额度的金额应大于或等于零。"@zh .
+
+lend:CreditApplication_approved_amount_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:CreditApplication ;
+    sh:path lend:CreditApplication_approved_amount ;
+    sh:minInclusive 0 ;
+    sh:message "审批批准的额度，未获批为零的金额应大于或等于零。"@zh .
+
+lend:CreditApplication_credit_status_Enum a sh:PropertyShape ;
+    sh:targetClass lend:CreditApplication ;
+    sh:path lend:CreditApplication_credit_status ;
+    sh:in ( "approved" "rejected" "pending" ) ;
+    sh:message "授信审批结果应符合字段字典的规范枚举。"@zh .
+
+lend:CreditApplication_risk_grade_Enum a sh:PropertyShape ;
+    sh:targetClass lend:CreditApplication ;
+    sh:path lend:CreditApplication_risk_grade ;
+    sh:in ( "A" "B" "C" "D" ) ;
+    sh:message "本次授信审批采用的风险等级应符合字段字典的规范枚举。"@zh .
+
+lend:CreditApplication_reject_reason_Enum a sh:PropertyShape ;
+    sh:targetClass lend:CreditApplication ;
+    sh:path lend:CreditApplication_reject_reason ;
+    sh:in ( "bureau_flag" "score_policy" "income_verification" "exposure_limit" "incomplete_profile" ) ;
+    sh:message "拒绝原因，非拒绝时为空应符合字段字典的规范枚举。"@zh .
+
+lend:CreditApplication_region_Enum a sh:PropertyShape ;
+    sh:targetClass lend:CreditApplication ;
+    sh:path lend:CreditApplication_region ;
+    sh:in ( "east_china" "north_china" "south_china" "west_china" ) ;
+    sh:message "授信申请归属大区应符合字段字典的规范枚举。"@zh .
+
+lend:CreditApplication_decision_mode_Enum a sh:PropertyShape ;
+    sh:targetClass lend:CreditApplication ;
+    sh:path lend:CreditApplication_decision_mode ;
+    sh:in ( "auto" "manual" ) ;
+    sh:message "审批方式应符合字段字典的规范枚举。"@zh .
+
+lend:LoanApplication_loan_apply_id_Required a sh:PropertyShape ;
+    sh:targetClass lend:LoanApplication ;
+    sh:path lend:LoanApplication_loan_apply_id ;
+    sh:minCount 1 ;
+    sh:message "借款申请唯一编号为主键组成字段，必须有值。"@zh .
+
+lend:LoanApplication_channel_Enum a sh:PropertyShape ;
+    sh:targetClass lend:LoanApplication ;
+    sh:path lend:LoanApplication_channel ;
+    sh:in ( "app" "h5" "mini_program" "partner_api" ) ;
+    sh:message "发起借款的动作渠道应符合字段字典的规范枚举。"@zh .
+
+lend:LoanApplication_product_type_Enum a sh:PropertyShape ;
+    sh:targetClass lend:LoanApplication ;
+    sh:path lend:LoanApplication_product_type ;
+    sh:in ( "cash_loan" "installment" "credit_line" "smb_loan" ) ;
+    sh:message "支用产品类别应符合字段字典的规范枚举。"@zh .
+
+lend:LoanApplication_loan_amount_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:LoanApplication ;
+    sh:path lend:LoanApplication_loan_amount ;
+    sh:minInclusive 0 ;
+    sh:message "实际申请的合同借款本金的金额应大于或等于零。"@zh .
+
+lend:LoanApplication_loan_status_Enum a sh:PropertyShape ;
+    sh:targetClass lend:LoanApplication ;
+    sh:path lend:LoanApplication_loan_status ;
+    sh:in ( "disbursed" "approved" "rejected" "cancelled" ) ;
+    sh:message "借款业务进度应符合字段字典的规范枚举。"@zh .
+
+lend:LoanApplication_decision_status_Enum a sh:PropertyShape ;
+    sh:targetClass lend:LoanApplication ;
+    sh:path lend:LoanApplication_decision_status ;
+    sh:in ( "approved" "rejected" ) ;
+    sh:message "借款审批结论应符合字段字典的规范枚举。"@zh .
+
+lend:LoanApplication_disbursed_amount_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:LoanApplication ;
+    sh:path lend:LoanApplication_disbursed_amount ;
+    sh:minInclusive 0 ;
+    sh:message "成功放款的合同本金，未放款为零的金额应大于或等于零。"@zh .
+
+lend:LoanApplication_service_fee_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:LoanApplication ;
+    sh:path lend:LoanApplication_service_fee ;
+    sh:minInclusive 0 ;
+    sh:message "本笔放款对应的服务费总额的金额应大于或等于零。"@zh .
+
+lend:LoanApplication_upfront_fee_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:LoanApplication ;
+    sh:path lend:LoanApplication_upfront_fee ;
+    sh:minInclusive 0 ;
+    sh:message "放款时先行扣除的服务费部分的金额应大于或等于零。"@zh .
+
+lend:LoanApplication_principal_amt_v2_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:LoanApplication ;
+    sh:path lend:LoanApplication_principal_amt_v2 ;
+    sh:minInclusive 0 ;
+    sh:message "合同放款本金扣前置费用后的净到账本金的金额应大于或等于零。"@zh .
+
+lend:LoanApplication_actual_transfer_amt_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:LoanApplication ;
+    sh:path lend:LoanApplication_actual_transfer_amt ;
+    sh:minInclusive 0 ;
+    sh:message "划款交易的实际净到账金额的金额应大于或等于零。"@zh .
+
+lend:LoanApplication_risk_grade_Enum a sh:PropertyShape ;
+    sh:targetClass lend:LoanApplication ;
+    sh:path lend:LoanApplication_risk_grade ;
+    sh:in ( "A" "B" "C" "D" ) ;
+    sh:message "本笔贷款沿用的授信审批评级并用于定价应符合字段字典的规范枚举。"@zh .
+
+lend:LoanApplication_orig_risk_grade_old_Enum a sh:PropertyShape ;
+    sh:targetClass lend:LoanApplication ;
+    sh:path lend:LoanApplication_orig_risk_grade_old ;
+    sh:in ( "A" "B" "C" "D" ) ;
+    sh:message "旧版留存风险评级应符合字段字典的规范枚举。"@zh .
+
+lend:LoanApplication_region_Enum a sh:PropertyShape ;
+    sh:targetClass lend:LoanApplication ;
+    sh:path lend:LoanApplication_region ;
+    sh:in ( "east_china" "north_china" "south_china" "west_china" ) ;
+    sh:message "借款归属的业务大区应符合字段字典的规范枚举。"@zh .
+
+lend:LoanApplication_is_first_loan_Enum a sh:PropertyShape ;
+    sh:targetClass lend:LoanApplication ;
+    sh:path lend:LoanApplication_is_first_loan ;
+    sh:in ( "0"^^<http://www.w3.org/2001/XMLSchema#integer> "1"^^<http://www.w3.org/2001/XMLSchema#integer> ) ;
+    sh:message "是否为同一用户首次成功放款应符合字段字典的规范枚举。"@zh .
+
+lend:LoanApplication_booked_amount_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:LoanApplication ;
+    sh:path lend:LoanApplication_booked_amount ;
+    sh:minInclusive 0 ;
+    sh:message "登记的放款或暂记金额的金额应大于或等于零。"@zh .
+
+lend:RepaymentPlan_repayment_id_Required a sh:PropertyShape ;
+    sh:targetClass lend:RepaymentPlan ;
+    sh:path lend:RepaymentPlan_repayment_id ;
+    sh:minCount 1 ;
+    sh:message "还款期次记录唯一编号为主键组成字段，必须有值。"@zh .
+
+lend:RepaymentPlan_principal_due_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:RepaymentPlan ;
+    sh:path lend:RepaymentPlan_principal_due ;
+    sh:minInclusive 0 ;
+    sh:message "本期计划应还本金的金额应大于或等于零。"@zh .
+
+lend:RepaymentPlan_interest_due_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:RepaymentPlan ;
+    sh:path lend:RepaymentPlan_interest_due ;
+    sh:minInclusive 0 ;
+    sh:message "本期计划利息的金额应大于或等于零。"@zh .
+
+lend:RepaymentPlan_fee_due_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:RepaymentPlan ;
+    sh:path lend:RepaymentPlan_fee_due ;
+    sh:minInclusive 0 ;
+    sh:message "本期应还费用，受展期时可含展期费的金额应大于或等于零。"@zh .
+
+lend:RepaymentPlan_penalty_due_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:RepaymentPlan ;
+    sh:path lend:RepaymentPlan_penalty_due ;
+    sh:minInclusive 0 ;
+    sh:message "截至观测日或全额还款日计得的本期罚息的金额应大于或等于零。"@zh .
+
+lend:RepaymentPlan_total_due_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:RepaymentPlan ;
+    sh:path lend:RepaymentPlan_total_due ;
+    sh:minInclusive 0 ;
+    sh:message "本期本金、利息、费用与罚息之和的金额应大于或等于零。"@zh .
+
+lend:RepaymentPlan_paid_principal_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:RepaymentPlan ;
+    sh:path lend:RepaymentPlan_paid_principal ;
+    sh:minInclusive 0 ;
+    sh:message "截至快照日实还本金，含部分还款与提前结清的金额应大于或等于零。"@zh .
+
+lend:RepaymentPlan_paid_interest_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:RepaymentPlan ;
+    sh:path lend:RepaymentPlan_paid_interest ;
+    sh:minInclusive 0 ;
+    sh:message "截至快照日实收利息的金额应大于或等于零。"@zh .
+
+lend:RepaymentPlan_paid_fee_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:RepaymentPlan ;
+    sh:path lend:RepaymentPlan_paid_fee ;
+    sh:minInclusive 0 ;
+    sh:message "截至快照日实收分期费用的金额应大于或等于零。"@zh .
+
+lend:RepaymentPlan_paid_penalty_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:RepaymentPlan ;
+    sh:path lend:RepaymentPlan_paid_penalty ;
+    sh:minInclusive 0 ;
+    sh:message "截至快照日实收罚息的金额应大于或等于零。"@zh .
+
+lend:RepaymentPlan_repayment_status_Enum a sh:PropertyShape ;
+    sh:targetClass lend:RepaymentPlan ;
+    sh:path lend:RepaymentPlan_repayment_status ;
+    sh:in ( "paid" "unpaid" "overdue" "settled_early" "extended" ) ;
+    sh:message "本期快照状态应符合字段字典的规范枚举。"@zh .
+
+lend:RepaymentPlan_pay_status_v1_Enum a sh:PropertyShape ;
+    sh:targetClass lend:RepaymentPlan ;
+    sh:path lend:RepaymentPlan_pay_status_v1 ;
+    sh:in ( "Y" "S" "N" ) ;
+    sh:message "旧版还款状态应符合字段字典的规范枚举。"@zh .
+
+lend:RepaymentPlan_delinquency_bucket_Enum a sh:PropertyShape ;
+    sh:targetClass lend:RepaymentPlan ;
+    sh:path lend:RepaymentPlan_delinquency_bucket ;
+    sh:in ( "M0" "M1" "M2" "M3" "M4+" ) ;
+    sh:message "本期按逾期天数划入的快照账龄应符合字段字典的规范枚举。"@zh .
+
+lend:RepaymentPlan_partial_paid_principal_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:RepaymentPlan ;
+    sh:path lend:RepaymentPlan_partial_paid_principal ;
+    sh:minInclusive 0 ;
+    sh:message "部分归还的本金，已计入 paid_principal的金额应大于或等于零。"@zh .
+
+lend:EarlySettlement_settlement_id_Required a sh:PropertyShape ;
+    sh:targetClass lend:EarlySettlement ;
+    sh:path lend:EarlySettlement_settlement_id ;
+    sh:minCount 1 ;
+    sh:message "结清记录唯一编号为主键组成字段，必须有值。"@zh .
+
+lend:EarlySettlement_remaining_principal_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:EarlySettlement ;
+    sh:path lend:EarlySettlement_remaining_principal ;
+    sh:minInclusive 0 ;
+    sh:message "提前结清当次偿还的剩余本金的金额应大于或等于零。"@zh .
+
+lend:EarlySettlement_early_settle_penalty_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:EarlySettlement ;
+    sh:path lend:EarlySettlement_early_settle_penalty ;
+    sh:minInclusive 0 ;
+    sh:message "实际收取的提前结清费的金额应大于或等于零。"@zh .
+
+lend:EarlySettlement_waived_interest_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:EarlySettlement ;
+    sh:path lend:EarlySettlement_waived_interest ;
+    sh:minInclusive 0 ;
+    sh:message "提前结清免收的计划利息的金额应大于或等于零。"@zh .
+
+lend:EarlySettlement_waived_fee_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:EarlySettlement ;
+    sh:path lend:EarlySettlement_waived_fee ;
+    sh:minInclusive 0 ;
+    sh:message "提前结清免收的计划费用的金额应大于或等于零。"@zh .
+
+lend:EarlySettlement_total_settled_amt_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:EarlySettlement ;
+    sh:path lend:EarlySettlement_total_settled_amt ;
+    sh:minInclusive 0 ;
+    sh:message "当次实际结清的剩余本金与提前结清费合计的金额应大于或等于零。"@zh .
+
+lend:EarlySettlement_settle_channel_Enum a sh:PropertyShape ;
+    sh:targetClass lend:EarlySettlement ;
+    sh:path lend:EarlySettlement_settle_channel ;
+    sh:in ( "app" "h5" "mini_program" "partner_api" ) ;
+    sh:message "结清办理渠道应符合字段字典的规范枚举。"@zh .
+
+lend:EarlySettlement_settlement_status_Enum a sh:PropertyShape ;
+    sh:targetClass lend:EarlySettlement ;
+    sh:path lend:EarlySettlement_settlement_status ;
+    sh:in ( "completed" ) ;
+    sh:message "结清结果应符合字段字典的规范枚举。"@zh .
+
+lend:LoanExtension_extension_id_Required a sh:PropertyShape ;
+    sh:targetClass lend:LoanExtension ;
+    sh:path lend:LoanExtension_extension_id ;
+    sh:minCount 1 ;
+    sh:message "展期记录唯一编号为主键组成字段，必须有值。"@zh .
+
+lend:LoanExtension_extended_principal_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:LoanExtension ;
+    sh:path lend:LoanExtension_extended_principal ;
+    sh:minInclusive 0 ;
+    sh:message "生效时被重排的未到期本金的金额应大于或等于零。"@zh .
+
+lend:LoanExtension_extension_fee_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:LoanExtension ;
+    sh:path lend:LoanExtension_extension_fee ;
+    sh:minInclusive 0 ;
+    sh:message "该次展期产生的费用的金额应大于或等于零。"@zh .
+
+lend:LoanExtension_extension_status_Enum a sh:PropertyShape ;
+    sh:targetClass lend:LoanExtension ;
+    sh:path lend:LoanExtension_extension_status ;
+    sh:in ( "effective" ) ;
+    sh:message "该次展期状态应符合字段字典的规范枚举。"@zh .
+
+lend:LoanExtension_extension_channel_Enum a sh:PropertyShape ;
+    sh:targetClass lend:LoanExtension ;
+    sh:path lend:LoanExtension_extension_channel ;
+    sh:in ( "app" "h5" "mini_program" "partner_api" ) ;
+    sh:message "办理展期的渠道应符合字段字典的规范枚举。"@zh .
+
+lend:CollectionCase_case_id_Required a sh:PropertyShape ;
+    sh:targetClass lend:CollectionCase ;
+    sh:path lend:CollectionCase_case_id ;
+    sh:minCount 1 ;
+    sh:message "催收案件唯一编号为主键组成字段，必须有值。"@zh .
+
+lend:CollectionCase_entry_bucket_Enum a sh:PropertyShape ;
+    sh:targetClass lend:CollectionCase ;
+    sh:path lend:CollectionCase_entry_bucket ;
+    sh:in ( "M1" "M2" "M3+" ) ;
+    sh:message "入催当时的账龄组应符合字段字典的规范枚举。"@zh .
+
+lend:CollectionCase_entry_principal_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:CollectionCase ;
+    sh:path lend:CollectionCase_entry_principal ;
+    sh:minInclusive 0 ;
+    sh:message "入催时该分期的本金敞口的金额应大于或等于零。"@zh .
+
+lend:CollectionCase_entry_total_amt_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:CollectionCase ;
+    sh:path lend:CollectionCase_entry_total_amt ;
+    sh:minInclusive 0 ;
+    sh:message "入催时该分期本金、利息、费用和罚息合计的金额应大于或等于零。"@zh .
+
+lend:CollectionCase_queue_type_Enum a sh:PropertyShape ;
+    sh:targetClass lend:CollectionCase ;
+    sh:path lend:CollectionCase_queue_type ;
+    sh:in ( "in_house" "outsource" ) ;
+    sh:message "催收方式应符合字段字典的规范枚举。"@zh .
+
+lend:CollectionCase_agency_code_Enum a sh:PropertyShape ;
+    sh:targetClass lend:CollectionCase ;
+    sh:path lend:CollectionCase_agency_code ;
+    sh:in ( "inhouse_east" "inhouse_north" "agency_a" "agency_b" "agency_c" ) ;
+    sh:message "承办团队或委外机构编码应符合字段字典的规范枚举。"@zh .
+
+lend:CollectionCase_region_Enum a sh:PropertyShape ;
+    sh:targetClass lend:CollectionCase ;
+    sh:path lend:CollectionCase_region ;
+    sh:in ( "east_china" "north_china" "south_china" "west_china" ) ;
+    sh:message "案件的借款归属大区应符合字段字典的规范枚举。"@zh .
+
+lend:CollectionCase_case_status_Enum a sh:PropertyShape ;
+    sh:targetClass lend:CollectionCase ;
+    sh:path lend:CollectionCase_case_status ;
+    sh:in ( "open" "recovered" "partial_recovered" "written_off" "recalled" ) ;
+    sh:message "观测日案件进度应符合字段字典的规范枚举。"@zh .
+
+lend:CollectionCase_close_flag_Enum a sh:PropertyShape ;
+    sh:targetClass lend:CollectionCase ;
+    sh:path lend:CollectionCase_close_flag ;
+    sh:in ( "0"^^<http://www.w3.org/2001/XMLSchema#integer> "1"^^<http://www.w3.org/2001/XMLSchema#integer> ) ;
+    sh:message "案件是否已经结案应符合字段字典的规范枚举。"@zh .
+
+lend:CollectionCase_recovered_principal_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:CollectionCase ;
+    sh:path lend:CollectionCase_recovered_principal ;
+    sh:minInclusive 0 ;
+    sh:message "该案截至观测日实收本金的金额应大于或等于零。"@zh .
+
+lend:CollectionCase_recovered_total_amt_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:CollectionCase ;
+    sh:path lend:CollectionCase_recovered_total_amt ;
+    sh:minInclusive 0 ;
+    sh:message "该案截至观测日实收本金、利息和费用等合计的金额应大于或等于零。"@zh .
+
+lend:CollectionAction_action_id_Required a sh:PropertyShape ;
+    sh:targetClass lend:CollectionAction ;
+    sh:path lend:CollectionAction_action_id ;
+    sh:minCount 1 ;
+    sh:message "催收动作唯一编号为主键组成字段，必须有值。"@zh .
+
+lend:CollectionAction_action_type_Enum a sh:PropertyShape ;
+    sh:targetClass lend:CollectionAction ;
+    sh:path lend:CollectionAction_action_type ;
+    sh:in ( "phone" "sms" "in_app" ) ;
+    sh:message "原始动作类型，报表前统一文字及大小写应符合字段字典的规范枚举。"@zh .
+
+lend:CollectionAction_contact_phone_masked_Private a sh:PropertyShape ;
+    sh:targetClass lend:CollectionAction ;
+    sh:path lend:CollectionAction_contact_phone_masked ;
+    sh:maxCount 0 ;
+    sh:message "合成催收联系电话掩码是敏感字段，分析映射禁止读取。"@zh .
+
+lend:CollectionAction_connected_flag_Enum a sh:PropertyShape ;
+    sh:targetClass lend:CollectionAction ;
+    sh:path lend:CollectionAction_connected_flag ;
+    sh:in ( "0"^^<http://www.w3.org/2001/XMLSchema#integer> "1"^^<http://www.w3.org/2001/XMLSchema#integer> ) ;
+    sh:message "外呼是否成功接通，非电话记零应符合字段字典的规范枚举。"@zh .
+
+lend:CollectionAction_action_result_Enum a sh:PropertyShape ;
+    sh:targetClass lend:CollectionAction ;
+    sh:path lend:CollectionAction_action_result ;
+    sh:in ( "contacted" "unreachable" "delivered" ) ;
+    sh:message "动作处理结果应符合字段字典的规范枚举。"@zh .
+
+lend:CollectionAction_contact_role_Enum a sh:PropertyShape ;
+    sh:targetClass lend:CollectionAction ;
+    sh:path lend:CollectionAction_contact_role ;
+    sh:in ( "borrower" ) ;
+    sh:message "联系对象角色应符合字段字典的规范枚举。"@zh .
+
+lend:CollectionAction_action_status_Enum a sh:PropertyShape ;
+    sh:targetClass lend:CollectionAction ;
+    sh:path lend:CollectionAction_action_status ;
+    sh:in ( "completed" ) ;
+    sh:message "动作执行状态应符合字段字典的规范枚举。"@zh .
+
+lend:CollectionAction_contact_channel_Enum a sh:PropertyShape ;
+    sh:targetClass lend:CollectionAction ;
+    sh:path lend:CollectionAction_contact_channel ;
+    sh:in ( "phone" "sms" "in_app" ) ;
+    sh:message "规范的触达渠道，用于外呼分母应符合字段字典的规范枚举。"@zh .
+
+lend:PromiseToPay_ptp_id_Required a sh:PropertyShape ;
+    sh:targetClass lend:PromiseToPay ;
+    sh:path lend:PromiseToPay_ptp_id ;
+    sh:minCount 1 ;
+    sh:message "承诺记录唯一编号为主键组成字段，必须有值。"@zh .
+
+lend:PromiseToPay_promised_amount_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:PromiseToPay ;
+    sh:path lend:PromiseToPay_promised_amount ;
+    sh:minInclusive 0 ;
+    sh:message "承诺偿还的总金额的金额应大于或等于零。"@zh .
+
+lend:PromiseToPay_actual_paid_amount_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:PromiseToPay ;
+    sh:path lend:PromiseToPay_actual_paid_amount ;
+    sh:minInclusive 0 ;
+    sh:message "实际偿还的总金额的金额应大于或等于零。"@zh .
+
+lend:PromiseToPay_ptp_status_Enum a sh:PropertyShape ;
+    sh:targetClass lend:PromiseToPay ;
+    sh:path lend:PromiseToPay_ptp_status ;
+    sh:in ( "kept" "partial" "broken" "pending" ) ;
+    sh:message "截至观测日的承诺结果应符合字段字典的规范枚举。"@zh .
+
+lend:PromiseToPay_ptp_channel_Enum a sh:PropertyShape ;
+    sh:targetClass lend:PromiseToPay ;
+    sh:path lend:PromiseToPay_ptp_channel ;
+    sh:in ( "phone" "self_service" ) ;
+    sh:message "承诺登记渠道应符合字段字典的规范枚举。"@zh .
+
+lend:PromiseToPay_currency_Enum a sh:PropertyShape ;
+    sh:targetClass lend:PromiseToPay ;
+    sh:path lend:PromiseToPay_currency ;
+    sh:in ( "CNY" ) ;
+    sh:message "承诺款项的币种应符合字段字典的规范枚举。"@zh .
+
+lend:PromiseToPay_promised_principal_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:PromiseToPay ;
+    sh:path lend:PromiseToPay_promised_principal ;
+    sh:minInclusive 0 ;
+    sh:message "承诺偿还中的本金部分的金额应大于或等于零。"@zh .
+
+lend:PromiseToPay_promise_source_Enum a sh:PropertyShape ;
+    sh:targetClass lend:PromiseToPay ;
+    sh:path lend:PromiseToPay_promise_source ;
+    sh:in ( "collection" ) ;
+    sh:message "承诺的业务来源应符合字段字典的规范枚举。"@zh .
+
+lend:DwsDailyLoanSummary_stat_date_Required a sh:PropertyShape ;
+    sh:targetClass lend:DwsDailyLoanSummary ;
+    sh:path lend:DwsDailyLoanSummary_stat_date ;
+    sh:minCount 1 ;
+    sh:message "信贷业务统计日为主键组成字段，必须有值。"@zh .
+
+lend:DwsDailyLoanSummary_biz_channel_Required a sh:PropertyShape ;
+    sh:targetClass lend:DwsDailyLoanSummary ;
+    sh:path lend:DwsDailyLoanSummary_biz_channel ;
+    sh:minCount 1 ;
+    sh:message "授信或借款动作渠道，随统计事实而定为主键组成字段，必须有值。"@zh .
+
+lend:DwsDailyLoanSummary_biz_channel_Enum a sh:PropertyShape ;
+    sh:targetClass lend:DwsDailyLoanSummary ;
+    sh:path lend:DwsDailyLoanSummary_biz_channel ;
+    sh:in ( "app" "h5" "mini_program" "partner_api" ) ;
+    sh:message "授信或借款动作渠道，随统计事实而定应符合字段字典的规范枚举。"@zh .
+
+lend:DwsDailyLoanSummary_product_type_Required a sh:PropertyShape ;
+    sh:targetClass lend:DwsDailyLoanSummary ;
+    sh:path lend:DwsDailyLoanSummary_product_type ;
+    sh:minCount 1 ;
+    sh:message "汇总所用产品类别为主键组成字段，必须有值。"@zh .
+
+lend:DwsDailyLoanSummary_product_type_Enum a sh:PropertyShape ;
+    sh:targetClass lend:DwsDailyLoanSummary ;
+    sh:path lend:DwsDailyLoanSummary_product_type ;
+    sh:in ( "cash_loan" "installment" "credit_line" "smb_loan" ) ;
+    sh:message "汇总所用产品类别应符合字段字典的规范枚举。"@zh .
+
+lend:DwsDailyLoanSummary_region_Required a sh:PropertyShape ;
+    sh:targetClass lend:DwsDailyLoanSummary ;
+    sh:path lend:DwsDailyLoanSummary_region ;
+    sh:minCount 1 ;
+    sh:message "业务归属大区为主键组成字段，必须有值。"@zh .
+
+lend:DwsDailyLoanSummary_region_Enum a sh:PropertyShape ;
+    sh:targetClass lend:DwsDailyLoanSummary ;
+    sh:path lend:DwsDailyLoanSummary_region ;
+    sh:in ( "east_china" "north_china" "south_china" "west_china" ) ;
+    sh:message "业务归属大区应符合字段字典的规范枚举。"@zh .
+
+lend:DwsDailyLoanSummary_credit_apply_amt_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:DwsDailyLoanSummary ;
+    sh:path lend:DwsDailyLoanSummary_credit_apply_amt ;
+    sh:minInclusive 0 ;
+    sh:message "日报接收的授信申请额度合计的金额应大于或等于零。"@zh .
+
+lend:DwsDailyLoanSummary_credit_approved_amt_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:DwsDailyLoanSummary ;
+    sh:path lend:DwsDailyLoanSummary_credit_approved_amt ;
+    sh:minInclusive 0 ;
+    sh:message "日报接收的获批授信额度合计的金额应大于或等于零。"@zh .
+
+lend:DwsDailyLoanSummary_disbursed_amt_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:DwsDailyLoanSummary ;
+    sh:path lend:DwsDailyLoanSummary_disbursed_amt ;
+    sh:minInclusive 0 ;
+    sh:message "日报跑批认定的放款本金的金额应大于或等于零。"@zh .
+
+lend:DwsDailyLoanSummary_net_arrival_amt_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:DwsDailyLoanSummary ;
+    sh:path lend:DwsDailyLoanSummary_net_arrival_amt ;
+    sh:minInclusive 0 ;
+    sh:message "日报放款口径下的净划款金额（含 T+1 截止时未回刷的迟到取消暂记额；精确实际到账见 `loan_application.actual_transfer_amt`）的金额应大于或等于零。"@zh .
+
+lend:DwsDailyLoanSummary_service_fee_amt_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:DwsDailyLoanSummary ;
+    sh:path lend:DwsDailyLoanSummary_service_fee_amt ;
+    sh:minInclusive 0 ;
+    sh:message "日报放款口径下的服务费合计的金额应大于或等于零。"@zh .
+
+lend:DwsMonthlyVintageRisk_cohort_month_Required a sh:PropertyShape ;
+    sh:targetClass lend:DwsMonthlyVintageRisk ;
+    sh:path lend:DwsMonthlyVintageRisk_cohort_month ;
+    sh:minCount 1 ;
+    sh:message "借款实际放款所属的自然月为主键组成字段，必须有值。"@zh .
+
+lend:DwsMonthlyVintageRisk_mob_Required a sh:PropertyShape ;
+    sh:targetClass lend:DwsMonthlyVintageRisk ;
+    sh:path lend:DwsMonthlyVintageRisk_mob ;
+    sh:minCount 1 ;
+    sh:message "放款月后第几个自然月为主键组成字段，必须有值。"@zh .
+
+lend:DwsMonthlyVintageRisk_mob_Enum a sh:PropertyShape ;
+    sh:targetClass lend:DwsMonthlyVintageRisk ;
+    sh:path lend:DwsMonthlyVintageRisk_mob ;
+    sh:in ( "1"^^<http://www.w3.org/2001/XMLSchema#integer> "2"^^<http://www.w3.org/2001/XMLSchema#integer> "3"^^<http://www.w3.org/2001/XMLSchema#integer> "4"^^<http://www.w3.org/2001/XMLSchema#integer> "5"^^<http://www.w3.org/2001/XMLSchema#integer> "6"^^<http://www.w3.org/2001/XMLSchema#integer> "7"^^<http://www.w3.org/2001/XMLSchema#integer> "8"^^<http://www.w3.org/2001/XMLSchema#integer> "9"^^<http://www.w3.org/2001/XMLSchema#integer> "10"^^<http://www.w3.org/2001/XMLSchema#integer> "11"^^<http://www.w3.org/2001/XMLSchema#integer> "12"^^<http://www.w3.org/2001/XMLSchema#integer> ) ;
+    sh:message "放款月后第几个自然月应符合字段字典的规范枚举。"@zh .
+
+lend:DwsMonthlyVintageRisk_product_type_Required a sh:PropertyShape ;
+    sh:targetClass lend:DwsMonthlyVintageRisk ;
+    sh:path lend:DwsMonthlyVintageRisk_product_type ;
+    sh:minCount 1 ;
+    sh:message "批次的产品类别为主键组成字段，必须有值。"@zh .
+
+lend:DwsMonthlyVintageRisk_product_type_Enum a sh:PropertyShape ;
+    sh:targetClass lend:DwsMonthlyVintageRisk ;
+    sh:path lend:DwsMonthlyVintageRisk_product_type ;
+    sh:in ( "cash_loan" "installment" "credit_line" "smb_loan" ) ;
+    sh:message "批次的产品类别应符合字段字典的规范枚举。"@zh .
+
+lend:DwsMonthlyVintageRisk_risk_grade_Required a sh:PropertyShape ;
+    sh:targetClass lend:DwsMonthlyVintageRisk ;
+    sh:path lend:DwsMonthlyVintageRisk_risk_grade ;
+    sh:minCount 1 ;
+    sh:message "放款借款所采用的风险等级为主键组成字段，必须有值。"@zh .
+
+lend:DwsMonthlyVintageRisk_risk_grade_Enum a sh:PropertyShape ;
+    sh:targetClass lend:DwsMonthlyVintageRisk ;
+    sh:path lend:DwsMonthlyVintageRisk_risk_grade ;
+    sh:in ( "A" "B" "C" "D" ) ;
+    sh:message "放款借款所采用的风险等级应符合字段字典的规范枚举。"@zh .
+
+lend:DwsMonthlyVintageRisk_disbursed_amt_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:DwsMonthlyVintageRisk ;
+    sh:path lend:DwsMonthlyVintageRisk_disbursed_amt ;
+    sh:minInclusive 0 ;
+    sh:message "批次原始合同放款本金的金额应大于或等于零。"@zh .
+
+lend:DwsMonthlyVintageRisk_outstanding_principal_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:DwsMonthlyVintageRisk ;
+    sh:path lend:DwsMonthlyVintageRisk_outstanding_principal ;
+    sh:minInclusive 0 ;
+    sh:message "观察日剩余未偿本金的金额应大于或等于零。"@zh .
+
+lend:DwsMonthlyVintageRisk_fpd30_eligible_amt_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:DwsMonthlyVintageRisk ;
+    sh:path lend:DwsMonthlyVintageRisk_fpd30_eligible_amt ;
+    sh:minInclusive 0 ;
+    sh:message "首期已可观察超过 30 天借款的原放款本金的金额应大于或等于零。"@zh .
+
+lend:DwsMonthlyVintageRisk_fpd30_amt_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:DwsMonthlyVintageRisk ;
+    sh:path lend:DwsMonthlyVintageRisk_fpd30_amt ;
+    sh:minInclusive 0 ;
+    sh:message "首期实际逾期超过 30 天借款的原放款本金的金额应大于或等于零。"@zh .
+
+lend:DwsMonthlyVintageRisk_m1_plus_principal_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:DwsMonthlyVintageRisk ;
+    sh:path lend:DwsMonthlyVintageRisk_m1_plus_principal ;
+    sh:minInclusive 0 ;
+    sh:message "观察日逾期超过 30 天的未偿分期本金的金额应大于或等于零。"@zh .
+
+lend:DwsMonthlyVintageRisk_m3_plus_principal_NonNegative a sh:PropertyShape ;
+    sh:targetClass lend:DwsMonthlyVintageRisk ;
+    sh:path lend:DwsMonthlyVintageRisk_m3_plus_principal ;
+    sh:minInclusive 0 ;
+    sh:message "观察日逾期超过 90 天的未偿分期本金的金额应大于或等于零。"@zh .
+
+lend:UserRiskLevelHist_valid_from_Interval a sh:PropertyShape ;
+    sh:targetClass lend:UserRiskLevelHist ;
+    sh:path lend:UserRiskLevelHist_valid_from ;
+    sh:lessThan lend:UserRiskLevelHist_valid_to ;
+    sh:message "用户风险拉链的生效日必须早于失效日。"@zh .
+
+lend:UserCityLevelHist_valid_from_Interval a sh:PropertyShape ;
+    sh:targetClass lend:UserCityLevelHist ;
+    sh:path lend:UserCityLevelHist_valid_from ;
+    sh:lessThan lend:UserCityLevelHist_valid_to ;
+    sh:message "用户城市拉链的生效日必须早于失效日。"@zh .
+
+lend:ProductConfig_effective_from_Interval a sh:PropertyShape ;
+    sh:targetClass lend:ProductConfig ;
+    sh:path lend:ProductConfig_effective_from ;
+    sh:lessThan lend:ProductConfig_effective_to ;
+    sh:message "产品配置的生效日必须早于失效日。"@zh .
+
+lend:PricingTierConfig_effective_from_Interval a sh:PropertyShape ;
+    sh:targetClass lend:PricingTierConfig ;
+    sh:path lend:PricingTierConfig_effective_from ;
+    sh:lessThan lend:PricingTierConfig_effective_to ;
+    sh:message "定价配置的生效日必须早于失效日。"@zh .
+
+lend:RepaymentPlan_paid_date_AsOf a sh:PropertyShape ;
+    sh:targetClass lend:RepaymentPlan ;
+    sh:path lend:RepaymentPlan_paid_date ;
+    sh:maxInclusive "2027-01-15" ;
+    sh:message "实际全额归还本金日期不得晚于快照观测日 2027-01-15。"@zh .
+
+lend:RepaymentPlan_partial_paid_date_AsOf a sh:PropertyShape ;
+    sh:targetClass lend:RepaymentPlan ;
+    sh:path lend:RepaymentPlan_partial_paid_date ;
+    sh:maxInclusive "2027-01-15" ;
+    sh:message "部分还款日期不得晚于快照观测日 2027-01-15。"@zh .
+
+lend:LoanApplicationFunding a sh:NodeShape ;
+    sh:targetClass lend:LoanApplication ;
+    sh:message "已放款记录须有正数实放本金与放款时间，其他状态实放本金为零且无放款时间。"@zh ;
+    sh:sparql [ sh:message "已放款记录须有正数实放本金与放款时间，其他状态实放本金为零且无放款时间。"@zh ; sh:select """PREFIX lend: <https://example.org/lending/v2#>
+SELECT $this WHERE {
+$this lend:LoanApplication_loan_status ?status ;
+      lend:LoanApplication_disbursed_amount ?amount .
+OPTIONAL { $this lend:LoanApplication_disbursement_time ?funded . }
+FILTER ((?status = 'disbursed' && (?amount <= 0 || !BOUND(?funded))) ||
+        (?status != 'disbursed' && (?amount != 0 || BOUND(?funded))))
+}""" ] .
+
+lend:CreditApplicationApproval a sh:NodeShape ;
+    sh:targetClass lend:CreditApplication ;
+    sh:message "授信通过须有正数获批额度，拒绝及待审批的获批额度为零。"@zh ;
+    sh:sparql [ sh:message "授信通过须有正数获批额度，拒绝及待审批的获批额度为零。"@zh ; sh:select """PREFIX lend: <https://example.org/lending/v2#>
+SELECT $this WHERE {
+$this lend:CreditApplication_credit_status ?status ;
+      lend:CreditApplication_approved_amount ?amount .
+FILTER ((?status = 'approved' && ?amount <= 0) || (?status != 'approved' && ?amount != 0))
+}""" ] .
+
+lend:CouponGrantRedemption a sh:NodeShape ;
+    sh:targetClass lend:CouponGrant ;
+    sh:message "已核销的券须有核销时间及关联借款，其他状态没有核销时间和关联借款。"@zh ;
+    sh:sparql [ sh:message "已核销的券须有核销时间及关联借款，其他状态没有核销时间和关联借款。"@zh ; sh:select """PREFIX lend: <https://example.org/lending/v2#>
+SELECT $this WHERE {
+$this lend:CouponGrant_coupon_status ?status .
+OPTIONAL { $this lend:CouponGrant_redeem_time ?redeemed . }
+OPTIONAL { $this lend:CouponGrant_loan_apply_id ?loan . }
+FILTER ((?status = 'redeemed' && (!BOUND(?redeemed) || !BOUND(?loan))) ||
+        (?status != 'redeemed' && (BOUND(?redeemed) || BOUND(?loan))))
+}""" ] .
+
+lend:UserRiskLevelHistContinuity a sh:NodeShape ;
+    sh:targetClass lend:UserRiskLevelHist ;
+    sh:message "用户风险拉链相邻版本须连续且无重叠，末版须为当前版本并与用户表一致。"@zh ;
+    sh:sparql [ sh:message "用户风险拉链相邻版本须连续且无重叠，末版须为当前版本并与用户表一致。"@zh ; sh:select """PREFIX lend: <https://example.org/lending/v2#>
+SELECT $this WHERE {
+$this lend:UserRiskLevelHist_user_id ?userId ; lend:UserRiskLevelHist_valid_from ?start ; lend:UserRiskLevelHist_valid_to ?end ;
+      lend:UserRiskLevelHist_is_current ?current ; lend:UserRiskLevelHist_risk_level ?level .
+?user a lend:User ; lend:User_user_id ?userId ; lend:User_risk_level ?userLevel .
+FILTER (
+    EXISTS {
+        ?next a lend:UserRiskLevelHist ; lend:UserRiskLevelHist_user_id ?userId ; lend:UserRiskLevelHist_valid_from ?nextStart .
+        FILTER (?nextStart > ?start && (?end != ?nextStart || ?current != 0))
+        FILTER NOT EXISTS {
+            ?middle a lend:UserRiskLevelHist ; lend:UserRiskLevelHist_user_id ?userId ; lend:UserRiskLevelHist_valid_from ?middleStart .
+            FILTER (?start < ?middleStart && ?middleStart < ?nextStart)
+        }
+    }
+    || (
+        NOT EXISTS {
+            ?later a lend:UserRiskLevelHist ; lend:UserRiskLevelHist_user_id ?userId ; lend:UserRiskLevelHist_valid_from ?laterStart .
+            FILTER (?laterStart > ?start)
+        }
+        && (?end != '9999-12-31' || ?current != 1 || ?level != ?userLevel)
+    )
+)
+}""" ] .
+
+lend:UserCityLevelHistContinuity a sh:NodeShape ;
+    sh:targetClass lend:UserCityLevelHist ;
+    sh:message "用户城市拉链相邻版本须连续且无重叠，末版须为当前版本并与用户表一致。"@zh ;
+    sh:sparql [ sh:message "用户城市拉链相邻版本须连续且无重叠，末版须为当前版本并与用户表一致。"@zh ; sh:select """PREFIX lend: <https://example.org/lending/v2#>
+SELECT $this WHERE {
+$this lend:UserCityLevelHist_user_id ?userId ; lend:UserCityLevelHist_valid_from ?start ; lend:UserCityLevelHist_valid_to ?end ;
+      lend:UserCityLevelHist_is_current ?current ; lend:UserCityLevelHist_city_level ?level .
+?user a lend:User ; lend:User_user_id ?userId ; lend:User_city_level ?userLevel .
+FILTER (
+    EXISTS {
+        ?next a lend:UserCityLevelHist ; lend:UserCityLevelHist_user_id ?userId ; lend:UserCityLevelHist_valid_from ?nextStart .
+        FILTER (?nextStart > ?start && (?end != ?nextStart || ?current != 0))
+        FILTER NOT EXISTS {
+            ?middle a lend:UserCityLevelHist ; lend:UserCityLevelHist_user_id ?userId ; lend:UserCityLevelHist_valid_from ?middleStart .
+            FILTER (?start < ?middleStart && ?middleStart < ?nextStart)
+        }
+    }
+    || (
+        NOT EXISTS {
+            ?later a lend:UserCityLevelHist ; lend:UserCityLevelHist_user_id ?userId ; lend:UserCityLevelHist_valid_from ?laterStart .
+            FILTER (?laterStart > ?start)
+        }
+        && (?end != '9999-12-31' || ?current != 1 || ?level != ?userLevel)
+    )
+)
+}""" ] .
+
+lend:UserCurrentHistory a sh:NodeShape ;
+    sh:targetClass lend:User ;
+    sh:message "每个用户须同时存在当前风险和城市版本，且等级与用户表一致。"@zh ;
+    sh:sparql [ sh:message "每个用户须同时存在当前风险和城市版本，且等级与用户表一致。"@zh ; sh:select """PREFIX lend: <https://example.org/lending/v2#>
+SELECT $this WHERE {
+$this lend:User_user_id ?userId ; lend:User_risk_level ?risk ; lend:User_city_level ?city .
+FILTER (
+    NOT EXISTS { ?r a lend:UserRiskLevelHist ; lend:UserRiskLevelHist_user_id ?userId ;
+                    lend:UserRiskLevelHist_is_current ?riskCurrent ; lend:UserRiskLevelHist_risk_level ?risk .
+                 FILTER (?riskCurrent = 1) }
+    || NOT EXISTS { ?c a lend:UserCityLevelHist ; lend:UserCityLevelHist_user_id ?userId ;
+                       lend:UserCityLevelHist_is_current ?cityCurrent ; lend:UserCityLevelHist_city_level ?city .
+                    FILTER (?cityCurrent = 1) }
+)
+}""" ] .
