@@ -370,8 +370,26 @@ def write_database(path: Path, tables: dict[str, list[dict]]) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="生成模拟借贷 SQLite 数据库")
-    parser.add_argument("--out", type=Path, default=DB_PATH, help="输出数据库路径，须为新文件")
+    parser.add_argument("--version", choices=("v1", "v2"), default="v1", help="选择仿真数据版本")
+    parser.add_argument("--out", type=Path, help="输出数据库路径")
+    parser.add_argument("--overwrite", action="store_true", help="覆盖已有 v2 数据库")
     args = parser.parse_args()
+    if args.version == "v2":
+        if __package__:
+            from .generate_lending_data_v2 import main as generate_v2
+        else:
+            from generate_lending_data_v2 import main as generate_v2
+
+        options = ["--out", str(args.out)] if args.out is not None else []
+        if args.overwrite:
+            options.append("--overwrite")
+        generate_v2(options)
+        return
+
+    if args.overwrite:
+        parser.error("--overwrite 仅支持 v2。")
+    if args.out is None:
+        args.out = DB_PATH
     if args.out.exists():
         parser.error("输出数据库已存在，请通过 --out 指定新的文件路径。")
 
