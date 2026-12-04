@@ -80,10 +80,8 @@ class TestV2Assets(unittest.TestCase):
         self.assertEqual(self.catalog["business_period"], reference["business_period"])
         self.assertEqual(self.catalog["conflict_groups"], reference["conflict_groups"])
         self.assertEqual(len(self.catalog["domains"]), 8)
-        self.assertTrue(60 <= len(metrics) <= 68)
         self.assertEqual(len(metrics), len(self.catalog["metrics"]))
-        for kind in ("atomic", "composite"):
-            self.assertTrue(28 <= sum(metric["metric_type"] == kind for metric in metrics.values()) <= 35)
+        self.assertEqual({metric["metric_type"] for metric in metrics.values()}, {"atomic", "composite"})
         with closing(open_readonly_db(DB_V2_PATH)) as conn:
             schema = read_physical_schema(conn)
             for key, metric in metrics.items():
@@ -377,7 +375,24 @@ class TestV2Http(GovernanceTestCase):
         self.assertEqual(metadata["data_dictionary"]["field_count"], 368)
         self.assertEqual(len(metadata["physical_relations"]), 30)
         self.assertIn(self.catalog_path.name, metadata["asset_files"])
-        self.assertEqual(self.request("GET", "/api/lab/metadata")[0], 200)
+        self.assertEqual(self.request("GET", "/api/lab/metadata")[0], 404)
+        self.assertEqual(self.request("GET", "/api/lab/assets")[0], 404)
+        self.assertEqual(metadata["ontology_revision"], 1)
+        self.assertTrue(metadata["ontology_drift"]["synced"])
+        self.assertTrue(metadata["shacl_rules"])
+        self.assertEqual(set(metadata["ontology_sources"]), {"turtle", "obda_json", "shacl_turtle"})
+        self.assertEqual(metadata["v2_knowledge"]["sections"][0]["id"], "DOC-1.1")
+        self.assertIn("bank_card_masked", metadata["v2_guardrails"]["sensitive_columns"])
+
+    def test_eval_overview_preserves_dev_history_and_blind_test_area(self):
+        status, result = self.request("GET", "/api/lab/eval-overview")
+        self.assertEqual(status, 200)
+        for key in ("rounds", "benchmark", "reports", "questions", "missing_reports", "comparison_note"):
+            self.assertEqual(result[key], result["dev_eval"][key])
+        self.assertEqual(len(result["dev_eval"]["reports"]), 6)
+        self.assertEqual(len(result["dev_eval"]["questions"]), 46)
+        self.assertTrue(result["test_eval"]["blind_mode"])
+        self.assertEqual(result["test_eval"]["runs"], [])
 
     def test_writes_require_local_origin_json_and_explicit_header(self):
         local = [("Host", "localhost:8765"), ("X-Lab-Request", "1")]

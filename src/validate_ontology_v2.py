@@ -1,7 +1,10 @@
 """校验 v2 OWL、OBDA 和 SHACL，并按业务类返回图谱数据。"""
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
+import secrets
 import re
 import sqlite3
 from contextlib import closing
@@ -9,18 +12,25 @@ from datetime import datetime, timezone
 from threading import Lock
 from time import perf_counter
 
-from rdflib import Graph, Literal, Namespace
+from rdflib import BNode, Graph, Literal, Namespace
+from rdflib.collection import Collection
+from rdflib.compare import isomorphic
 from rdflib.namespace import OWL, RDF, RDFS, SH, XSD
 
 from baseline_text2sql import open_readonly_db
 from metric_governance_v2 import (
-    SENSITIVE_COLUMNS, allowed_sql_read, compute_lineage, describe_identifier, read_physical_schema,
+    GovernanceError, SQL_ACTIONS, SQL_FUNCTIONS, SQL_QUOTE_OR_COMMENT,
+    SQL_TIMEOUT_SECONDS, allowed_sql_read, compute_lineage, describe_identifier, read_physical_schema,
 )
 from project_paths import DB_V2_PATH, MAPPINGS_V2_PATH, ONTOLOGY_V2_PATH, SHAPES_V2_PATH
 
 LEND = Namespace("https://example.org/lending/v2#")
 RR = Namespace("http://www.w3.org/ns/r2rml#")
 RDF_TYPES = {"INTEGER": XSD.integer, "REAL": XSD.double, "TEXT": XSD.string}
+FK_FIELDS = ("from_table", "from_column", "to_table", "to_column")
+RELATION_KINDS = {"foreign_key_1n", "scd2_temporal", "dws_aggregation", "semantic_link"}
+CARDINALITIES = {"1:N", "N:1", "1:1", "DWS"}
+_SAMPLE_SECRET = secrets.token_bytes(32)
 EFFECTIVE_INTERVAL = "valid_from <= biz_date < valid_to"
 
 # SPARQL 与 SQLite 谓词使用同一组规则。SQLite 在虚拟映射层执行，避免逐行物化 RDF。
@@ -154,8 +164,8 @@ def read_foreign_keys(conn, schema):
         for row in conn.execute("SELECT * FROM pragma_foreign_key_list(?)", (table,)):
             _, order, target, source_col, target_col, *_ = row
             if target_col is None:
-                target_col = next(field["name"] for field in schema[target]
-                                  if field["primary_key_order"] == order + 1)
+                target_col = next((field["name"] for field in schema.get(target, ())
+                                   if field["primary_key_order"] == order + 1), "(未解析主键)")
             key = (table, source_col, target, target_col)
             keys[key] = {"unique": (source_col,) in unique_keys, "nullable": by_column[source_col]["nullable"]}
     return keys
@@ -178,8 +188,8 @@ def _validate_mappings(conn, ontology, mappings, schema):
     by_table = {entry["table"]: key for key, entry in classes.items()}
     domain_ids = {entry["domain_id"] for entry in mappings["domains"]}
     _require(len(domain_ids) == len(mappings["domains"]) == 7, "OBDA 必须包含 7 个不重复的业务域。")
-    _require(len(classes) == len(by_table) == len(schema) == 20 and by_table.keys() == schema.keys(),
-             "OWL/OBDA 必须与实库 20 张表逐一对应。")
+    _require(len(classes) == len(by_table) == len(schema) and by_table.keys() == schema.keys(),
+             "OWL/OBDA 业务类必须与实库表逐一对应。")
     _require(set(ontology.subjects(RDF.type, OWL.Class)) == {LEND[key] for key in classes},
              "OWL 的业务类与 OBDA 映射不一致。")
     datatype_properties = set()
@@ -188,6 +198,7 @@ def _validate_mappings(conn, ontology, mappings, schema):
         fields = {field["name"]: field for field in schema[table]}
         _require(entry["domain_id"] in domain_ids and bool(entry["name"]) and bool(entry["description"])
                  and (LEND[key], RDFS.label, Literal(entry["name"], lang="zh")) in ontology
+                 and ontology.value(LEND[key], RDFS.comment) == Literal(entry["description"], lang="zh")
                  and ontology.value(LEND[key], LEND.domainId) == Literal(entry["domain_id"])
                  and ontology.value(LEND[key], LEND.physicalTable) == Literal(table),
                  f"{key} 的业务域、表或说明缺失或不一致。")
@@ -205,18 +216,24 @@ def _validate_mappings(conn, ontology, mappings, schema):
                      and field["primary_key"] == actual["primary_key_order"]
                      and field["status"] in ("active", "deprecated", "sensitive") and bool(field["description"]),
                      f"{table}.{column} 的映射元数据有误。")
-            _require(field["exposed"] == (not actual["sensitive"])
-                     and (field["status"] == "sensitive") == actual["sensitive"],
+            sensitive = field["status"] == "sensitive"
+            _require(field["exposed"] == (not sensitive)
+                     and field.get("sensitive", sensitive) == sensitive
+                     and (not actual["sensitive"] or sensitive)
+                     and (not sensitive or not field["primary_key"]),
                      f"{table}.{column} 的敏感字段标注或暴露配置有误。")
             _require((prop, RDFS.domain, LEND[key]) in ontology
                      and (prop, RDFS.range, RDF_TYPES[field["type"]]) in ontology
+                     and ontology.value(prop, RDFS.label) == Literal(field.get("label", column))
                      and (prop, RDFS.comment, Literal(field["description"], lang="zh")) in ontology
                      and (prop, LEND.status, Literal(field["status"])) in ontology
                      and ontology.value(prop, OWL.deprecated) == (Literal(True) if field["status"] == "deprecated" else None)
-                     and ontology.value(prop, LEND.sensitive) == (Literal(True) if actual["sensitive"] else None),
+                     and ontology.value(prop, LEND.sensitive) == (Literal(True) if sensitive else None)
+                     and ontology.value(prop, LEND.isSensitive) in (None, Literal(True) if sensitive else None)
+                     and (not sensitive or actual["sensitive"] or (prop, LEND.isSensitive, Literal(True)) in ontology),
                      f"{table}.{column} 的 OWL 属性定义有误。")
-    _require(len(datatype_properties) == 368 and set(ontology.subjects(RDF.type, OWL.DatatypeProperty))
-             == datatype_properties, "OWL/OBDA 必须与实库 368 个字段逐一对应。")
+    _require(set(ontology.subjects(RDF.type, OWL.DatatypeProperty))
+             == datatype_properties, "OWL/OBDA 必须与实库字段逐一对应。")
 
     sqlite_fks = read_foreign_keys(conn, schema)
     relations = {entry["id"]: entry for entry in mappings["relations"]}
@@ -229,13 +246,22 @@ def _validate_mappings(conn, ontology, mappings, schema):
         rel_kind = entry["relation_kind"]
         prop = LEND[key]
         _require((prop, RDFS.domain, LEND[source]) in ontology and (prop, RDFS.range, LEND[target]) in ontology
+                 and ontology.value(prop, RDFS.label) == Literal(entry["label"], lang="zh")
                  and (prop, LEND.relationKind, Literal(rel_kind)) in ontology
                  and (prop, LEND.cardinality, Literal(entry["cardinality"])) in ontology
                  and (prop, LEND.fanoutRisk, Literal(entry["fanout_risk"])) in ontology,
                  f"关系 {key} 的 OWL 端点、类型或基数有误。")
-        if rel_kind == "foreign_key_1n":
+        _require(rel_kind in RELATION_KINDS and entry["cardinality"] in CARDINALITIES
+                 and type(entry["fanout_risk"]) is bool, f"关系 {key} 的类型、基数或扇出标记无效。")
+        _require(entry.get("is_physical_fk", "foreign_key" in entry) == ("foreign_key" in entry),
+                 f"关系 {key} 的物理外键标记与映射不一致。")
+        for column, class_id in (("from_column", source), ("to_column", target)):
+            _require(entry.get(column) is None or entry[column] in classes[class_id]["fields"],
+                     f"关系 {key} 的端点字段不存在。")
+        if "foreign_key" in entry:
+            _require(rel_kind == "foreign_key_1n", f"关系 {key} 的物理外键类型有误。")
             fk = entry["foreign_key"]
-            physical = (fk["from_table"], fk["from_column"], fk["to_table"], fk["to_column"])
+            physical = tuple(fk[field] for field in FK_FIELDS)
             inverse = relations.get(entry["inverse_id"], {})
             _require(physical in sqlite_fks and inverse.get("inverse_id") == key
                      and inverse.get("foreign_key") == fk and inverse.get("relation_kind") == rel_kind
@@ -254,16 +280,16 @@ def _validate_mappings(conn, ontology, mappings, schema):
             else:
                 _require(entry["cardinality"] == "N:1" and (source, target) == child_to_parent,
                          f"关系 {key} 的方向有误。")
-        elif rel_kind == "scd2_temporal":
+        elif rel_kind == "scd2_temporal" and "time_field" in entry:
             _require(entry["valid_interval"] == EFFECTIVE_INTERVAL and entry["time_field"]
                      in classes[source]["fields"] and {"valid_from", "valid_to", "user_id"}
                      <= classes[target]["fields"].keys(), f"关系 {key} 缺少拉链关联规则。")
-        else:
-            _require(rel_kind == "dws_aggregation" and entry["cardinality"] == "DWS"
-                     and classes[target]["table"].startswith("dws_") and bool(entry["join_grain"]),
-                     f"关系 {key} 缺少汇总口径。")
-    _require(len(seen_fks) == len(sqlite_fks) == 30 and set(seen_fks) == sqlite_fks.keys(),
-             "外键双向关系必须覆盖实库全部 30 条物理关系。")
+        elif rel_kind == "dws_aggregation":
+            _require(entry["cardinality"] == "DWS" and classes[target]["table"].startswith("dws_")
+                     and bool(entry.get("join_grain") or entry.get("description")),
+                     f"关系 {key} 缺少汇总口径或目标不是汇总表。")
+    _require(len(seen_fks) == len(sqlite_fks) and set(seen_fks) == sqlite_fks.keys(),
+             "外键双向关系必须覆盖实库全部物理外键。")
     _require(conn.execute("PRAGMA foreign_key_check").fetchone() is None, "实库存在无效外键记录。")
 
     r2rml = Graph().parse(data=mappings["r2rml_example"], format="turtle")
@@ -283,7 +309,9 @@ def _validate_mappings(conn, ontology, mappings, schema):
             predicate = _local(_single(r2rml, predicate_map, RR.predicate))
             obj = _single(r2rml, predicate_map, RR.objectMap)
             column = str(_single(r2rml, obj, RR.column))
-            _require(allowed.get(predicate) == column, f"{key} 的 R2RML 投影含未授权或错误的列。")
+            _require(allowed.get(predicate) == column
+                     and r2rml.value(obj, RR.datatype) == RDF_TYPES[entry["fields"][column]["type"]],
+                     f"{key} 的 R2RML 投影含未授权或错误的列。")
             columns.append(column)
         _require(len(columns) == len(allowed) and set(columns) == set(allowed.values())
                  and r2rml.value(subject_map, RR["class"]) == LEND[key]
@@ -320,13 +348,23 @@ def r2rml_projection(entry):
     return f'SELECT {", ".join(projections)} FROM {describe_identifier(entry["table"])}'
 
 
-def _privacy_violations(conn, table, field, tables):
+def sensitive_fields(mappings):
+    return {entry["table"].lower(): {name.lower() for name, field in entry["fields"].items() if not field["exposed"]}
+            for entry in mappings["classes"].values()}
+
+
+def _allowed_read(table, column, database, tables, sensitive):
+    return (allowed_sql_read(table, column, database, tables)
+            and (column or "").lower() not in sensitive.get((table or "").lower(), ()))
+
+
+def _privacy_violations(conn, table, field, tables, sensitive):
     blocked = False
 
     def authorize(action, arg1, arg2, database, _source):
         nonlocal blocked
-        if action == sqlite3.SQLITE_READ and not allowed_sql_read(arg1, arg2, database, tables):
-            blocked = arg1 == table and arg2 == field["column"] and arg2 in SENSITIVE_COLUMNS
+        if action == sqlite3.SQLITE_READ and not _allowed_read(arg1, arg2, database, tables, sensitive):
+            blocked = arg1 == table and arg2 == field["column"]
             return sqlite3.SQLITE_DENY
         return sqlite3.SQLITE_OK
 
@@ -383,13 +421,159 @@ def _core_rule(shapes, rule, class_id, fields, as_of):
     raise ValueError(f"规则 {rule} 的 SHACL 参数无法执行。")
 
 
+def add_custom_shape(graph, rule):
+    node = LEND[rule["rule_id"]]
+    kind = rule["kind"]
+    target = rule["target_class"]
+    params = rule["params"]
+    graph.add((node, RDF.type, SH.NodeShape if kind == "sql_assertion" else SH.PropertyShape))
+    graph.add((node, SH.targetClass, LEND[target]))
+    graph.add((node, RDFS.label, Literal(rule["name"], lang="zh")))
+    graph.add((node, SH.message, Literal(rule["message"], lang="zh")))
+    if not rule["enabled"]:
+        graph.add((node, SH.deactivated, Literal(True)))
+    if kind == "sql_assertion":
+        # SHACL Core 没有 SQL 约束。此注解由本地 SQLite 校验器执行。
+        graph.add((node, LEND.sqlAssertion, Literal(params["sql"])))
+        return
+    graph.add((node, SH.path, LEND[f"{target}_{rule['field']}"]))
+    if kind == "required":
+        graph.add((node, SH.minCount, Literal(1)))
+        nonempty = BNode()
+        graph.add((node, SH["not"], nonempty))
+        graph.add((nonempty, SH.hasValue, Literal("")))
+    elif kind == "range":
+        for key, predicate in (("min_value", SH.minInclusive), ("max_value", SH.maxInclusive)):
+            if key in params:
+                graph.add((node, predicate, Literal(params[key])))
+    elif kind == "enum":
+        values = BNode()
+        graph.add((node, SH["in"], values))
+        Collection(graph, values, [Literal(value) for value in params["allowed_values"]])
+
+
+def run_custom_rule(conn, rule, mappings, *, samples=True):
+    entry = mappings["classes"][rule["target_class"]]
+    table = entry["table"]
+    keys = entry["primary_key"]
+    kind, params = rule["kind"], rule["params"]
+    values = []
+    if kind == "sql_assertion":
+        sql = params["sql"]
+        tokens = SQL_QUOTE_OR_COMMENT.sub(" ", sql).strip()
+        if not re.match(r"SELECT\b", tokens, re.I):
+            raise GovernanceError("规则 SQL 只允许单条 SELECT 查询。")
+        if re.search(r"\b(?:USING\s*\(|NATURAL(?:\s+(?:LEFT|RIGHT|FULL|OUTER|INNER|CROSS))*\s+JOIN\b)", tokens, re.I):
+            raise GovernanceError("规则 SQL 禁止 USING 或 NATURAL JOIN，请使用显式 ON 条件。")
+    else:
+        field = entry["fields"][rule["field"]]
+        if not field["exposed"]:
+            raise GovernanceError("SHACL 规则禁止读取敏感字段。")
+        expression, values = _enum_projection(field)
+        column = describe_identifier(field["column"])
+        if kind == "required":
+            where = f"{column} IS NULL OR {column} = ''"
+            values = []
+        elif kind == "range":
+            limits = [f"typeof({column}) NOT IN ('integer', 'real')"]
+            values = []
+            for bound, operator in (("min_value", "<"), ("max_value", ">")):
+                if bound in params:
+                    limits.append(f"{column} {operator} ?")
+                    values.append(params[bound])
+            where = f"{column} IS NOT NULL AND (" + " OR ".join(limits) + ")"
+        else:
+            allowed = params["allowed_values"]
+            where = f"{expression} NOT IN (" + ", ".join("?" for _ in allowed) + ")"
+            values += allowed
+        projection = ", ".join(map(describe_identifier, keys))
+        sql = f"SELECT {projection} FROM {describe_identifier(table)} WHERE {where}"
+
+    sensitive = sensitive_fields(mappings)
+    reads = set()
+    denied = None
+    deadline = perf_counter() + SQL_TIMEOUT_SECONDS
+
+    def authorize(action, first, second, database, _source):
+        nonlocal denied
+        if action == sqlite3.SQLITE_READ:
+            if _allowed_read(first, second, database, sensitive, sensitive):
+                reads.add(first.lower())
+                return sqlite3.SQLITE_OK
+            denied = ("规则 SQL 禁止读取敏感字段。" if (second or "").lower() in
+                      sensitive.get((first or "").lower(), ()) else "规则 SQL 只允许读取已映射业务表。")
+        elif action in SQL_ACTIONS and (action != sqlite3.SQLITE_FUNCTION or (second or "").lower() in SQL_FUNCTIONS):
+            return sqlite3.SQLITE_OK
+        else:
+            denied = "规则 SQL 只允许只读查询和支持的 SQLite 函数。"
+        return sqlite3.SQLITE_DENY
+
+    conn.set_authorizer(authorize)
+    conn.set_progress_handler(lambda: perf_counter() >= deadline, 10_000)
+    try:
+        with closing(conn.execute(sql, values)) as cursor:
+            if table.lower() not in reads:
+                raise GovernanceError("规则 SQL 必须读取目标业务表。")
+            columns = [column[0].lower() for column in cursor.description]
+            if any(columns.count(key.lower()) != 1 for key in keys):
+                raise GovernanceError("规则 SQL 须返回异常行，并按原列名返回目标表的全部主键字段。")
+            indices = [columns.index(key.lower()) for key in keys]
+            violations, examples = 0, []
+            for row in cursor:
+                violations += 1
+                if samples and len(examples) < 5:
+                    primary = repr((table, tuple(row[index] for index in indices))).encode("utf-8")
+                    examples.append({"primary_key": "pk_" + hmac.new(
+                        _SAMPLE_SECRET, primary, hashlib.sha256).hexdigest()[:24]})
+            return violations, examples
+    except (sqlite3.Error, sqlite3.Warning, OverflowError, UnicodeError) as exc:
+        if denied:
+            raise GovernanceError(denied) from exc
+        if perf_counter() >= deadline:
+            raise GovernanceError("规则 SQL 试跑超时，请缩小扫描范围。") from exc
+        raise GovernanceError(f"规则 SQL 无法执行（{exc}）。") from exc
+    finally:
+        conn.set_progress_handler(None, 0)
+        conn.set_authorizer(lambda *_: sqlite3.SQLITE_OK)
+
+
 def _validate_shacl(conn, shapes, mappings, schema, row_counts):
     classes = mappings["classes"]
     as_of = mappings["business_period"]["as_of"]
     covered = set()
     checks = []
-    for rule in sorted(set(shapes.subjects(RDF.type, SH.PropertyShape)) |
-                       set(shapes.subjects(RDF.type, SH.NodeShape))):
+    sensitive = sensitive_fields(mappings)
+    custom = {LEND[rule["rule_id"]]: rule for rule in mappings.get("custom_rules", [])}
+    _require(len(custom) == len(mappings.get("custom_rules", [])), "自定义 SHACL 规则 ID 重复。")
+    roots = set(shapes.subjects(RDF.type, SH.PropertyShape)) | set(shapes.subjects(RDF.type, SH.NodeShape))
+    _require(custom.keys() <= roots, "SHACL 文件缺少 OBDA 中的自定义规则。")
+    for rule in sorted(roots):
+        if rule in custom:
+            spec = custom[rule]
+            expected = Graph()
+            add_custom_shape(expected, spec)
+            actual = Graph()
+            pending = [rule]
+            while pending:
+                node = pending.pop()
+                for triple in shapes.triples((node, None, None)):
+                    if triple not in actual:
+                        actual.add(triple)
+                        if isinstance(triple[2], BNode):
+                            pending.append(triple[2])
+            _require(isomorphic(actual, expected), f"自定义规则 {spec['rule_id']} 与 SHACL 文件不一致。")
+            started = perf_counter()
+            entry = classes[spec["target_class"]]
+            violations = 0
+            if spec["enabled"]:
+                violations, _ = run_custom_rule(conn, spec, mappings, samples=False)
+            checks.append({"id": spec["rule_id"], "class_id": spec["target_class"], "class": spec["target_class"],
+                           "table": entry["table"], "message": spec["message"], "kind": spec["kind"],
+                           "column": spec["field"], "enabled": spec["enabled"],
+                           "scanned_rows": row_counts[entry["table"]] if spec["enabled"] else 0,
+                           "violation_count": violations, "passed": violations == 0,
+                           "latency_ms": round((perf_counter() - started) * 1000, 3)})
+            continue
         start = perf_counter()
         rule_id = _local(rule)
         class_id = _local(_single(shapes, rule, SH.targetClass))
@@ -411,7 +595,7 @@ def _validate_shacl(conn, shapes, mappings, schema, row_counts):
             predicate, params, kind, column = business.get("predicate"), [], "business", None
         covered.add((class_id, kind, column))
         if kind == "privacy":
-            violations = _privacy_violations(conn, table, fields[column], schema)
+            violations = _privacy_violations(conn, table, fields[column], schema, sensitive)
             scanned = 0  # 校验字段授权策略，查询在 SQLite 编译期被拒绝。
         else:
             violations = conn.execute(
@@ -472,7 +656,7 @@ def validate_ontology_v2(conn=None, *, mappings=None, ontology_source=None, shap
     obda = _validate_mappings(conn, ontology, mappings, schema)
     row_counts = _row_counts(conn, schema)
     shacl = _validate_shacl(conn, shapes, mappings, schema, row_counts)
-    return {"ok": shacl["conforms"], "validated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    return {"ok": shacl["conforms"], "structure_ok": True, "validated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "latency_ms": round((perf_counter() - started) * 1000, 2),
             "ontology_triple_count": len(ontology), "shapes_triple_count": len(shapes),
             "obda": obda, "shacl": shacl, "row_counts": row_counts}
@@ -498,15 +682,15 @@ def build_ontology_graph_v2(conn, catalog, *, validation=None, mappings=None):
     nodes = []
     for key, entry in mappings["classes"].items():
         table = entry["table"]
-        fields = list(entry["fields"].values())
+        fields = [{"label": name, "replaced_by": None, **field} for name, field in entry["fields"].items()]
         counts = {status: sum(field["status"] == status for field in fields)
                   for status in ("active", "deprecated", "sensitive")}
         checks = [item for item in validation["shacl"]["checks"] if item["class_id"] == key]
         nodes.append({"id": key, "class_id": key, "name": entry["name"], "table": table,
                       "physical_table": table, "description": entry["description"],
-                      "domain_id": entry["domain_id"], "row_count": validation["row_counts"][table],
+                      "domain_id": entry["domain_id"], "row_count": validation["row_counts"].get(table, 0),
                       "field_count": len(fields), "field_stats": counts, "fields": fields,
-                      "shacl_rules": checks, "shacl_passed": all(check["passed"] for check in checks),
+                      "shacl_rules": checks, "shacl_passed": validation.get("structure_ok", True) and all(check["passed"] for check in checks),
                       "metric_ids": [item["metric_id"] for item in catalog["metrics"] if table in
                                      set(item["primary_tables"]) | set(lineage[item["metric_id"]]["root_tables"])]})
     shacl = validation["shacl"]
