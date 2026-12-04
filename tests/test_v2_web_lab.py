@@ -1,5 +1,7 @@
 from html.parser import HTMLParser
 from pathlib import Path
+import os
+import shutil
 import subprocess
 import unittest
 
@@ -7,6 +9,8 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "src" / "web"
 JSC = Path("/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc")
+ORCA = Path("/Applications/Orca.app/Contents/MacOS/Orca")
+NODE = shutil.which("node") or (str(ORCA) if ORCA.is_file() else None)
 
 
 class LabMarkup(HTMLParser):
@@ -60,14 +64,265 @@ class V2WebLabTests(unittest.TestCase):
         self.assertEqual([item["data-eval-view"] for item in views], ["dev", "test"])
         self.assertNotIn("hidden", self.by_id[views[0]["aria-controls"]])
         self.assertIn("hidden", self.by_id[views[1]["aria-controls"]])
-        self.assertIn("data.dev_eval ?? data", self.html)
-        self.assertIn("7 大题型", self.html)
-        self.assertIn("question.ground_truth_sql", self.html)
-        blind = self.html.split("function renderBlindEvaluation()", 1)[1].split("function displayTime", 1)[0]
-        self.assertIn("overview.test_eval?.runs", blind)
-        for key in ("overall_accuracy", "by_category", "coverage", "over_clarification_rate", "error_attribution", "latency_ms"):
-            self.assertIn(key, blind)
-        self.assertNotRegex(blind, r"\b(?:questions|records|ground_truth_sql|generated_sql)\b")
+        self.assertIn(("select", self.by_id["eval-version-select"]), self.markup.elements)
+        self.assertIn(("link", {"rel": "stylesheet", "href": "/trace_inspector.css"}), self.markup.elements)
+        self.assertIn(("script", {"defer": None, "src": "/trace_inspector.js"}), self.markup.elements)
+
+    def run_node(self, source, *args):
+        if NODE is None:
+            self.skipTest("未安装 Node 或支持 Node 模式的 Orca")
+        env = dict(os.environ)
+        if NODE == str(ORCA):
+            env["ELECTRON_RUN_AS_NODE"] = "1"
+        result = subprocess.run([NODE, *args], input=source, cwd=ROOT, env=env,
+                                capture_output=True, text=True, timeout=20)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_node_syntax_for_all_frontend_scripts(self):
+        for path in sorted(WEB.glob("*.js")):
+            with self.subTest(script=path.name):
+                self.run_node(None, "--check", str(path))
+        for index, script in enumerate(self.markup.inline_scripts):
+            with self.subTest(inline=index):
+                self.run_node(script, "--check", "-")
+
+    def test_trace_inspector_renders_rich_and_historical_records(self):
+        self.run_node(r"""
+const assert = require('node:assert/strict');
+const {readFileSync} = require('node:fs');
+const vm = require('node:vm');
+const sandbox = {window: {}};
+vm.runInNewContext(readFileSync('src/web/trace_inspector.js', 'utf8'), sandbox);
+const inspector = sandbox.window.traceInspector;
+
+const unsafe = '<img src=x onerror="alert(1)"> & \'';
+const escaped = '&lt;img src=x onerror=&quot;alert(1)&quot;&gt; &amp; &#39;';
+const call = {
+  call_id: unsafe, caller_layer: 'L5_agent_retry', model: '测试模型', status: 'success',
+  latency_ms: 61, usage: {prompt_tokens: 120, completion_tokens: 15, total_tokens: 135},
+  system_prompt: '系统内容 ' + unsafe, user_prompt: '提问内容 ' + unsafe,
+  raw_response: '原始回复 ' + unsafe,
+  injected_sections: [{source: 'L4_guardrails', label: '日期区间 ' + unsafe, char_count: 48}],
+};
+const step = (step_index, layer, label, value, extra = {}) => ({
+  step_index, layer, summary: '步骤结论 ' + unsafe, stage_label: '阶段 ' + unsafe,
+  matched: true, latency_ms: 3.5, llm_calls: [],
+  layer_context: {title: '提供的依据 ' + unsafe, items: [{label, value}]}, ...extra,
+});
+const rich = {
+  passed: false, status: 'blocked', route_layer: 'L5_agent_retry', answer_text: unsafe,
+  generated_sql: '查询 ' + unsafe, failure_reason: '执行原因 ' + unsafe,
+  security_violations: ['sensitive_column_access', unsafe], total_latency_ms: 93,
+  llm_call_count: 1, total_tokens: 135,
+  trace: [
+    step(1, 'L5_agent_orchestrator', '路由顺序', ['L4', 'L1'], {step: 'agent_plan'}),
+    step(2, 'L4_guardrails', '日期换算', '2026-01-01', {status: 'passed', layer_context: {
+      items: [{label: '日期换算', value: '2026-01-01'}], injected_to_model: unsafe,
+    }}),
+    step(3, 'L1_metric_layer', '候选指标', {名称: unsafe}),
+    step(4, 'L2_ontology_obda', '本体路径', ['授信 → 借款']),
+    step(5, 'L3_hybrid_rag', '手册段落', unsafe),
+    step(6, 'L0_bare_text2sql', '兜底', '执行报错', {status: 'error'}),
+    step(7, 'L5_agent_retry', '反思结果', 0, {status: 'retry_success', llm_calls: [call]}),
+  ],
+};
+const old = {
+  passed: true, route_layer: 'L0_bare_text2sql', latency_sec: 1.25, generated_sql: '历史 SQL',
+  trace: [{layer: 'L0_bare_text2sql', matched: true, reason: '历史步骤'}],
+  citations: [{name: '历史引用'}], evidence_summary: {护栏状态: '历史证据'},
+};
+const question = {ground_truth_sql: '标准查询 ' + unsafe, expected_value: 0, expected_behavior: 'clarify',
+  business_rationale: '业务依据 ' + unsafe};
+const allRounds = [{key: 'archive', name: '历史轮', record: old},
+  {key: 'latest', name: '新版 ' + unsafe, record: rich}, {key: 'missing', name: '空轮次'}];
+const selections = [];
+const html = inspector.renderRecordDetail({record: rich, question, allRounds, selectedRoundKey: 'latest',
+  onSelectRound: key => selections.push(key)});
+for (const label of ['本轮执行结论', '未通过', '最终 SQL', '失败原因', '访问敏感字段', '标准参考依据',
+  '标准 SQL', '标准答案', '先澄清业务口径', '93 ms', '总 Token 135',
+  'L5 执行编排', 'L4 护栏与口径校验', 'L1 指标语义层', 'L2 本体与表关系', 'L3 混合检索与手册',
+  'L0 SQL 兜底', 'L5 反思重试', '放行', '重试成功', '已规划', '日期换算', '候选指标', '本体路径',
+  '手册段落', '本步骤由本地规则/元数据直接判定，未调用大模型', '向后续大模型注入的信息',
+  '输入 120 · 输出 15 · 总计 135 Token', '注入来源', '48 字符',
+  'System Prompt', 'User Prompt', 'Raw Response', '系统内容 ' + escaped, '提问内容 ' + escaped,
+  '原始回复 ' + escaped, '业务依据 ' + escaped, '标准查询 ' + escaped]) {
+  assert.ok(html.includes(label), label);
+}
+assert.ok(html.indexOf('步骤 2') < html.indexOf('步骤 3'));
+assert.match(html, /data-ti-round="1" aria-pressed="true"/);
+assert.match(html, /<dt>标准答案<\/dt><dd>0<\/dd>/);
+assert.doesNotMatch(html, /<img|历史归档记录/);
+
+const olderHtml = inspector.renderRecordDetail({record: {...old, trace: undefined}, question, version: 'v1.0'});
+assert.match(olderHtml, /未记录逐步执行轨迹/);
+assert.match(olderHtml, /未采集完整 Prompt 投喂报文/);
+assert.match(olderHtml, /历史 SQL/);
+assert.match(olderHtml, /历史引用/);
+assert.match(olderHtml, /历史证据/);
+
+const clipboard = [];
+const feedback = {};
+let onClick, bindings = 0, focuses = 0;
+const root = {
+  innerHTML: html, dataset: {tiRoot: html.match(/data-ti-root="(\d+)"/)[1]},
+  matches: () => true,
+  addEventListener(type, handler) { assert.equal(type, 'click'); onClick = handler; bindings++; },
+  querySelector: selector => selector === '[data-ti-feedback]' ? feedback : {focus: () => focuses++},
+  ownerDocument: {defaultView: {navigator: {clipboard: {writeText: text => clipboard.push(text)}}}},
+};
+inspector.bind(root);
+inspector.bind(root);
+assert.equal(bindings, 1);
+const roundClick = (index, pressed = false) => onClick({target: {
+  closest: selector => selector === '[data-ti-round]' ?
+    {dataset: {tiRound: String(index)}, getAttribute: () => String(pressed)} : null,
+}});
+const copyButton = {closest: () => ({querySelector: () => ({textContent: call.system_prompt})})};
+
+(async () => {
+  await onClick({target: {closest: selector => selector === '[data-ti-copy]' ? copyButton : null}});
+  assert.deepEqual(clipboard, [call.system_prompt]);
+  assert.equal(copyButton.textContent, '已复制');
+  assert.equal(feedback.textContent, '已复制到剪贴板。');
+  await roundClick(0);
+  assert.match(root.innerHTML, /data-ti-round="0" aria-pressed="true"/);
+  assert.match(root.innerHTML, /历史步骤/);
+  assert.match(root.innerHTML, /1,250 ms/);
+  assert.match(root.innerHTML, /模型调用未记录/);
+  assert.doesNotMatch(root.innerHTML, /System Prompt/);
+  await roundClick(0, true);
+  await roundClick(2);
+  assert.match(root.innerHTML, /该轮报告中没有此题/);
+  assert.match(root.innerHTML, /标准参考依据/);
+  await roundClick(1);
+  assert.match(root.innerHTML, /System Prompt/);
+  assert.deepEqual(selections, ['archive', 'missing', 'latest']);
+  assert.equal(focuses, 3);
+})().catch(error => { console.error(error); process.exitCode = 1; });
+""", "-")
+
+    def test_evaluation_versions_switch_and_only_render_blind_aggregates(self):
+        self.run_node(r"""
+const assert = require('node:assert/strict');
+const {readFileSync} = require('node:fs');
+const vm = require('node:vm');
+const json = path => JSON.parse(readFileSync(path, 'utf8'));
+const js = readFileSync('src/web/index.html', 'utf8').split('<script>')[1].split('</script>')[0];
+const inspectorJs = readFileSync('src/web/trace_inspector.js', 'utf8');
+
+function element(props = {}) {
+  return {value: '', hidden: false, innerHTML: '', handlers: {}, attrs: {},
+    addEventListener(type, handler) { this.handlers[type] = handler; },
+    getAttribute(name) { return this.attrs[name]; },
+    setAttribute(name, value) { this.attrs[name] = value; },
+    ...props,
+  };
+}
+
+async function mount(payload) {
+  const nodes = new Map();
+  const get = id => {
+    if (!nodes.has(id)) nodes.set(id, element());
+    return nodes.get(id);
+  };
+  const buttons = ['dev', 'test'].map((view, i) => element({dataset: {evalView: view},
+    attrs: {'aria-controls': ['eval-content', 'blind-content'][i]}}));
+  const tabs = element({querySelectorAll: () => buttons});
+  get('panel-eval').querySelector = () => tabs;
+  const document = element({getElementById: get, querySelector: () => element()});
+  const sandbox = {window: {}, document, fetch: async path =>
+    ({ok: true, json: async () => path === '/api/lab/eval-overview' ? payload : {}})};
+  vm.createContext(sandbox);
+  vm.runInContext(inspectorJs, sandbox);
+  vm.runInContext(js, sandbox);
+  await document.handlers.DOMContentLoaded();
+  return {
+    get, tabs,
+    select(version) {
+      get('eval-version-select').value = version;
+      get('eval-version-select').handlers.change();
+    },
+    showTest() { tabs.handlers.click({target: {closest: () => buttons[1]}}); },
+    expandFirst() {
+      const container = element({matches: () => false, querySelectorAll: () => []});
+      Object.assign(get('eval-detail-0'), {hidden: true, firstElementChild: container});
+      const button = element();
+      get('question-rows').handlers.click({target: {closest: () =>
+        ({dataset: {question: '0'}, querySelector: () => button})}});
+      assert.equal(button.attrs['aria-expanded'], 'true');
+      return container.innerHTML;
+    },
+  };
+}
+
+const rounds = json('eval/eval_history.json').rounds;
+const benchmark = json('eval/dev_benchmark_seed.json');
+const reports = Object.fromEntries(Object.entries({
+  round0: 'baseline_text2sql_report', l0: 'baseline_text2sql_report_v2', l1: 'phase1_metric_layer_report',
+  l2: 'phase2_l1_l2_report', l3: 'phase3_l1_l2_l3_report', l4: 'phase4_full_report',
+}).map(([key, file]) => [key, json(`eval/runs/${file}.json`)]));
+const archive = {rounds, benchmark, reports};
+const privateText = '盲题原文与标准答案私有标记';
+const runs = [
+  {summary: {overall_accuracy: .6, by_category: {C1_standard_metric: {accuracy: .5}, [privateText]: .1},
+    coverage: .7, over_clarification_rate: .2, error_attribution: {metric: 2},
+    tokens: {total_tokens: 100, generated_sql: privateText}, latency_ms: {mean: 90}},
+    records: [{question: privateText, ground_truth_sql: privateText}]},
+  {accuracy: .8, category_scores: {C1_standard_metric: .75}, coverage_rate: .9, over_clarification_rate: .1,
+    error_distribution: {security: {count: 3}, [privateText]: 4}, total_tokens: 120, avg_latency_ms: 110,
+    question: privateText, generated_sql: privateText},
+];
+const versioned = {
+  'v1.0': {has_test_eval: false, dev_eval: archive},
+  'v2.0': {has_test_eval: true, dev_eval: {
+    rounds: [{round_id: 'v2 首版', report_file: 'reports/dev_first.json'}],
+    reports: {dev_first: {overall_accuracy: 1, records: [{id: 'DEV-1', question: '开发集示例',
+      answer_text: '本轮作答', passed: true, trace: [{layer: 'L4_guardrails', llm_calls: []}]}]}},
+    questions: [{id: 'DEV-1', category: 'C1_standard_metric', expected_value: 15}],
+  }, test_eval: {runs, blind_mode: true, note: privateText}},
+};
+
+(async () => {
+  let ui = await mount({dev_eval: archive, test_eval: {runs}});
+  assert.equal(ui.get('eval-version-select').value, 'v1.0');
+  assert.equal(ui.get('eval-version-select').disabled, false);
+  assert.equal(ui.tabs.hidden, true);
+  assert.equal(ui.get('blind-content').hidden, true);
+  assert.doesNotMatch(ui.get('blind-content').innerHTML, /多轮稳定性/);
+  assert.equal(ui.get('question-count').textContent, '展示 46 / 46 题');
+  assert.equal((ui.get('eval-content').innerHTML.match(/class="accuracy"/g) ?? []).length, 6);
+  assert.match(ui.get('eval-content').innerHTML, /7 大题型/);
+  assert.equal((ui.expandFirst().match(/data-ti-round=/g) ?? []).length, 6);
+  ui.select('v2.0');
+  assert.equal(ui.tabs.hidden, false);
+  assert.match(ui.get('eval-content').innerHTML, /等待接入 Claude 制定的 v2.0 开发集/);
+  assert.doesNotMatch(ui.get('eval-content').innerHTML, /逐题对比/);
+
+  ui = await mount({versions: versioned});
+  assert.equal(ui.get('eval-version-select').value, 'v1.0');
+  ui = await mount({versions: versioned, default_version: 'v2.0'});
+  assert.equal(ui.get('eval-version-select').value, 'v2.0');
+  assert.equal(ui.get('question-count').textContent, '展示 1 / 1 题');
+  assert.match(ui.get('eval-content').innerHTML, /v2 首版/);
+  assert.match(ui.get('eval-content').innerHTML, /100.0%/);
+  assert.match(ui.get('question-rows').innerHTML, /DEV-1/);
+  assert.match(ui.get('question-rows').innerHTML, /开发集示例/);
+  assert.match(ui.expandFirst(), /本轮作答/);
+  ui.showTest();
+  assert.equal(ui.get('eval-content').hidden, true);
+  assert.equal(ui.get('blind-content').hidden, false);
+  assert.equal(ui.get('benchmark-badge').textContent, '盲测 · 2 轮');
+  const blind = ui.get('blind-content').innerHTML;
+  for (const text of ['多轮稳定性', '分类得分', '覆盖率', '过度澄清率', '错误归因分布',
+    '70.0%', '60.0%', '80.0%', '50.0%', 'metric 2', 'security 3', '110']) assert.ok(blind.includes(text), text);
+  assert.doesNotMatch(blind, new RegExp(privateText));
+  ui.select('v1.0');
+  assert.equal(ui.tabs.hidden, true);
+  assert.equal(ui.get('blind-content').hidden, true);
+  assert.equal(ui.get('eval-content').hidden, false);
+  assert.equal(ui.get('benchmark-badge').textContent, '开发集 · 46 题');
+})().catch(error => { console.error(error); process.exitCode = 1; });
+""", "-")
 
     def test_v2_metadata_and_ontology_actions(self):
         items = self.markup.select("data-metadata")
@@ -93,6 +348,7 @@ class V2WebLabTests(unittest.TestCase):
         self.assertEqual(len(self.markup.inline_scripts), 1)
         source = (
             'new Function(read("src/web/v2_governance.js"));\n'
+            'new Function(read("src/web/trace_inspector.js"));\n'
             'const html = read("src/web/index.html");\n'
             'new Function(html.split("<script>")[1].split("</script>")[0]);\n'
             'print("JS_OK");'
