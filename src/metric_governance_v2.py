@@ -27,7 +27,7 @@ COMPUTED_FIELDS = {"compiled_sql", "last_preview_value", "sql_tables", "upstream
                    "downstream_ids", "root_tables", "formatted_value"}
 COMMON_FIELDS = {"metric_id", "name", "aliases", "metric_type", "domain", "department_owner",
                  "conflict_group", "unit", "answer_type", "business_definition",
-                 "default_time_field", "primary_tables"}
+                 "default_time_field", "primary_tables", "is_default"}
 ATOMIC_FIELDS = {"source_table", "aggregation", "measure_expr", "base_where", "custom_sql"}
 COMPOSITE_FIELDS = {"compose_mode", "numerator_id", "denominator_id", "formula", "depends_on", "custom_sql"}
 SQL_QUOTE_OR_COMMENT = re.compile(r"""'(?:''|[^'])*'|"(?:["]["]|[^"])*"|`(?:``|[^`])*`|\[[^\]]*\]|--[^\r\n]*|/\*[\s\S]*?(?:\*/|$)""")
@@ -225,6 +225,11 @@ def _normalize_metric(source, catalog, schema):
     metric["conflict_group"] = None if group == "" else group
     if metric["conflict_group"] is not None:
         _choice(metric, "conflict_group", catalog["conflict_groups"])
+    if "is_default" in source and source["is_default"] is not None:
+        if not isinstance(source["is_default"], bool):
+            raise GovernanceError("is_default 必须为布尔值。")
+        if source["is_default"]:
+            metric["is_default"] = True
     metric.update({key: source[key] for key in sorted(type_fields) if key in source})
 
     if metric_type == "atomic":
