@@ -332,7 +332,7 @@ def build_catalog(conn, schema, reference):
         key = source["metric_id"]
         if key.startswith("v2_") or not re.fullmatch(r"[a-z][a-z0-9_]*_(?:cnt|amt|rate)", key):
             raise ValueError(f"种子指标 ID 不符合命名规范：{key}")
-        metric = {name: value for name, value in source.items() if name != "reference_sql"}
+        metric = {name: value for name, value in source.items() if name not in ("reference_sql", "is_default")}
         if source["metric_type"] == "atomic" and source["aggregation"] not in {"COUNT", "COUNT_DISTINCT", "SUM"}:
             raise ValueError(f"{key} 原子指标必须使用 COUNT、COUNT_DISTINCT 或 SUM。")
         if source.get("compose_mode") == "custom_sql":
@@ -343,6 +343,10 @@ def build_catalog(conn, schema, reference):
         raise ValueError(f"种子指标分层、业务域或冲突口径数量异常：{counts}")
     rebuild_metrics(conn, catalog, schema)
     for source, metric in zip(metrics, catalog["metrics"]):
+        if "is_default" in source:
+            if type(source["is_default"]) is not bool:
+                raise ValueError(f"{metric['metric_id']} 的 is_default 必须为布尔值。")
+            metric["is_default"] = source["is_default"]
         expected = conn.execute(source["reference_sql"]).fetchone()[0]
         current = metric["last_preview_value"]
         if not math.isclose(current, expected, rel_tol=1e-13, abs_tol=1e-13):

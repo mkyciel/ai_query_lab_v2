@@ -1475,7 +1475,7 @@ lend:DwdCreditApplication_limit_valid_to a owl:DatatypeProperty ;
     rdfs:domain lend:DwdCreditApplication ;
     rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
     rdfs:label "limit_valid_to" ;
-    rdfs:comment "批准额度的使用截止日期"@zh ;
+    rdfs:comment "额度的使用截止日期，待审时为空"@zh ;
     lend:status "active" .
 
 lend:DwdLoanApplication a owl:Class ;
@@ -1579,14 +1579,14 @@ lend:DwdLoanApplication_decision_status a owl:DatatypeProperty ;
     rdfs:domain lend:DwdLoanApplication ;
     rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
     rdfs:label "decision_status" ;
-    rdfs:comment "借款审批结论"@zh ;
+    rdfs:comment "借款审批状态"@zh ;
     lend:status "active" .
 
 lend:DwdLoanApplication_decision_time a owl:DatatypeProperty ;
     rdfs:domain lend:DwdLoanApplication ;
     rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
     rdfs:label "decision_time" ;
-    rdfs:comment "作出借款审批结论的时间"@zh ;
+    rdfs:comment "作出借款审批结论的时间，待审时为空"@zh ;
     lend:status "active" .
 
 lend:DwdLoanApplication_disbursement_time a owl:DatatypeProperty ;

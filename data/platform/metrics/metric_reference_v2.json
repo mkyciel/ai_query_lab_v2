@@ -613,12 +613,14 @@
       "metric_id": "credit_avg_amt",
       "name": "授信件均",
       "aliases": [
-        "平均授信金额"
+        "平均授信金额",
+        "平均授信额度"
       ],
+      "is_default": true,
       "conflict_group": null,
       "unit": "元/笔",
       "answer_type": "scalar_number",
-      "business_definition": "以授信审批时间归属，获批金额合计除以获批授信笔数，四舍五入到分。",
+      "business_definition": "以授信审批时间归属，获批金额合计除以获批授信笔数，四舍五入到分。问“平均授信额度”或“平均授信金额”时，默认按授信件均（按笔平均）直接回答，无需澄清。",
       "metric_type": "composite",
       "compose_mode": "formula",
       "depends_on": [

@@ -4247,9 +4247,9 @@
           "column": "limit_valid_to",
           "property_id": "DwdCreditApplication_limit_valid_to",
           "type": "TEXT",
-          "nullable": false,
+          "nullable": true,
           "key_notes": "—",
-          "description": "批准额度的使用截止日期",
+          "description": "额度的使用截止日期，待审时为空",
           "unit_or_enum": "日期",
           "status": "active",
           "default": null,
@@ -4517,7 +4517,7 @@
           "nullable": false,
           "key_notes": "—",
           "description": "借款业务进度",
-          "unit_or_enum": "disbursed 已放款、approved 已批待放、rejected 拒绝、cancelled 取消",
+          "unit_or_enum": "disbursed 已放款、approved 已批待放、rejected 拒绝、cancelled 取消、pending 待审",
           "status": "active",
           "default": null,
           "primary_key": 0,
@@ -4537,6 +4537,10 @@
             "cancelled": [
               "cancelled",
               "取消"
+            ],
+            "pending": [
+              "pending",
+              "待审"
             ]
           },
           "exposed": true,
@@ -4550,8 +4554,8 @@
           "type": "TEXT",
           "nullable": false,
           "key_notes": "—",
-          "description": "借款审批结论",
-          "unit_or_enum": "approved 通过、rejected 拒绝",
+          "description": "借款审批状态",
+          "unit_or_enum": "approved 通过、rejected 拒绝、pending 待审",
           "status": "active",
           "default": null,
           "primary_key": 0,
@@ -4563,6 +4567,10 @@
             "rejected": [
               "rejected",
               "拒绝"
+            ],
+            "pending": [
+              "pending",
+              "待审"
             ]
           },
           "exposed": true,
@@ -4574,9 +4582,9 @@
           "column": "decision_time",
           "property_id": "DwdLoanApplication_decision_time",
           "type": "TEXT",
-          "nullable": false,
+          "nullable": true,
           "key_notes": "—",
-          "description": "作出借款审批结论的时间",
+          "description": "作出借款审批结论的时间，待审时为空",
           "unit_or_enum": "时间戳",
           "status": "active",
           "default": null,
@@ -9988,6 +9996,10 @@
       "cancelled": [
         "cancelled",
         "取消"
+      ],
+      "pending": [
+        "pending",
+        "待审"
       ]
     },
     "dwd_loan_application.decision_status": {
@@ -9998,6 +10010,10 @@
       "rejected": [
         "rejected",
         "拒绝"
+      ],
+      "pending": [
+        "pending",
+        "待审"
       ]
     },
     "dwd_loan_application.risk_grade": {

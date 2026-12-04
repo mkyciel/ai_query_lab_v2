@@ -48,6 +48,29 @@ FILTER ((?status = 'disbursed' && (?amount <= 0 || !BOUND(?funded))) ||
         (?status != 'disbursed' && (?amount != 0 || BOUND(?funded))))
 """,
     },
+    "DwdLoanApplicationDecision": {
+        "class_id": "DwdLoanApplication",
+        "message": "借款审批状态须与业务进度一致，待审批没有决策、入账、到账、取消时间或实放及收费金额。",
+        "predicate": "decision_status <> CASE WHEN loan_status IN ('pending', 'rejected') THEN loan_status "
+                     "ELSE 'approved' END OR (decision_status = 'pending') <> (decision_time IS NULL) "
+                     "OR (decision_status = 'pending' AND (booking_time IS NOT NULL OR booking_load_time IS NOT NULL "
+                     "OR fund_arrival_time IS NOT NULL OR cancel_time IS NOT NULL OR booked_amount <> 0 "
+                     "OR actual_transfer_amt <> 0 OR service_fee <> 0 OR upfront_fee <> 0))",
+        "sparql": """
+$this lend:DwdLoanApplication_decision_status ?decision ;
+      lend:DwdLoanApplication_loan_status ?status ;
+      lend:DwdLoanApplication_booked_amount ?bookedAmount ;
+      lend:DwdLoanApplication_actual_transfer_amt ?transfer ;
+      lend:DwdLoanApplication_service_fee ?serviceFee ;
+      lend:DwdLoanApplication_upfront_fee ?upfrontFee .
+BIND(IF(?status IN ('pending', 'rejected'), ?status, 'approved') AS ?expected)
+OPTIONAL { $this lend:DwdLoanApplication_decision_time ?decided . }
+FILTER (?decision != ?expected || ((?decision = 'pending') = BOUND(?decided)) ||
+        (?decision = 'pending' && (?bookedAmount != 0 || ?transfer != 0 || ?serviceFee != 0 || ?upfrontFee != 0 ||
+            EXISTS { $this (lend:DwdLoanApplication_booking_time | lend:DwdLoanApplication_booking_load_time |
+                            lend:DwdLoanApplication_fund_arrival_time | lend:DwdLoanApplication_cancel_time) ?event . })))
+""",
+    },
     "DwdCreditApplicationApproval": {
         "class_id": "DwdCreditApplication",
         "message": "授信通过须有正数获批额度，拒绝及待审批的获批额度为零。",
@@ -57,6 +80,20 @@ FILTER ((?status = 'disbursed' && (?amount <= 0 || !BOUND(?funded))) ||
 $this lend:DwdCreditApplication_credit_status ?status ;
       lend:DwdCreditApplication_approved_amount ?amount .
 FILTER ((?status = 'approved' && ?amount <= 0) || (?status != 'approved' && ?amount != 0))
+""",
+    },
+    "DwdCreditApplicationDecision": {
+        "class_id": "DwdCreditApplication",
+        "message": "授信完成审批时须有审批时间，待审批没有审批时间、拒绝原因或额度使用截止日。",
+        "predicate": "(credit_status = 'pending') <> (decision_time IS NULL) "
+                     "OR (credit_status = 'pending' AND (reject_reason IS NOT NULL OR limit_valid_to IS NOT NULL))",
+        "sparql": """
+$this lend:DwdCreditApplication_credit_status ?status .
+OPTIONAL { $this lend:DwdCreditApplication_decision_time ?decided . }
+FILTER (((?status = 'pending') = BOUND(?decided)) ||
+        (?status = 'pending' && EXISTS {
+            $this (lend:DwdCreditApplication_reject_reason | lend:DwdCreditApplication_limit_valid_to) ?value .
+        }))
 """,
     },
     "DwdMktCouponGrantRedemption": {

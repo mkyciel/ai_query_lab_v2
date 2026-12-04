@@ -370,7 +370,7 @@
       "measure_expr": "user_id",
       "source_table": "dwd_credit_application",
       "compiled_sql": "SELECT COUNT(DISTINCT user_id) AS val FROM \"dwd_credit_application\"",
-      "last_preview_value": 5134,
+      "last_preview_value": 5267,
       "sql_tables": [
         "dwd_credit_application"
       ]
@@ -454,7 +454,7 @@
       ],
       "numerator_id": "credit_audit_user_cnt",
       "compiled_sql": "WITH _num(val) AS (\nSELECT COUNT(DISTINCT user_id) AS val FROM \"dwd_credit_application\" WHERE (credit_status IN ('approved', 'rejected'))\n), _den(val) AS (\nSELECT COUNT(DISTINCT user_id) AS val FROM \"dwd_credit_application\"\n)\nSELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val",
-      "last_preview_value": 0.9994156603038566,
+      "last_preview_value": 0.9741788494399088,
       "sql_tables": [
         "dwd_credit_application"
       ]
@@ -514,7 +514,7 @@
       ],
       "numerator_id": "credit_suc_user_cnt",
       "compiled_sql": "WITH _num(val) AS (\nSELECT COUNT(DISTINCT user_id) AS val FROM \"dwd_credit_application\" WHERE (credit_status = 'approved')\n), _den(val) AS (\nSELECT COUNT(DISTINCT user_id) AS val FROM \"dwd_credit_application\"\n)\nSELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val",
-      "last_preview_value": 0.9594857810673938,
+      "last_preview_value": 0.9352572621985951,
       "sql_tables": [
         "dwd_credit_application"
       ]
@@ -539,7 +539,7 @@
       "measure_expr": "*",
       "source_table": "dwd_credit_application",
       "compiled_sql": "SELECT COUNT(*) AS val FROM \"dwd_credit_application\"",
-      "last_preview_value": 14040,
+      "last_preview_value": 14692,
       "sql_tables": [
         "dwd_credit_application"
       ]
@@ -623,7 +623,7 @@
       ],
       "numerator_id": "credit_audit_order_cnt",
       "compiled_sql": "WITH _num(val) AS (\nSELECT COUNT(*) AS val FROM \"dwd_credit_application\" WHERE (credit_status IN ('approved', 'rejected'))\n), _den(val) AS (\nSELECT COUNT(*) AS val FROM \"dwd_credit_application\"\n)\nSELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val",
-      "last_preview_value": 0.9996438746438746,
+      "last_preview_value": 0.9552817860059897,
       "sql_tables": [
         "dwd_credit_application"
       ]
@@ -683,7 +683,7 @@
       ],
       "numerator_id": "credit_suc_order_cnt",
       "compiled_sql": "WITH _num(val) AS (\nSELECT COUNT(*) AS val FROM \"dwd_credit_application\" WHERE (credit_status = 'approved')\n), _den(val) AS (\nSELECT COUNT(*) AS val FROM \"dwd_credit_application\"\n)\nSELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val",
-      "last_preview_value": 0.8235042735042735,
+      "last_preview_value": 0.7869588891913967,
       "sql_tables": [
         "dwd_credit_application"
       ]
@@ -722,11 +722,12 @@
       "name": "授信件均",
       "department_owner": "授信风控",
       "unit": "元/笔",
-      "business_definition": "以授信审批时间归属，获批金额合计除以获批授信笔数，四舍五入到分。",
+      "business_definition": "以授信审批时间归属，获批金额合计除以获批授信笔数，四舍五入到分。问“平均授信额度”或“平均授信金额”时，默认按授信件均（按笔平均）直接回答，无需澄清。",
       "default_time_field": "dwd_credit_application.decision_time",
       "metric_type": "composite",
       "aliases": [
-        "平均授信金额"
+        "平均授信金额",
+        "平均授信额度"
       ],
       "domain": "授信准入",
       "answer_type": "scalar_number",
@@ -744,7 +745,8 @@
       "last_preview_value": 14127.07,
       "sql_tables": [
         "dwd_credit_application"
-      ]
+      ],
+      "is_default": true
     },
     {
       "metric_id": "credit_to_loan_order_rate",
@@ -801,7 +803,7 @@
         "credit_apply_order_cnt"
       ],
       "compiled_sql": "SELECT AVG(1.0 * (h.risk_level IN ('C', 'D')))\nFROM dwd_credit_application c\nJOIN dwd_user_risk_level_hist h ON h.user_id = c.user_id\n  AND date(c.apply_time) >= h.valid_from AND date(c.apply_time) < h.valid_to",
-      "last_preview_value": 0.412962962962963,
+      "last_preview_value": 0.4151238769398312,
       "sql_tables": [
         "dwd_credit_application",
         "dwd_user_risk_level_hist"
@@ -831,7 +833,7 @@
         "credit_apply_order_cnt"
       ],
       "compiled_sql": "SELECT AVG(1.0 * (u.risk_level IN ('C', 'D')))\nFROM dwd_credit_application c JOIN dwd_user_info u ON c.user_id = u.user_id",
-      "last_preview_value": 0.45776353276353277,
+      "last_preview_value": 0.4584127416280969,
       "sql_tables": [
         "dwd_credit_application",
         "dwd_user_info"
@@ -857,7 +859,7 @@
       "measure_expr": "user_id",
       "source_table": "dwd_loan_application",
       "compiled_sql": "SELECT COUNT(DISTINCT user_id) AS val FROM \"dwd_loan_application\"",
-      "last_preview_value": 4755,
+      "last_preview_value": 4777,
       "sql_tables": [
         "dwd_loan_application"
       ]
@@ -968,7 +970,7 @@
       ],
       "numerator_id": "loan_audit_user_cnt",
       "compiled_sql": "WITH _num(val) AS (\nSELECT COUNT(DISTINCT user_id) AS val FROM \"dwd_loan_application\" WHERE (decision_status IN ('approved', 'rejected'))\n), _den(val) AS (\nSELECT COUNT(DISTINCT user_id) AS val FROM \"dwd_loan_application\"\n)\nSELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val",
-      "last_preview_value": 1.0,
+      "last_preview_value": 0.9953945991207871,
       "sql_tables": [
         "dwd_loan_application"
       ]
@@ -1029,7 +1031,7 @@
       ],
       "numerator_id": "loan_suc_user_cnt",
       "compiled_sql": "WITH _num(val) AS (\nSELECT COUNT(DISTINCT user_id) AS val FROM \"dwd_loan_application\" WHERE (loan_status = 'disbursed')\n), _den(val) AS (\nSELECT COUNT(DISTINCT user_id) AS val FROM \"dwd_loan_application\"\n)\nSELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val",
-      "last_preview_value": 0.9724500525762355,
+      "last_preview_value": 0.9679715302491103,
       "sql_tables": [
         "dwd_loan_application"
       ]
@@ -1054,7 +1056,7 @@
       "measure_expr": "*",
       "source_table": "dwd_loan_application",
       "compiled_sql": "SELECT COUNT(*) AS val FROM \"dwd_loan_application\"",
-      "last_preview_value": 12000,
+      "last_preview_value": 12606,
       "sql_tables": [
         "dwd_loan_application"
       ]
@@ -1165,7 +1167,7 @@
       ],
       "numerator_id": "loan_audit_order_cnt",
       "compiled_sql": "WITH _num(val) AS (\nSELECT COUNT(*) AS val FROM \"dwd_loan_application\" WHERE (decision_status IN ('approved', 'rejected'))\n), _den(val) AS (\nSELECT COUNT(*) AS val FROM \"dwd_loan_application\"\n)\nSELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val",
-      "last_preview_value": 1.0,
+      "last_preview_value": 0.9519276534983341,
       "sql_tables": [
         "dwd_loan_application"
       ]
@@ -1226,7 +1228,7 @@
       ],
       "numerator_id": "loan_suc_order_cnt",
       "compiled_sql": "WITH _num(val) AS (\nSELECT COUNT(*) AS val FROM \"dwd_loan_application\" WHERE (loan_status = 'disbursed')\n), _den(val) AS (\nSELECT COUNT(*) AS val FROM \"dwd_loan_application\"\n)\nSELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val",
-      "last_preview_value": 0.89,
+      "last_preview_value": 0.8472156116135173,
       "sql_tables": [
         "dwd_loan_application"
       ]
