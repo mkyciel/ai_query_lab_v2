@@ -7,16 +7,17 @@ import re
 import sys
 from collections import Counter
 from contextlib import closing
-from datetime import datetime, timezone
 from pathlib import Path
 
 from rdflib import Literal
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from baseline_text2sql import open_readonly_db
-from metric_governance_v2 import read_catalog, read_physical_schema, rebuild_metrics, write_asset, write_catalog
+from metric_governance_v2 import (
+    export_catalog_markdown, read_catalog, read_physical_schema, rebuild_metrics, write_asset, write_catalog,
+)
 from project_paths import (
-    DB_V2_PATH, MAPPINGS_V2_PATH, METRIC_CATALOG_V2_PATH, METRIC_REFERENCE_V2_PATH,
+    DB_V2_PATH, MAPPINGS_V2_PATH, METRIC_CATALOG_V2_PATH, METRIC_EXPORT_V2_PATH, METRIC_REFERENCE_V2_PATH,
     ONTOLOGY_V2_PATH, PROJECT_ROOT, SHAPES_V2_PATH,
 )
 from validate_ontology_v2 import (
@@ -32,27 +33,27 @@ else:
 # 业务名、域 ID、颜色和物理表。按此顺序固定导出，避免字典和实库的遍历顺序影响资产。
 DOMAINS = (
     ("customer", "用户与客群", "#2563EB", {
-        "user": "用户", "user_risk_level_hist": "用户风险拉链", "user_city_level_hist": "用户城市拉链",
-        "user_tag": "用户标签",
+        "dwd_user_info": "用户", "dwd_user_risk_level_hist": "用户风险拉链", "dwd_user_city_level_hist": "用户城市拉链",
+        "dwd_user_tag": "用户标签",
     }),
     ("product", "产品与定价", "#7C3AED", {
-        "product_config": "产品配置", "pricing_tier_config": "产品定价配置",
+        "dim_loan_product": "产品配置", "dim_loan_pricing_tier": "产品定价配置",
     }),
     ("marketing", "获客与营销", "#DB2777", {
-        "marketing_campaign": "营销活动", "coupon_grant": "优惠券发放", "channel_acquisition_cost": "渠道获客成本",
+        "dim_mkt_campaign": "营销活动", "dwd_mkt_coupon_grant": "优惠券发放", "dws_mkt_channel_cost_daily": "渠道获客成本",
     }),
     ("credit", "征信与授信", "#0F766E", {
-        "credit_bureau_snapshot": "征信快照", "credit_application": "授信申请",
+        "dwd_credit_bureau_snapshot": "征信快照", "dwd_credit_application": "授信申请",
     }),
     ("loan", "放款与还款", "#C2410C", {
-        "loan_application": "借款申请", "repayment_plan": "还款计划",
-        "early_settlement": "提前结清", "loan_extension": "借款展期",
+        "dwd_loan_application": "借款申请", "dwd_repay_schedule": "还款计划",
+        "dwd_repay_early_settlement": "提前结清", "dwd_repay_loan_extension": "借款展期",
     }),
     ("collection", "催收与承诺", "#B91C1C", {
-        "collection_case": "催收案件", "collection_action": "催收作业", "promise_to_pay": "还款承诺",
+        "dwd_coll_case": "催收案件", "dwd_coll_action": "催收作业", "dwd_coll_ptp": "还款承诺",
     }),
     ("summary", "经营与风险汇总", "#475569", {
-        "dws_daily_loan_summary": "T+1 经营日报", "dws_monthly_vintage_risk": "放款批次风险汇总",
+        "dws_loan_summary_daily": "T+1 经营日报", "dws_risk_vintage_monthly": "放款批次风险汇总",
     }),
 )
 COMMON_ENUMS = {
@@ -70,116 +71,13 @@ COMMON_ENUMS = {
     },
 }
 ENUM_NORMALIZATION = {
-    "user.gender": {"male": ["Male", "男"], "female": ["女"]},
-    "user_tag.preferred_channel": {"app": ["APP"], "mini_program": ["小程序"]},
-    "collection_action.action_type": {"phone": ["PHONE"], "sms": ["短信"], "in_app": ["IN_APP"]},
-    "marketing_campaign.channel_code": {"app": ["APP"], "h5": ["H5"], "mini_program": ["MINI_PROGRAM"],
+    "dwd_user_info.gender": {"male": ["Male", "男"], "female": ["女"]},
+    "dwd_user_tag.preferred_channel": {"app": ["APP"], "mini_program": ["小程序"]},
+    "dwd_coll_action.action_type": {"phone": ["PHONE"], "sms": ["短信"], "in_app": ["IN_APP"]},
+    "dim_mkt_campaign.channel_code": {"app": ["APP"], "h5": ["H5"], "mini_program": ["MINI_PROGRAM"],
                                         "partner_api": ["PARTNER_API"]},
 }
 
-# 量值、固定筛选与业务定义来自参考口径。保留需要按分四舍五入的原始合计 SQL。
-REFERENCE_ATOMICS = {
-    "registered_users": ("COUNT", "*", []),
-    "campaign_funded_users": ("COUNT_DISTINCT", "user_id", ["loan_status = 'disbursed'", "campaign_id IS NOT NULL"]),
-    "credit_applications": ("COUNT", "*", []),
-    "approved_credit_amount": ("CUSTOM_SQL", "approved_amount", ["credit_status = 'approved'"]),
-    "loan_applications": ("COUNT", "*", []),
-    "disbursed_count": ("COUNT", "*", ["loan_status = 'disbursed'"]),
-    "disbursed_amount": ("CUSTOM_SQL", "disbursed_amount", ["loan_status = 'disbursed'"]),
-    "net_arrival_amount": ("CUSTOM_SQL", "actual_transfer_amt",
-                           ["loan_status = 'disbursed'", "fund_arrival_time >= '2025-01-01'",
-                            "fund_arrival_time < '2027-01-01'"]),
-    "first_time_borrowers": ("COUNT", "*", ["loan_status = 'disbursed'", "is_first_loan = 1"]),
-    "dws_disbursed_amount": ("CUSTOM_SQL", "disbursed_amt", []),
-    "overdue_principal": ("CUSTOM_SQL", "principal_due - paid_principal", ["overdue_days > 0"]),
-    "principal_repaid": ("CUSTOM_SQL", "paid_principal", []),
-    "early_settlement_amount": ("CUSTOM_SQL", "total_settled_amt", ["settlement_status = 'completed'"]),
-    "extension_amount": ("CUSTOM_SQL", "extended_principal", ["extension_status = 'effective'"]),
-    "collection_recovery_case_rate": ("AVG", "1.0 * (case_status = 'recovered' AND close_flag = 1)", []),
-    "ptp_kept_rate": ("AVG", "1.0 * (ptp_status = 'kept')",
-                      ["promise_due_date <= '2027-01-15'", "ptp_status IN ('kept', 'partial', 'broken')"]),
-    "collection_call_connection_rate": ("AVG", "1.0 * connected_flag",
-                                        ["contact_channel = 'phone'", "action_status = 'completed'"]),
-}
-EXTRA_ATOMICS = (
-    ("ad_impressions", "投放总曝光", "channel_click_rate", "次", "SUM", "impressions", (),
-     "按投放统计日加总广告曝光次数。"),
-    ("ad_clicks", "投放总点击", "channel_click_rate", "次", "SUM", "clicks", (),
-     "按投放统计日加总广告点击次数。"),
-    ("acquisition_total_cost", "广告与渠道总花费", "registration_acquisition_cost", "元", "SUM", "total_cost", (),
-     "按注册归因渠道和统计日加总广告费与渠道费。"),
-    ("ad_attributed_registrations", "投放归因注册用户数", "registration_acquisition_cost", "人", "SUM",
-     "registered_users", (), "按日期及注册归因渠道加总已去重的注册人数。"),
-    ("coupon_redeemed_count", "核销优惠券数", "coupon_redemption_rate", "张", "COUNT", "*",
-     ("coupon_status = 'redeemed'",), "按发放时间归属，统计已核销的券数。"),
-    ("coupon_granted_count", "发放优惠券数", "coupon_redemption_rate", "张", "COUNT", "*", (),
-     "统计所有发放记录，包括尚未领取的券。"),
-    ("approved_credit_count", "获批授信笔数", "credit_approval_rate", "笔", "COUNT", "*",
-     ("credit_status = 'approved'",), "按授信申请时间归属，统计审批通过的授信申请。"),
-    ("decided_credit_count", "已审批授信笔数", "credit_approval_rate", "笔", "COUNT", "*",
-     ("credit_status IN ('approved', 'rejected')",), "按授信申请时间归属，统计已通过或拒绝的授信申请。"),
-    ("open_principal", "在贷未偿本金合计", "outstanding_principal", "元", "SUM", "principal_due - paid_principal",
-     (), "在快照日按期次累计计划应还本金减实际归还本金，保留合计精度供比率计算。"),
-    ("m1_overdue_principal", "M1+ 未偿逾期本金", "m1_plus_principal_rate", "元", "SUM",
-     "CASE WHEN overdue_days > 30 THEN principal_due - paid_principal ELSE 0 END", (),
-     "在快照日加总逾期超过 30 天的分期未偿本金。"),
-    ("m3_overdue_principal", "M3+ 未偿逾期本金", "m3_plus_principal_rate", "元", "SUM",
-     "CASE WHEN overdue_days > 90 THEN principal_due - paid_principal ELSE 0 END", (),
-     "在快照日加总逾期超过 90 天的分期未偿本金。"),
-    ("collection_entry_principal", "入催本金", "collection_recovery_principal_rate", "元", "SUM",
-     "entry_principal", (), "按入催日归属，加总案件入催时未偿本金。"),
-    ("collection_recovered_principal", "催回本金", "collection_recovery_principal_rate", "元", "SUM",
-     "recovered_principal", (), "按案件入催日归属，加总实际催回的本金。"),
-    ("redeemed_coupon_subsidy", "核销补贴金额", "coupon_subsidy_rate", "元", "SUM", "actual_subsidy_amt",
-     ("coupon_status = 'redeemed'",), "仅加总已核销券的实际补贴金额。"),
-    ("funded_principal_weighted_rate", "放款本金乘年化利率合计", "disbursement_weighted_annual_rate", "元", "SUM",
-     "disbursed_amount * annual_interest_rate", ("loan_status = 'disbursed'",),
-     "在逐笔放款上计算合同放款本金乘合同年化利率并求和。"),
-    ("upfront_fee_collected", "放款实收前置费", "disbursement_weighted_annual_rate", "元", "SUM", "upfront_fee",
-     ("loan_status = 'disbursed'",), "加总成功放款时实际扣收的前置费用。"),
-    ("repayment_charges_collected", "还款实收利息费用及罚息", "principal_repaid", "元", "SUM",
-     "paid_interest + paid_fee + paid_penalty", (), "加总快照日已收到的分期实还利息、费用与罚息。"),
-    ("settlement_penalty_collected", "提前结清实收违约金", "early_settlement_amount", "元", "SUM",
-     "early_settle_penalty", ("settlement_status = 'completed'",), "加总已完成提前结清记录的实收违约金。"),
-)
-RATIOS = {
-    "channel_click_rate": ("ad_clicks", "ad_impressions"),
-    "coupon_redemption_rate": ("coupon_redeemed_count", "coupon_granted_count"),
-    "credit_approval_rate": ("approved_credit_count", "decided_credit_count"),
-    "m1_plus_principal_rate": ("m1_overdue_principal", "open_principal"),
-    "m3_plus_principal_rate": ("m3_overdue_principal", "open_principal"),
-    "collection_recovery_principal_rate": ("collection_recovered_principal", "collection_entry_principal"),
-    "disbursement_weighted_annual_rate": ("funded_principal_weighted_rate", "disbursed_amount"),
-    "coupon_subsidy_rate": ("redeemed_coupon_subsidy", "disbursed_amount"),
-}
-FORMULAS = {
-    "registration_acquisition_cost": "ROUND(1.0 * {v2_acquisition_total_cost} / NULLIF({v2_ad_attributed_registrations}, 0), 2)",
-    "average_disbursed_ticket": "ROUND(1.0 * {v2_disbursed_amount} / NULLIF({v2_disbursed_count}, 0), 2)",
-    "outstanding_principal": "ROUND({v2_open_principal}, 2)",
-    "realized_all_in_charge_rate": "1.0 * ({v2_upfront_fee_collected} + {v2_repayment_charges_collected} + "
-                                   "{v2_settlement_penalty_collected} - {v2_redeemed_coupon_subsidy}) "
-                                   "/ NULLIF({v2_disbursed_amount}, 0)",
-}
-# 这些口径依赖明细粒度或特定观察窗口，不能直接用全周期标量做分子、分母。
-CONTEXTUAL_DEPENDENCIES = {
-    "credit_funding_conversion_users": ("approved_credit_count", "disbursed_count"),
-    "credit_funding_conversion_applications": ("approved_credit_count", "disbursed_count"),
-    "credit_high_risk_at_application": ("credit_applications",),
-    "credit_high_risk_current": ("credit_applications",),
-    "fpd7_loan_rate": ("disbursed_count",),
-    "fpd30_amount_rate": ("disbursed_amount",),
-    "m1_plus_loan_rate": ("open_principal", "m1_overdue_principal"),
-    "m3_plus_loan_rate": ("open_principal", "m3_overdue_principal"),
-    "ever_delinquent_rate": ("disbursed_count",),
-    "roll_m0_to_m1": ("disbursed_count", "open_principal"),
-    "roll_m1_to_m2": ("disbursed_count", "m1_overdue_principal"),
-    "vintage_mob3_m1_principal_rate": ("disbursed_amount", "m1_overdue_principal"),
-    "vintage_mob6_m1_principal_rate": ("disbursed_amount", "m1_overdue_principal"),
-    "installment_on_time_rate": ("principal_repaid",),
-    "early_settlement_loan_rate": ("disbursed_count", "early_settlement_amount"),
-    "extension_loan_rate": ("disbursed_count", "extension_amount"),
-    "loan_collection_entry_rate": ("disbursed_count", "collection_entry_principal"),
-}
 PREF = f"@prefix lend: <{LEND}> .\n"
 TURTLE_PREFIXES = PREF + (
     "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n"
@@ -287,20 +185,20 @@ def _relations(conn, schema, classes):
              "physical_cardinality": "1:1" if fk["unique"] else "N:1", "fanout_risk": False,
              "fanout_note": "子记录至多命中一条父记录；汇总父表量值时，仍需按父表键去重。"},
         ])
-    for source, time_fields in (("CreditApplication", ("apply_time",)),
-                                ("LoanApplication", ("apply_time", "disbursement_time"))):
+    for source, time_fields in (("DwdCreditApplication", ("apply_time",)),
+                                ("DwdLoanApplication", ("apply_time", "disbursement_time"))):
         for time_field in time_fields:
-            for target in ("UserRiskLevelHist", "UserCityLevelHist"):
+            for target in ("DwdUserRiskLevelHist", "DwdUserCityLevelHist"):
                 relations.append({"id": f"{source}_{target}_at_{time_field}", "source": source, "target": target,
                                   "label": f"{classes[source]['fields'][time_field]['description']}对应的{classes[target]['name']}",
                                   "cardinality": "N:1", "relation_kind": "scd2_temporal", "fanout_risk": True,
                                   "time_field": time_field, "join_columns": ["user_id"], "valid_interval": EFFECTIVE_INTERVAL,
                                   "fanout_note": "按用户编号和业务日期关联，取生效日含当天、失效日不含当天的唯一版本。"})
     for source, target, grain in (
-        ("CreditApplication", "DwsDailyLoanSummary", "授信统计日、动作渠道、产品类别、大区"),
-        ("LoanApplication", "DwsDailyLoanSummary", "借款统计日、动作渠道、产品类别、大区"),
-        ("LoanApplication", "DwsMonthlyVintageRisk", "放款自然月、MOB、产品类别、风险等级"),
-        ("RepaymentPlan", "DwsMonthlyVintageRisk", "所属借款的放款自然月、MOB、产品类别、风险等级"),
+        ("DwdCreditApplication", "DwsLoanSummaryDaily", "授信统计日、动作渠道、产品类别、大区"),
+        ("DwdLoanApplication", "DwsLoanSummaryDaily", "借款统计日、动作渠道、产品类别、大区"),
+        ("DwdLoanApplication", "DwsRiskVintageMonthly", "放款自然月、MOB、产品类别、风险等级"),
+        ("DwdRepaySchedule", "DwsRiskVintageMonthly", "所属借款的放款自然月、MOB、产品类别、风险等级"),
     ):
         relations.append({"id": f"{source}_aggregates_to_{target}", "source": source, "target": target,
                           "label": f"{classes[source]['name']}汇总至{classes[target]['name']}",
@@ -404,16 +302,16 @@ def build_shapes(mappings):
                                               f"{field['description']}的金额应大于或等于零。"))
 
     for key, start, end, description in (
-        ("UserRiskLevelHist", "valid_from", "valid_to", "用户风险拉链"),
-        ("UserCityLevelHist", "valid_from", "valid_to", "用户城市拉链"),
-        ("ProductConfig", "effective_from", "effective_to", "产品配置"),
-        ("PricingTierConfig", "effective_from", "effective_to", "定价配置"),
+        ("DwdUserRiskLevelHist", "valid_from", "valid_to", "用户风险拉链"),
+        ("DwdUserCityLevelHist", "valid_from", "valid_to", "用户城市拉链"),
+        ("DimLoanProduct", "effective_from", "effective_to", "产品配置"),
+        ("DimLoanPricingTier", "effective_from", "effective_to", "定价配置"),
     ):
         result.append(_property_shape(key, start, "Interval", "lessThan", f"lend:{key}_{end}",
                                       f"{description}的生效日必须早于失效日。"))
     as_of = mappings["business_period"]["as_of"]
     for column, label in (("paid_date", "实际全额归还本金日期"), ("partial_paid_date", "部分还款日期")):
-        result.append(_property_shape("RepaymentPlan", column, "AsOf", "maxInclusive", Literal(as_of).n3(),
+        result.append(_property_shape("DwdRepaySchedule", column, "AsOf", "maxInclusive", Literal(as_of).n3(),
                                       f"{label}不得晚于快照观测日 {as_of}。"))
     for key, rule in BUSINESS_RULES.items():
         message = Literal(rule["message"], lang="zh").n3()
@@ -424,84 +322,31 @@ def build_shapes(mappings):
     return "".join(result).rstrip() + "\n"
 
 
-def _atomic(aggregation, source, measure, conditions, sql=None):
-    result = {"metric_type": "atomic", "source_table": source, "aggregation": aggregation,
-              "measure_expr": measure, "base_where": list(conditions)}
-    if sql is not None:
-        result["custom_sql"] = sql
-    return result
-
-
-def _seed_sql(sql):
-    # 参考库保留原始口径。种子 SQL 为每个既有隐式连接显式指定左、右键。
-    for join, left, right, column in (
-        ("JOIN user u", "c", "u", "user_id"),
-        ("JOIN repayment_plan p", "l", "p", "loan_apply_id"),
-        ("JOIN product_config cfg", "l", "cfg", "product_id"),
-        ("LEFT JOIN entered e", "l", "e", "loan_apply_id"),
-    ):
-        sql = sql.replace(f"{join} USING ({column})", f"{join} ON {left}.{column} = {right}.{column}")
-    return sql
-
-
 def build_catalog(conn, schema, reference):
-    originals = {metric["metric_id"][3:]: metric for metric in reference["metrics"]}
-    domains = list(dict.fromkeys(metric["domain"] for metric in originals.values()))
+    metrics = reference["metrics"]
+    domains = list(dict.fromkeys(metric["domain"] for metric in metrics))
     catalog = {"version": reference["version"], "business_period": reference["business_period"], "domains": domains,
                "conflict_groups": reference["conflict_groups"], "revision": 1,
                "updated_at": reference["business_period"]["as_of"] + "T00:00:00+00:00", "metrics": []}
-    for key, original in originals.items():
-        metric = {name: value for name, value in original.items() if name != "reference_sql"}
-        metric["aliases"] = [alias for alias in (
-            metric["name"].split("（", 1)[0], metric["name"].replace(" ", "")
-        ) if alias != metric["name"]]
-        source = original["primary_tables"][0]
-        if key in REFERENCE_ATOMICS:
-            aggregation, measure, conditions = REFERENCE_ATOMICS[key]
-            sql = _seed_sql(original["reference_sql"]) if aggregation == "CUSTOM_SQL" else None
-            metric.update(_atomic(aggregation, source, measure, conditions, sql))
-        else:
-            metric["metric_type"] = "composite"
-            if key in RATIOS:
-                num, den = RATIOS[key]
-                metric.update(compose_mode="ratio", numerator_id="v2_" + num, denominator_id="v2_" + den,
-                              depends_on=["v2_" + num, "v2_" + den])
-            elif key in FORMULAS:
-                formula = FORMULAS[key]
-                metric.update(compose_mode="formula", formula=formula, depends_on=re.findall(r"\{(\w+)\}", formula))
-            else:
-                metric.update(compose_mode="custom_sql", custom_sql=_seed_sql(original["reference_sql"]),
-                              depends_on=["v2_" + dependency for dependency in CONTEXTUAL_DEPENDENCIES[key]])
+    for source in metrics:
+        key = source["metric_id"]
+        if key.startswith("v2_") or not re.fullmatch(r"[a-z][a-z0-9_]*_(?:cnt|amt|rate)", key):
+            raise ValueError(f"种子指标 ID 不符合命名规范：{key}")
+        metric = {name: value for name, value in source.items() if name != "reference_sql"}
+        if source["metric_type"] == "atomic" and source["aggregation"] not in {"COUNT", "COUNT_DISTINCT", "SUM"}:
+            raise ValueError(f"{key} 原子指标必须使用 COUNT、COUNT_DISTINCT 或 SUM。")
+        if source.get("compose_mode") == "custom_sql":
+            metric["custom_sql"] = source["reference_sql"]
         catalog["metrics"].append(metric)
-
-    for key, name, parent, unit, aggregation, measure, conditions, definition in EXTRA_ATOMICS:
-        original = originals[parent]
-        source, *tables = original["primary_tables"]
-        if key == "redeemed_coupon_subsidy":
-            tables = []
-        owner = {"repayment_charges_collected": "资金财务", "settlement_penalty_collected": "资金财务"}.get(
-            key, original["department_owner"]
-        )
-        domain = "收益与定价" if key in {"repayment_charges_collected", "settlement_penalty_collected"} else original["domain"]
-        catalog["metrics"].append({
-            "metric_id": "v2_" + key, "name": name, "aliases": [], "domain": domain, "department_owner": owner,
-            "conflict_group": None, "unit": unit, "answer_type": "scalar_number", "business_definition": definition,
-            "default_time_field": original["default_time_field"], "primary_tables": [source, *tables],
-            **_atomic(aggregation, source, measure, conditions),
-        })
-    counts = Counter(metric["metric_type"] for metric in catalog["metrics"])
-    if (len(originals) != 46 or len(domains) != 8 or len(catalog["conflict_groups"]) != 5
-            or not all(28 <= counts[kind] <= 35 for kind in ("atomic", "composite"))
-            or not 60 <= sum(counts.values()) <= 68):
+    counts = Counter(metric["metric_type"] for metric in metrics)
+    if counts != {"atomic": 52, "composite": 43} or len(domains) != 8 or len(catalog["conflict_groups"]) != 11:
         raise ValueError(f"种子指标分层、业务域或冲突口径数量异常：{counts}")
     rebuild_metrics(conn, catalog, schema)
-    for metric in catalog["metrics"]:
-        reference_metric = originals.get(metric["metric_id"][3:])
-        if reference_metric:
-            expected = conn.execute(reference_metric["reference_sql"]).fetchone()[0]
-            current = metric["last_preview_value"]
-            if not math.isclose(current, expected, rel_tol=1e-13, abs_tol=1e-13):
-                raise ValueError(f"{metric['metric_id']} 实库试算 {current} 与参考值 {expected} 不一致。")
+    for source, metric in zip(metrics, catalog["metrics"]):
+        expected = conn.execute(source["reference_sql"]).fetchone()[0]
+        current = metric["last_preview_value"]
+        if not math.isclose(current, expected, rel_tol=1e-13, abs_tol=1e-13):
+            raise ValueError(f"{metric['metric_id']} 实库试算 {current} 与参考值 {expected} 不一致。")
     return catalog
 
 
@@ -519,31 +364,13 @@ def main():
             failures = [f"{check['id']}={check['violation_count']}" for check in report["shacl"]["checks"]
                         if not check["passed"]]
             raise ValueError(f"本体实库校验失败或超过 3 秒：{failures}，{report['latency_ms']} 毫秒")
-        current = read_catalog(METRIC_CATALOG_V2_PATH) if METRIC_CATALOG_V2_PATH.exists() else None
-        if current and current["revision"] > 1:
-            previous = current["metrics"]
-            reference_sql = {metric["metric_id"]: metric["reference_sql"] for metric in reference["metrics"]}
-            current["metrics"] = [
-                {**metric, "custom_sql": _seed_sql(metric["custom_sql"])}
-                if "custom_sql" in metric and metric["custom_sql"] == reference_sql.get(metric["metric_id"])
-                else metric
-                for metric in previous
-            ]
-            rebuild_metrics(conn, current, schema)
-            if current["metrics"] != previous:
-                current["revision"] += 1
-                current["updated_at"] = datetime.now(timezone.utc).isoformat(timespec="microseconds")
-                write_catalog(METRIC_CATALOG_V2_PATH, current)
-                print(f"已重编现有指标目录并更新至修订 {current['revision']}。")
-            else:
-                print(f"已验证并保留当前指标目录修订 {current['revision']}。")
-        else:
-            write_catalog(METRIC_CATALOG_V2_PATH, catalog)
+    write_catalog(METRIC_CATALOG_V2_PATH, catalog)
+    write_asset(METRIC_EXPORT_V2_PATH, export_catalog_markdown(catalog))
     write_asset(ONTOLOGY_V2_PATH, ontology)
     write_asset(MAPPINGS_V2_PATH, json.dumps(mappings, ensure_ascii=False, indent=2) + "\n")
     write_asset(SHAPES_V2_PATH, shapes)
     counts = Counter(metric["metric_type"] for metric in catalog["metrics"])
-    print(f"生成并验证 {counts['atomic']} 个原子指标、{counts['composite']} 个复合指标；46 项参考口径一致。")
+    print(f"生成并验证 {counts['atomic']} 个原子指标、{counts['composite']} 个复合指标；{sum(counts.values())} 项参考口径一致。")
     print(f"本体覆盖 20 表 368 字段与 30 条物理外键；{report['shacl']['check_count']} 条规则，"
           f"0 违例，{report['latency_ms']} 毫秒。")
 

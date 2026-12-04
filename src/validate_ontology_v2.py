@@ -35,39 +35,39 @@ EFFECTIVE_INTERVAL = "valid_from <= biz_date < valid_to"
 
 # SPARQL 与 SQLite 谓词使用同一组规则。SQLite 在虚拟映射层执行，避免逐行物化 RDF。
 BUSINESS_RULES = {
-    "LoanApplicationFunding": {
-        "class_id": "LoanApplication",
+    "DwdLoanApplicationFunding": {
+        "class_id": "DwdLoanApplication",
         "message": "已放款记录须有正数实放本金与放款时间，其他状态实放本金为零且无放款时间。",
         "predicate": "(loan_status = 'disbursed' AND (disbursed_amount <= 0 OR disbursement_time IS NULL)) "
                      "OR (loan_status <> 'disbursed' AND (disbursed_amount <> 0 OR disbursement_time IS NOT NULL))",
         "sparql": """
-$this lend:LoanApplication_loan_status ?status ;
-      lend:LoanApplication_disbursed_amount ?amount .
-OPTIONAL { $this lend:LoanApplication_disbursement_time ?funded . }
+$this lend:DwdLoanApplication_loan_status ?status ;
+      lend:DwdLoanApplication_disbursed_amount ?amount .
+OPTIONAL { $this lend:DwdLoanApplication_disbursement_time ?funded . }
 FILTER ((?status = 'disbursed' && (?amount <= 0 || !BOUND(?funded))) ||
         (?status != 'disbursed' && (?amount != 0 || BOUND(?funded))))
 """,
     },
-    "CreditApplicationApproval": {
-        "class_id": "CreditApplication",
+    "DwdCreditApplicationApproval": {
+        "class_id": "DwdCreditApplication",
         "message": "授信通过须有正数获批额度，拒绝及待审批的获批额度为零。",
         "predicate": "(credit_status = 'approved' AND approved_amount <= 0) "
                      "OR (credit_status <> 'approved' AND approved_amount <> 0)",
         "sparql": """
-$this lend:CreditApplication_credit_status ?status ;
-      lend:CreditApplication_approved_amount ?amount .
+$this lend:DwdCreditApplication_credit_status ?status ;
+      lend:DwdCreditApplication_approved_amount ?amount .
 FILTER ((?status = 'approved' && ?amount <= 0) || (?status != 'approved' && ?amount != 0))
 """,
     },
-    "CouponGrantRedemption": {
-        "class_id": "CouponGrant",
+    "DwdMktCouponGrantRedemption": {
+        "class_id": "DwdMktCouponGrant",
         "message": "已核销的券须有核销时间及关联借款，其他状态没有核销时间和关联借款。",
         "predicate": "(coupon_status = 'redeemed' AND (redeem_time IS NULL OR loan_apply_id IS NULL)) "
                      "OR (coupon_status <> 'redeemed' AND (redeem_time IS NOT NULL OR loan_apply_id IS NOT NULL))",
         "sparql": """
-$this lend:CouponGrant_coupon_status ?status .
-OPTIONAL { $this lend:CouponGrant_redeem_time ?redeemed . }
-OPTIONAL { $this lend:CouponGrant_loan_apply_id ?loan . }
+$this lend:DwdMktCouponGrant_coupon_status ?status .
+OPTIONAL { $this lend:DwdMktCouponGrant_redeem_time ?redeemed . }
+OPTIONAL { $this lend:DwdMktCouponGrant_loan_apply_id ?loan . }
 FILTER ((?status = 'redeemed' && (!BOUND(?redeemed) || !BOUND(?loan))) ||
         (?status != 'redeemed' && (BOUND(?redeemed) || BOUND(?loan))))
 """,
@@ -84,7 +84,7 @@ def _scd2_continuity(class_id, table, level, label):
             WITH history AS (
                 SELECT h.valid_to, h.is_current, h.{level}, u.{level} AS user_level,
                        LEAD(h.valid_from) OVER (PARTITION BY h.user_id ORDER BY h.valid_from) AS next_start
-                FROM {table} AS h JOIN user AS u ON u.user_id = h.user_id
+                FROM {table} AS h JOIN dwd_user_info AS u ON u.user_id = h.user_id
             )
             SELECT COUNT(*) FROM history
             WHERE valid_to <> COALESCE(next_start, '9999-12-31')
@@ -94,7 +94,7 @@ def _scd2_continuity(class_id, table, level, label):
         "sparql": f"""
 $this {prop}user_id ?userId ; {prop}valid_from ?start ; {prop}valid_to ?end ;
       {prop}is_current ?current ; {prop}{level} ?level .
-?user a lend:User ; lend:User_user_id ?userId ; lend:User_{level} ?userLevel .
+?user a lend:DwdUserInfo ; lend:DwdUserInfo_user_id ?userId ; lend:DwdUserInfo_{level} ?userLevel .
 FILTER (
     EXISTS {{
         ?next a lend:{class_id} ; {prop}user_id ?userId ; {prop}valid_from ?nextStart .
@@ -117,28 +117,28 @@ FILTER (
 
 
 for _class_id, _table, _level, _label in (
-    ("UserRiskLevelHist", "user_risk_level_hist", "risk_level", "用户风险拉链"),
-    ("UserCityLevelHist", "user_city_level_hist", "city_level", "用户城市拉链"),
+    ("DwdUserRiskLevelHist", "dwd_user_risk_level_hist", "risk_level", "用户风险拉链"),
+    ("DwdUserCityLevelHist", "dwd_user_city_level_hist", "city_level", "用户城市拉链"),
 ):
     BUSINESS_RULES[_class_id + "Continuity"] = _scd2_continuity(_class_id, _table, _level, _label)
 
-BUSINESS_RULES["UserCurrentHistory"] = {
-    "class_id": "User",
+BUSINESS_RULES["DwdUserInfoCurrentHistory"] = {
+    "class_id": "DwdUserInfo",
     "message": "每个用户须同时存在当前风险和城市版本，且等级与用户表一致。",
     "predicate": """
-        NOT EXISTS (SELECT 1 FROM user_risk_level_hist h
-                    WHERE h.user_id = user.user_id AND h.is_current = 1 AND h.risk_level = user.risk_level)
-        OR NOT EXISTS (SELECT 1 FROM user_city_level_hist h
-                       WHERE h.user_id = user.user_id AND h.is_current = 1 AND h.city_level = user.city_level)
+        NOT EXISTS (SELECT 1 FROM dwd_user_risk_level_hist h
+                    WHERE h.user_id = dwd_user_info.user_id AND h.is_current = 1 AND h.risk_level = dwd_user_info.risk_level)
+        OR NOT EXISTS (SELECT 1 FROM dwd_user_city_level_hist h
+                       WHERE h.user_id = dwd_user_info.user_id AND h.is_current = 1 AND h.city_level = dwd_user_info.city_level)
     """,
     "sparql": """
-$this lend:User_user_id ?userId ; lend:User_risk_level ?risk ; lend:User_city_level ?city .
+$this lend:DwdUserInfo_user_id ?userId ; lend:DwdUserInfo_risk_level ?risk ; lend:DwdUserInfo_city_level ?city .
 FILTER (
-    NOT EXISTS { ?r a lend:UserRiskLevelHist ; lend:UserRiskLevelHist_user_id ?userId ;
-                    lend:UserRiskLevelHist_is_current ?riskCurrent ; lend:UserRiskLevelHist_risk_level ?risk .
+    NOT EXISTS { ?r a lend:DwdUserRiskLevelHist ; lend:DwdUserRiskLevelHist_user_id ?userId ;
+                    lend:DwdUserRiskLevelHist_is_current ?riskCurrent ; lend:DwdUserRiskLevelHist_risk_level ?risk .
                  FILTER (?riskCurrent = 1) }
-    || NOT EXISTS { ?c a lend:UserCityLevelHist ; lend:UserCityLevelHist_user_id ?userId ;
-                       lend:UserCityLevelHist_is_current ?cityCurrent ; lend:UserCityLevelHist_city_level ?city .
+    || NOT EXISTS { ?c a lend:DwdUserCityLevelHist ; lend:DwdUserCityLevelHist_user_id ?userId ;
+                       lend:DwdUserCityLevelHist_is_current ?cityCurrent ; lend:DwdUserCityLevelHist_city_level ?city .
                     FILTER (?cityCurrent = 1) }
 )
 """,
@@ -401,7 +401,7 @@ def _core_rule(shapes, rule, class_id, fields, as_of):
         _require(limit == Literal(0) and field["type"] in ("INTEGER", "REAL"), f"规则 {rule} 的金额下限无效。")
         return f"{column} < ?", [limit.toPython()], "minimum", name
     if kind == SH.maxInclusive:
-        _require(limit == Literal(as_of) and class_id == "RepaymentPlan" and name in ("paid_date", "partial_paid_date"),
+        _require(limit == Literal(as_of) and class_id == "DwdRepaySchedule" and name in ("paid_date", "partial_paid_date"),
                  f"规则 {rule} 的快照日期上限无效。")
         return f"{column} > ?", [limit.toPython()], "maximum", name
     if kind == SH.lessThan:
@@ -621,8 +621,8 @@ def _validate_shacl(conn, shapes, mappings, schema, row_counts):
                      f"{class_id}.{name} 缺少核心 SHACL 约束。")
     _require({(item["class_id"], "business", None) for item in BUSINESS_RULES.values()} <= covered
              and {rule_id for rule_id in BUSINESS_RULES} <= {item["id"] for item in checks}
-             and {(key, "interval", "valid_from") for key in ("UserRiskLevelHist", "UserCityLevelHist")} <= covered
-             and {("RepaymentPlan", "maximum", name) for name in ("paid_date", "partial_paid_date")} <= covered,
+             and {(key, "interval", "valid_from") for key in ("DwdUserRiskLevelHist", "DwdUserCityLevelHist")} <= covered
+             and {("DwdRepaySchedule", "maximum", name) for name in ("paid_date", "partial_paid_date")} <= covered,
              "SHACL 缺少借贷业务规则。")
     violations = sum(check["violation_count"] for check in checks)
     return {"conforms": violations == 0, "violation_count": violations, "check_count": len(checks),

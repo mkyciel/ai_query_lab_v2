@@ -184,12 +184,12 @@ def _core_shapes(mappings):
             if field["status"] == "active" and field["unit_or_enum"] == "元":
                 property_shape(class_id, column, "NonNegative", SH.minInclusive, Literal(0), f"{label}不能为负数。")
     for class_id, start, end in (
-        ("UserRiskLevelHist", "valid_from", "valid_to"), ("UserCityLevelHist", "valid_from", "valid_to"),
-        ("ProductConfig", "effective_from", "effective_to"), ("PricingTierConfig", "effective_from", "effective_to"),
+        ("DwdUserRiskLevelHist", "valid_from", "valid_to"), ("DwdUserCityLevelHist", "valid_from", "valid_to"),
+        ("DimLoanProduct", "effective_from", "effective_to"), ("DimLoanPricingTier", "effective_from", "effective_to"),
     ):
         property_shape(class_id, start, "Interval", SH.lessThan, LEND[f"{class_id}_{end}"], "生效日期须早于失效日期。")
     for column in ("paid_date", "partial_paid_date"):
-        property_shape("RepaymentPlan", column, "AsOf", SH.maxInclusive,
+        property_shape("DwdRepaySchedule", column, "AsOf", SH.maxInclusive,
                        Literal(mappings["business_period"]["as_of"]), "还款日期不能晚于快照日。")
     for rule_id, rule in BUSINESS_RULES.items():
         sparql = BNode()

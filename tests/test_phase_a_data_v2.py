@@ -17,6 +17,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 from tools import generate_lending_data_v2 as generator
 from tools import verify_v2_data_and_metrics as verifier
+from plugins.guardrails import GUARDRAIL_RULES_PATH, resolve_with_guardrails
 from plugins.hybrid_rag import chunk_handbook
 
 
@@ -39,7 +40,7 @@ class TestPhaseADataV2(unittest.TestCase):
     def test_schema_scale_and_metadata(self):
         fields, counts = verifier.verify_schema(self.connection, self.database)
         self.assertEqual(len(counts), 20)
-        self.assertGreaterEqual(fields, 330)
+        self.assertEqual(fields, 368)
         self.assertEqual(generator.SEED, 20261203)
         self.assertEqual(generator.AS_OF.isoformat(), "2027-01-15")
 
@@ -62,12 +63,30 @@ class TestPhaseADataV2(unittest.TestCase):
 
     def test_all_reference_sql_and_conflict_groups(self):
         values = verifier.verify_metrics(self.connection, self.catalog)
-        self.assertEqual(len(values), 46)
+        self.assertEqual(len(values), 95)
         self.assertTrue(all(value > 0 for value in values.values()))
-        self.assertNotEqual(values["v2_credit_funding_conversion_users"],
-                            values["v2_credit_funding_conversion_applications"])
-        self.assertNotEqual(values["v2_credit_high_risk_at_application"],
-                            values["v2_credit_high_risk_current"])
+        self.assertNotEqual(values["credit_to_loan_user_rate"],
+                            values["credit_to_loan_order_rate"])
+        self.assertNotEqual(values["credit_high_risk_apply_rate"],
+                            values["credit_high_risk_curr_rate"])
+
+    def test_net_arrival_reference_counts_successful_funding_after_business_period(self):
+        reference = json.loads(self.catalog.read_text(encoding="utf-8"))
+        metric = next(item for item in reference["metrics"] if item["metric_id"] == "loan_net_arrival_amt")
+        self.assertEqual(metric["base_where"], ["loan_status = 'disbursed'"])
+        self.assertEqual(metric["default_time_field"], "dwd_loan_application.fund_arrival_time")
+        period_end = "2027-01-01"
+        total = verifier.scalar(self.connection, metric["reference_sql"])
+        within_period = verifier.scalar(self.connection, """
+            SELECT SUM(actual_transfer_amt) FROM dwd_loan_application
+            WHERE loan_status = 'disbursed' AND fund_arrival_time < ?
+        """, (period_end,))
+        after_period = verifier.scalar(self.connection, """
+            SELECT SUM(actual_transfer_amt) FROM dwd_loan_application
+            WHERE loan_status = 'disbursed' AND fund_arrival_time >= ?
+        """, (period_end,))
+        self.assertGreater(after_period, 0)
+        self.assertAlmostEqual(total, within_period + after_period, places=6)
 
     def test_regime_measures_on_real_transactions(self):
         self.assertEqual(set(verifier.verify_regimes(self.connection)),
@@ -79,9 +98,9 @@ class TestPhaseADataV2(unittest.TestCase):
     def test_history_overlap_is_detected(self):
         corrupted = self.memory_copy()
         corrupted.execute("""
-            UPDATE user_risk_level_hist SET valid_to=date(valid_to, '+1 day')
+            UPDATE dwd_user_risk_level_hist SET valid_to=date(valid_to, '+1 day')
             WHERE (user_id,valid_from) = (
-                SELECT user_id,valid_from FROM user_risk_level_hist WHERE is_current=0 LIMIT 1)
+                SELECT user_id,valid_from FROM dwd_user_risk_level_hist WHERE is_current=0 LIMIT 1)
         """)
         with self.assertRaises(verifier.VerificationError):
             verifier.verify_histories(corrupted)
@@ -89,27 +108,27 @@ class TestPhaseADataV2(unittest.TestCase):
     def test_future_payment_is_detected(self):
         corrupted = self.memory_copy()
         corrupted.execute("""
-            UPDATE repayment_plan SET paid_date='2027-01-16'
-            WHERE repayment_id=(SELECT repayment_id FROM repayment_plan WHERE repayment_status='paid' LIMIT 1)
+            UPDATE dwd_repay_schedule SET paid_date='2027-01-16'
+            WHERE repayment_id=(SELECT repayment_id FROM dwd_repay_schedule WHERE repayment_status='paid' LIMIT 1)
         """)
         with self.assertRaises(verifier.VerificationError):
             verifier.verify_detail(corrupted)
 
     def test_invalid_mask_is_detected(self):
         corrupted = self.memory_copy()
-        corrupted.execute("UPDATE user SET email_masked='invalid-mask' WHERE user_id=1")
+        corrupted.execute("UPDATE dwd_user_info SET email_masked='invalid-mask' WHERE user_id=1")
         with self.assertRaises(verifier.VerificationError):
             verifier.verify_data_quality(corrupted)
 
     def test_fabricated_summary_is_detected(self):
         corrupted = self.memory_copy()
-        corrupted.execute("UPDATE dws_daily_loan_summary SET disbursed_amt=disbursed_amt+1")
+        corrupted.execute("UPDATE dws_loan_summary_daily SET disbursed_amt=disbursed_amt+1")
         with self.assertRaises(verifier.VerificationError):
             verifier.verify_daily_summary(corrupted)
 
     def test_fabricated_vintage_is_detected(self):
         corrupted = self.memory_copy()
-        corrupted.execute("UPDATE dws_monthly_vintage_risk SET m1_plus_cnt=m1_plus_cnt+1")
+        corrupted.execute("UPDATE dws_risk_vintage_monthly SET m1_plus_cnt=m1_plus_cnt+1")
         with self.assertRaises(verifier.VerificationError):
             verifier.verify_vintage(corrupted)
 
@@ -161,8 +180,8 @@ class TestPhaseADataV2(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             with closing(verifier.connect_readonly(path)) as conn:
                 verifier.verify_schema(conn, path)
-                self.assertEqual(verifier.scalar(conn, "SELECT COUNT(*) FROM repayment_plan"),
-                                 verifier.scalar(self.connection, "SELECT COUNT(*) FROM repayment_plan"))
+                self.assertEqual(verifier.scalar(conn, "SELECT COUNT(*) FROM dwd_repay_schedule"),
+                                 verifier.scalar(self.connection, "SELECT COUNT(*) FROM dwd_repay_schedule"))
             repeated = subprocess.run(
                 [sys.executable, "-m", "tools.generate_lending_data_v2", "--out", str(path)],
                 capture_output=True, text=True, cwd=PROJECT_ROOT,
@@ -256,7 +275,7 @@ class TestPhaseADocumentationV2(unittest.TestCase):
             "空值": ("city_code", "4%", "bureau_score", "3%"),
             "脏枚举": ("CASE lower", "Male", "APP", "小程序", "PHONE", "短信"),
             "迟到数据": ("etl_load_time", "1–3 天", "业务"),
-            "DWD 与 DWS 汇总差异": ("dws_daily_loan_summary", "T+1", "0.5%–0.6%", "loan_application"),
+            "DWD 与 DWS 汇总差异": ("dws_loan_summary_daily", "T+1", "0.5%–0.6%", "dwd_loan_application"),
         }.items():
             with self.subTest(heading=heading):
                 body = quality.split(f"### {heading}\n", 1)[1].split("\n### ", 1)[0]
@@ -278,7 +297,7 @@ class TestPhaseADocumentationV2(unittest.TestCase):
         catalog = json.loads(verifier.METRIC_REFERENCE_V2_PATH.read_text(encoding="utf-8"))
         by_title = Counter(chunk["title"] for chunk in chunks)
         by_name = {chunk["title"]: chunk["content"] for chunk in chunks}
-        self.assertEqual(len(catalog["metrics"]), 46)
+        self.assertEqual(len(catalog["metrics"]), 95)
         for metric in catalog["metrics"]:
             with self.subTest(metric=metric["name"]):
                 self.assertEqual(by_title[metric["name"]], 1)
@@ -293,6 +312,12 @@ class TestPhaseADocumentationV2(unittest.TestCase):
             "conversion_grain": "转化率（用户去重 vs 进件笔数）",
             "collection_recovery_grain": "催回率（金额 vs 案件数）",
             "customer_risk_asof": "风险等级（申请时点拉链 vs 当前最新等级）",
+            "credit_audit_grain": "授信审核率（用户 vs 订单）",
+            "credit_approval_grain": "授信审批通过率（用户 vs 订单）",
+            "credit_pass_grain": "授信通过率（用户 vs 订单）",
+            "loan_audit_grain": "借款审核率（用户 vs 订单）",
+            "loan_approval_grain": "借款审核通过率（用户 vs 订单）",
+            "loan_pass_grain": "借款或放款通过率（用户 vs 订单）",
         }
         group_rows = re.findall(r"^\| ([^|]+（[^|]+）) \| (.+?) \| (.+?) \|$",
                                 by_name["跨部门冲突口径一览"], re.M)
@@ -302,6 +327,21 @@ class TestPhaseADocumentationV2(unittest.TestCase):
             content = next(rule for label, rule, _ in group_rows if label == name)
             owners = {metric["department_owner"] for metric in catalog["metrics"] if metric["conflict_group"] == group}
             self.assertTrue(all(owner in content for owner in owners), name)
+
+    def test_guardrail_file_covers_v2_period_and_masked_columns(self):
+        config = json.loads(GUARDRAIL_RULES_PATH.read_text(encoding="utf-8"))
+        self.assertEqual(config["version"], 2)
+        self.assertEqual(config["data_period"], {"start": "2025-01", "end": "2026-12"})
+        masked_columns = {field.split(".")[1] for field in generator.SCHEMA_METADATA["masked_fields"]}
+        self.assertCountEqual(config["sensitive_columns"], masked_columns)
+        for field in (*masked_columns, "手机号", "身份证号", "银行卡号", "邮箱", "催收联系电话"):
+            with self.subTest(field=field):
+                decision = resolve_with_guardrails(f"导出{field}", config)
+                self.assertEqual(decision["guardrail_rule"], "sensitive_column")
+                self.assertEqual(decision["status"], "rejected")
+        self.assertIsNone(resolve_with_guardrails("预估2026年12月放款金额", config))
+        self.assertEqual(resolve_with_guardrails("预估2027年1月放款金额", config)["guardrail_rule"],
+                         "forecast_outside_period")
 
     def test_business_glossary_covers_core_terms_and_examples(self):
         source = self.glossary.read_text(encoding="utf-8")

@@ -25,7 +25,7 @@ _KEYWORDS = re.compile(r"^- 检索关键词[：:]\s*([^\n]+)\n?", re.M)
 _TOKEN = re.compile(r"[a-z0-9_]+|[\u3400-\u9fff]+")
 _DOC_REF = re.compile(r"\[(DOC-[\d.]+)\]")
 _NUMBER = re.compile(r"\d+(?:\.\d+)?")
-_BUSINESS_TABLES = ("user", "credit_application", "loan_application", "repayment_plan")
+_BUSINESS_TABLES = ("dwd_user_info", "dwd_credit_application", "dwd_loan_application", "dwd_repay_schedule")
 
 # 每个向量维度对应一个可解释的借贷概念。英文物理字段和业务口语使用同一维度。
 _SYNONYMS = (

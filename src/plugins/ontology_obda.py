@@ -240,7 +240,7 @@ class _Scope:
     def filter(self, condition):
         _object(condition, {"field", "operator", "op", "value", "value_field", "predicate"}, "筛选")
         if "predicate" in condition:
-            if set(condition) != {"predicate"} or self.owner != "RepaymentPlan":
+            if set(condition) != {"predicate"} or self.owner != "DwdRepaySchedule":
                 raise ValueError("逾期条件只能用于还款计划")
             due, _, _ = self.field("due_date")
             paid, _, _ = self.field("paid_date")
@@ -307,7 +307,7 @@ class _Scope:
 
     def measure(self, operation, field):
         if operation == "credit_approval_rate":
-            if self.owner != "CreditApplication" or field is not None:
+            if self.owner != "DwdCreditApplication" or field is not None:
                 raise ValueError("授信通过率以授信申请为统计对象")
             status, _, _ = self.field("credit_status")
             return (
@@ -315,7 +315,7 @@ class _Scope:
                 f"NULLIF(COUNT(CASE WHEN {status} IN ('approved', 'rejected') THEN 1 END), 0)"
             )
         if operation == "repayment_completion_rate":
-            if self.owner != "RepaymentPlan" or field is not None:
+            if self.owner != "DwdRepaySchedule" or field is not None:
                 raise ValueError("还款完成率以还款计划为统计对象")
             due, _, _ = self.field("due_date")
             paid, _, _ = self.field("paid_date")
@@ -470,17 +470,17 @@ def _intent_prompt(context, as_of):
         "你是借贷数据本体查询规划器。只输出一个 JSON 对象，禁止生成 SQL 或答案数字。必须包含布尔字段 can_answer_by_ontology。"
         "若能完整回答，填写 target_class（统计粒度）、measures、group_by、filters、exists_filters、two_stage_entity、reason。"
         "空数组用 []，无实体键用 null。字段使用 Class.property。聚合计划格式如下：\n"
-        '{"target_class":"LoanApplication","measures":[{"op":"sum","field":"LoanApplication.disbursed_amount","alias":"disbursed_amount"}],'
-        '"group_by":["User.region"],"filters":[{"field":"LoanApplication.loan_status","operator":"eq","value":"disbursed"}],'
+        '{"target_class":"DwdLoanApplication","measures":[{"op":"sum","field":"DwdLoanApplication.disbursed_amount","alias":"disbursed_amount"}],'
+        '"group_by":["DwdUserInfo.region"],"filters":[{"field":"DwdLoanApplication.loan_status","operator":"eq","value":"disbursed"}],'
         '"exists_filters":[],"two_stage_entity":null}\n'
         "measures 支持 count（可省略 field）、count_distinct、sum、avg、min、max、credit_approval_rate、"
         "repayment_completion_rate、two_stage_group_avg。多个指标各有唯一的英文 alias。"
-        "授信通过率以 CreditApplication 为基类，无 field，自动排除 pending，默认按授信申请时间筛选。"
-        "还款完成率以 RepaymentPlan 为基类，无 field，分母自动取应还日早于 as_of，分子取已还且 paid_date 不晚于 as_of。"
+        "授信通过率以 DwdCreditApplication 为基类，无 field，自动排除 pending，默认按授信申请时间筛选。"
+        "还款完成率以 DwdRepaySchedule 为基类，无 field，分母自动取应还日早于 as_of，分子取已还且 paid_date 不晚于 as_of。"
         "实际放款必须筛 loan_status=disbursed，实际放款金额用 disbursed_amount，实际放款笔数用 count。"
         "除非明确限定借款申请队列，实际放款按 disbursement_time。获批额度必须筛 credit_status=approved，审批发生期用 decision_time。"
-        "户均授信总额用 two_stage_group_avg 聚合 approved_amount，two_stage_entity 为 CreditApplication.user_id，"
-        "先在每个分组中按用户加总再求组均值。使用 count_distinct + User.user_id 可沿 N:1 外键对借款用户去重。"
+        "户均授信总额用 two_stage_group_avg 聚合 approved_amount，two_stage_entity 为 DwdCreditApplication.user_id，"
+        "先在每个分组中按用户加总再求组均值。使用 count_distinct + DwdUserInfo.user_id 可沿 N:1 外键对借款用户去重。"
         "仅对 N:1 上游字段使用普通 filters / group_by；如需当前对象名下存在下游对象，"
         '用 exists_filters:[{"target_class":"下游类","filters":[]}]，允许附加该下游对象的筛选。'
         '还款计划筛选可用 {"predicate":"current_overdue"} 表示已到期且截至快照未还，'
@@ -490,7 +490,7 @@ def _intent_prompt(context, as_of):
         "筛选 operator 为 eq、ne、in、lt、lte、gt、gte、is_null、is_not_null。字段对比用 value_field 代替 value。"
         "日期为 YYYY-MM-DD，时间段按开始日包含、结束日排除。2025 年上半年用 [2025-01-01, 2025-07-01)。"
         f"默认快照日 {as_of}，问题明确给出其他快照日时输出 as_of，条件可用 value=\"$as_of\" 引用快照日。"
-        "渠道区分注册渠道 User.register_channel、授信动作渠道 CreditApplication.credit_channel、借款动作渠道 LoanApplication.loan_channel。"
+        "渠道区分注册渠道 DwdUserInfo.channel、授信动作渠道 DwdCreditApplication.channel、借款动作渠道 DwdLoanApplication.channel。"
         "未明确笔均还是户均、渠道所属业务环节、高风险的来源和范围、注册队列的放款统计期间时返回 false。"
         "纯口径解释、数与制度混合、写操作、敏感列、预测以及本体范围外问题均返回 false。"
         "不可忽略原问题的任何条件，无法表达的计算返回 false 并写 reason。\n"

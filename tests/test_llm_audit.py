@@ -121,7 +121,7 @@ class TestLLMAudit(unittest.TestCase):
 
     def test_pipeline_audits_l0_when_l1_and_l2_defer_v2_assets(self):
         with patch.object(llm_audit.urllib.request, "urlopen",
-                          return_value=response("SELECT COUNT(*) FROM user;")) as send:
+                          return_value=response("SELECT COUNT(*) FROM dwd_user_info;")) as send:
             result = run_query("用户共有多少人？", PluginConfig(metric_layer=True, ontology_obda=True))
         send.assert_called_once()
         self.assertEqual(result["status"], "ok")
@@ -139,7 +139,7 @@ class TestLLMAudit(unittest.TestCase):
             public_ddl = baseline_text2sql.filter_sensitive_ddl(baseline_text2sql.get_database_ddl(conn))
             for column in ("phone_masked", "id_card_masked", "bank_card_masked", "email_masked", "contact_phone_masked"):
                 with self.subTest(column=column):
-                    table = "collection_action" if column == "contact_phone_masked" else "user"
+                    table = "dwd_coll_action" if column == "contact_phone_masked" else "dwd_user_info"
                     sql = f'SELECT "{column.upper()}" FROM {table}'
                     self.assertNotIn(column, public_ddl)
                     self.assertEqual(baseline_text2sql.detect_sql_security_violations(sql),
@@ -161,7 +161,7 @@ class TestLLMAudit(unittest.TestCase):
         with patch.object(baseline_text2sql, "BENCHMARK_PATH", benchmark_path), \
                 patch.object(baseline_text2sql, "load_config", return_value=CONFIG), \
                 patch.object(baseline_text2sql, "read_api_key_env", return_value=SECRET), \
-                patch.object(llm_audit.urllib.request, "urlopen", return_value=response("SELECT * FROM user LIMIT 1;")), \
+                patch.object(llm_audit.urllib.request, "urlopen", return_value=response("SELECT * FROM dwd_user_info LIMIT 1;")), \
                 redirect_stdout(io.StringIO()):
             self.assertEqual(baseline_text2sql.run_baseline(1, report_path), 0)
         record, = json.loads(report_path.read_text(encoding="utf-8"))["records"]

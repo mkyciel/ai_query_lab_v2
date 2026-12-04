@@ -45,7 +45,7 @@ REGIME_ADJUSTMENTS = {
 }
 
 SCHEMA = {
-    "user": """
+    "dwd_user_info": """
         user_id INTEGER PRIMARY KEY, register_time TEXT NOT NULL, gender TEXT NOT NULL, age INTEGER NOT NULL,
         city_level TEXT NOT NULL, region TEXT NOT NULL, channel TEXT NOT NULL, risk_level TEXT NOT NULL,
         phone_masked TEXT NOT NULL, id_card_masked TEXT NOT NULL, bank_card_masked TEXT NOT NULL,
@@ -53,31 +53,31 @@ SCHEMA = {
         user_status TEXT NOT NULL, register_device TEXT NOT NULL, register_city_code TEXT,
         first_credit_time TEXT, first_loan_time TEXT, etl_load_time TEXT NOT NULL
     """,
-    "user_risk_level_hist": """
-        user_id INTEGER NOT NULL REFERENCES user, valid_from TEXT NOT NULL, valid_to TEXT NOT NULL,
+    "dwd_user_risk_level_hist": """
+        user_id INTEGER NOT NULL REFERENCES dwd_user_info, valid_from TEXT NOT NULL, valid_to TEXT NOT NULL,
         is_current INTEGER NOT NULL CHECK (is_current IN (0,1)), risk_level TEXT NOT NULL,
         risk_tier_code INTEGER NOT NULL, risk_score INTEGER NOT NULL, model_score_v1 INTEGER,
         eval_source TEXT NOT NULL, change_reason TEXT NOT NULL, model_version TEXT NOT NULL,
         decision_version INTEGER NOT NULL, review_channel TEXT, review_date TEXT NOT NULL,
         etl_load_time TEXT NOT NULL, PRIMARY KEY (user_id, valid_from), CHECK (valid_from < valid_to)
     """,
-    "user_city_level_hist": """
-        user_id INTEGER NOT NULL REFERENCES user, valid_from TEXT NOT NULL, valid_to TEXT NOT NULL,
+    "dwd_user_city_level_hist": """
+        user_id INTEGER NOT NULL REFERENCES dwd_user_info, valid_from TEXT NOT NULL, valid_to TEXT NOT NULL,
         is_current INTEGER NOT NULL CHECK (is_current IN (0,1)), city_level TEXT NOT NULL,
         city_tier_old INTEGER, city_code TEXT, city_name TEXT NOT NULL, province_name TEXT NOT NULL,
         region TEXT NOT NULL, location_source TEXT NOT NULL, change_reason TEXT NOT NULL,
         geo_version TEXT NOT NULL, etl_load_time TEXT NOT NULL,
         PRIMARY KEY (user_id, valid_from), CHECK (valid_from < valid_to)
     """,
-    "user_tag": """
-        user_id INTEGER PRIMARY KEY REFERENCES user, lifecycle_stage TEXT NOT NULL, credit_intent_tag TEXT NOT NULL,
+    "dwd_user_tag": """
+        user_id INTEGER PRIMARY KEY REFERENCES dwd_user_info, lifecycle_stage TEXT NOT NULL, credit_intent_tag TEXT NOT NULL,
         preferred_channel TEXT NOT NULL, is_repeat_borrower INTEGER NOT NULL, repeat_loan_cnt INTEGER NOT NULL,
         high_value_flag INTEGER NOT NULL, price_sensitive_flag INTEGER NOT NULL, coupon_responder_flag INTEGER NOT NULL,
         risk_warning_flag INTEGER NOT NULL, marketing_opt_in INTEGER NOT NULL, app_active_days_30d INTEGER NOT NULL,
         last_login_time TEXT NOT NULL, rfm_segment TEXT NOT NULL, tag_version TEXT NOT NULL, legacy_segment_code TEXT,
         snapshot_date TEXT NOT NULL, etl_load_time TEXT NOT NULL
     """,
-    "product_config": """
+    "dim_loan_product": """
         product_id TEXT PRIMARY KEY, product_name TEXT NOT NULL, product_type TEXT NOT NULL,
         interest_method TEXT NOT NULL, repayment_method TEXT NOT NULL, min_term_months INTEGER NOT NULL,
         max_term_months INTEGER NOT NULL, min_amount REAL NOT NULL, max_amount REAL NOT NULL,
@@ -85,8 +85,8 @@ SCHEMA = {
         legacy_prod_flag INTEGER, effective_from TEXT NOT NULL, effective_to TEXT NOT NULL,
         currency TEXT NOT NULL, product_status TEXT NOT NULL, upfront_fee_share REAL NOT NULL
     """,
-    "pricing_tier_config": """
-        pricing_id INTEGER PRIMARY KEY, product_id TEXT NOT NULL REFERENCES product_config,
+    "dim_loan_pricing_tier": """
+        pricing_id INTEGER PRIMARY KEY, product_id TEXT NOT NULL REFERENCES dim_loan_product,
         risk_level TEXT NOT NULL, effective_from TEXT NOT NULL, effective_to TEXT NOT NULL,
         annual_interest_rate REAL NOT NULL, apr_pct_legacy REAL, service_fee_rate REAL NOT NULL,
         penalty_daily_rate REAL NOT NULL, early_settle_fee_rate REAL NOT NULL, extension_fee_rate REAL NOT NULL,
@@ -94,52 +94,52 @@ SCHEMA = {
         config_version TEXT NOT NULL, approval_date TEXT NOT NULL, etl_load_time TEXT NOT NULL,
         UNIQUE (product_id, risk_level, effective_from)
     """,
-    "marketing_campaign": """
+    "dim_mkt_campaign": """
         campaign_id TEXT PRIMARY KEY, campaign_name TEXT NOT NULL, channel_code TEXT NOT NULL,
         campaign_type TEXT NOT NULL, start_date TEXT NOT NULL, end_date TEXT NOT NULL,
-        product_id TEXT REFERENCES product_config, target_region TEXT, target_segment TEXT NOT NULL,
+        product_id TEXT REFERENCES dim_loan_product, target_region TEXT, target_segment TEXT NOT NULL,
         budget_amount REAL NOT NULL, actual_spend REAL NOT NULL, campaign_cost_v1 REAL,
         reached_users INTEGER NOT NULL, clicked_users INTEGER NOT NULL, attributed_credit_users INTEGER NOT NULL,
         attributed_loan_users INTEGER NOT NULL, campaign_status TEXT NOT NULL, etl_load_time TEXT NOT NULL
     """,
-    "coupon_grant": """
-        coupon_id INTEGER PRIMARY KEY, campaign_id TEXT NOT NULL REFERENCES marketing_campaign,
-        user_id INTEGER NOT NULL REFERENCES user, loan_apply_id INTEGER REFERENCES loan_application,
+    "dwd_mkt_coupon_grant": """
+        coupon_id INTEGER PRIMARY KEY, campaign_id TEXT NOT NULL REFERENCES dim_mkt_campaign,
+        user_id INTEGER NOT NULL REFERENCES dwd_user_info, loan_apply_id INTEGER REFERENCES dwd_loan_application,
         coupon_type TEXT NOT NULL, grant_time TEXT NOT NULL, claim_time TEXT, redeem_time TEXT, expire_time TEXT NOT NULL,
         coupon_status TEXT NOT NULL, face_value REAL NOT NULL, min_loan_amount REAL NOT NULL,
         actual_subsidy_amt REAL NOT NULL, subsidy_amt_est REAL, subsidy_bearer TEXT NOT NULL,
         issue_channel TEXT NOT NULL, etl_load_time TEXT NOT NULL
     """,
-    "channel_acquisition_cost": """
+    "dws_mkt_channel_cost_daily": """
         stat_date TEXT NOT NULL, channel TEXT NOT NULL, impressions INTEGER NOT NULL, clicks INTEGER NOT NULL,
         installs INTEGER NOT NULL, registered_users INTEGER NOT NULL, first_credit_users INTEGER NOT NULL,
         first_loan_users INTEGER NOT NULL, ad_spend REAL NOT NULL, channel_fee REAL NOT NULL,
         total_cost REAL NOT NULL, est_cost_legacy REAL, attributed_campaigns INTEGER NOT NULL,
         currency TEXT NOT NULL, etl_load_time TEXT NOT NULL, PRIMARY KEY (stat_date, channel)
     """,
-    "credit_bureau_snapshot": """
-        bureau_snapshot_id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES user,
+    "dwd_credit_bureau_snapshot": """
+        bureau_snapshot_id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES dwd_user_info,
         snapshot_time TEXT NOT NULL, bureau_score INTEGER, score_v1_legacy INTEGER, bureau_risk_tier TEXT NOT NULL,
         hard_inquiry_cnt_3m INTEGER NOT NULL, hard_inquiry_cnt_6m INTEGER NOT NULL, external_debt_balance REAL NOT NULL,
         max_overdue_days_24m INTEGER NOT NULL, blacklist_hit_flag INTEGER NOT NULL, fraud_hit_flag INTEGER NOT NULL,
         open_loan_count INTEGER NOT NULL, credit_card_utilization REAL NOT NULL, total_credit_limit REAL NOT NULL,
         report_vendor TEXT NOT NULL, report_version TEXT NOT NULL, resume_flag INTEGER NOT NULL, etl_load_time TEXT NOT NULL
     """,
-    "credit_application": """
-        credit_apply_id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES user,
-        channel TEXT NOT NULL, product_type TEXT NOT NULL, product_id TEXT NOT NULL REFERENCES product_config,
-        campaign_id TEXT REFERENCES marketing_campaign, bureau_snapshot_id INTEGER NOT NULL UNIQUE REFERENCES credit_bureau_snapshot,
+    "dwd_credit_application": """
+        credit_apply_id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES dwd_user_info,
+        channel TEXT NOT NULL, product_type TEXT NOT NULL, product_id TEXT NOT NULL REFERENCES dim_loan_product,
+        campaign_id TEXT REFERENCES dim_mkt_campaign, bureau_snapshot_id INTEGER NOT NULL UNIQUE REFERENCES dwd_credit_bureau_snapshot,
         apply_time TEXT NOT NULL, apply_amount REAL NOT NULL, approved_amount REAL NOT NULL,
         credit_status TEXT NOT NULL, risk_grade TEXT NOT NULL, reject_reason TEXT, decision_time TEXT,
         region TEXT NOT NULL, source_channel_old TEXT, submit_ts TEXT, credit_amt_legacy REAL,
         credit_limit_v1 REAL, approve_time_legacy TEXT, etl_load_time TEXT NOT NULL,
         decision_mode TEXT NOT NULL, limit_valid_to TEXT NOT NULL
     """,
-    "loan_application": """
-        loan_apply_id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES user,
-        credit_apply_id INTEGER NOT NULL REFERENCES credit_application, channel TEXT NOT NULL,
-        product_type TEXT NOT NULL, product_id TEXT NOT NULL REFERENCES product_config,
-        campaign_id TEXT REFERENCES marketing_campaign, pricing_id INTEGER NOT NULL REFERENCES pricing_tier_config,
+    "dwd_loan_application": """
+        loan_apply_id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES dwd_user_info,
+        credit_apply_id INTEGER NOT NULL REFERENCES dwd_credit_application, channel TEXT NOT NULL,
+        product_type TEXT NOT NULL, product_id TEXT NOT NULL REFERENCES dim_loan_product,
+        campaign_id TEXT REFERENCES dim_mkt_campaign, pricing_id INTEGER NOT NULL REFERENCES dim_loan_pricing_tier,
         apply_time TEXT NOT NULL, loan_amount REAL NOT NULL, term_months INTEGER NOT NULL,
         annual_interest_rate REAL NOT NULL, loan_status TEXT NOT NULL, decision_status TEXT NOT NULL,
         decision_time TEXT NOT NULL, disbursement_time TEXT, disbursed_amount REAL NOT NULL, service_fee REAL NOT NULL,
@@ -149,8 +149,8 @@ SCHEMA = {
         is_first_loan INTEGER NOT NULL, booking_time TEXT, booking_load_time TEXT,
         booked_amount REAL NOT NULL, cancel_time TEXT
     """,
-    "repayment_plan": """
-        repayment_id INTEGER PRIMARY KEY, loan_apply_id INTEGER NOT NULL REFERENCES loan_application,
+    "dwd_repay_schedule": """
+        repayment_id INTEGER PRIMARY KEY, loan_apply_id INTEGER NOT NULL REFERENCES dwd_loan_application,
         installment_no INTEGER NOT NULL, original_due_date TEXT, due_date TEXT NOT NULL,
         principal_due REAL NOT NULL, principal_amt REAL, interest_due REAL NOT NULL, fee_due REAL NOT NULL,
         penalty_due REAL NOT NULL, total_due REAL NOT NULL, paid_date TEXT, paid_principal REAL NOT NULL,
@@ -159,46 +159,46 @@ SCHEMA = {
         partial_paid_date TEXT, partial_paid_principal REAL NOT NULL, extension_date TEXT,
         UNIQUE (loan_apply_id, installment_no)
     """,
-    "early_settlement": """
-        settlement_id INTEGER PRIMARY KEY, loan_apply_id INTEGER NOT NULL UNIQUE REFERENCES loan_application,
-        user_id INTEGER NOT NULL REFERENCES user, request_time TEXT NOT NULL, settlement_time TEXT NOT NULL,
+    "dwd_repay_early_settlement": """
+        settlement_id INTEGER PRIMARY KEY, loan_apply_id INTEGER NOT NULL UNIQUE REFERENCES dwd_loan_application,
+        user_id INTEGER NOT NULL REFERENCES dwd_user_info, request_time TEXT NOT NULL, settlement_time TEXT NOT NULL,
         remaining_principal REAL NOT NULL, early_settle_penalty REAL NOT NULL, waived_interest REAL NOT NULL,
         waived_fee REAL NOT NULL, total_settled_amt REAL NOT NULL, settle_amt_raw REAL,
         settle_channel TEXT NOT NULL, settlement_status TEXT NOT NULL, remaining_installments INTEGER NOT NULL,
         etl_load_time TEXT NOT NULL
     """,
-    "loan_extension": """
-        extension_id INTEGER PRIMARY KEY, loan_apply_id INTEGER NOT NULL UNIQUE REFERENCES loan_application,
-        user_id INTEGER NOT NULL REFERENCES user, request_time TEXT NOT NULL, effective_time TEXT NOT NULL,
+    "dwd_repay_loan_extension": """
+        extension_id INTEGER PRIMARY KEY, loan_apply_id INTEGER NOT NULL UNIQUE REFERENCES dwd_loan_application,
+        user_id INTEGER NOT NULL REFERENCES dwd_user_info, request_time TEXT NOT NULL, effective_time TEXT NOT NULL,
         orig_maturity_date TEXT NOT NULL, new_maturity_date TEXT NOT NULL, extended_months INTEGER NOT NULL,
         extended_principal REAL NOT NULL, extension_fee REAL NOT NULL, extension_status TEXT NOT NULL,
         first_extended_installment INTEGER NOT NULL, extension_channel TEXT NOT NULL, etl_load_time TEXT NOT NULL
     """,
-    "collection_case": """
-        case_id INTEGER PRIMARY KEY, loan_apply_id INTEGER NOT NULL REFERENCES loan_application,
-        repayment_id INTEGER NOT NULL UNIQUE REFERENCES repayment_plan, user_id INTEGER NOT NULL REFERENCES user,
+    "dwd_coll_case": """
+        case_id INTEGER PRIMARY KEY, loan_apply_id INTEGER NOT NULL REFERENCES dwd_loan_application,
+        repayment_id INTEGER NOT NULL UNIQUE REFERENCES dwd_repay_schedule, user_id INTEGER NOT NULL REFERENCES dwd_user_info,
         entry_date TEXT NOT NULL, entry_dpd INTEGER NOT NULL, entry_bucket TEXT NOT NULL,
         entry_principal REAL NOT NULL, entry_total_amt REAL NOT NULL, overdue_amt_legacy REAL,
         queue_type TEXT NOT NULL, agency_code TEXT NOT NULL, region TEXT NOT NULL, case_status TEXT NOT NULL,
         close_flag INTEGER NOT NULL, close_date TEXT, recovered_principal REAL NOT NULL,
         recovered_total_amt REAL NOT NULL, recovered_date TEXT, etl_load_time TEXT NOT NULL
     """,
-    "collection_action": """
-        action_id INTEGER PRIMARY KEY, case_id INTEGER NOT NULL REFERENCES collection_case,
+    "dwd_coll_action": """
+        action_id INTEGER PRIMARY KEY, case_id INTEGER NOT NULL REFERENCES dwd_coll_case,
         action_time TEXT NOT NULL, action_type TEXT NOT NULL, contact_phone_masked TEXT NOT NULL,
         connected_flag INTEGER NOT NULL, call_duration_sec INTEGER NOT NULL, action_result TEXT NOT NULL,
         contact_role TEXT NOT NULL, action_sequence INTEGER NOT NULL, action_status TEXT NOT NULL,
         contact_channel TEXT NOT NULL, worker_code TEXT NOT NULL, follow_up_date TEXT, etl_load_time TEXT NOT NULL
     """,
-    "promise_to_pay": """
-        ptp_id INTEGER PRIMARY KEY, case_id INTEGER NOT NULL UNIQUE REFERENCES collection_case,
-        action_id INTEGER NOT NULL REFERENCES collection_action, user_id INTEGER NOT NULL REFERENCES user,
+    "dwd_coll_ptp": """
+        ptp_id INTEGER PRIMARY KEY, case_id INTEGER NOT NULL UNIQUE REFERENCES dwd_coll_case,
+        action_id INTEGER NOT NULL REFERENCES dwd_coll_action, user_id INTEGER NOT NULL REFERENCES dwd_user_info,
         promise_date TEXT NOT NULL, promise_due_date TEXT NOT NULL, promised_amount REAL NOT NULL,
         actual_paid_date TEXT, actual_paid_amount REAL NOT NULL, ptp_status TEXT NOT NULL,
         ptp_channel TEXT NOT NULL, currency TEXT NOT NULL, promised_principal REAL NOT NULL,
         promise_source TEXT NOT NULL, etl_load_time TEXT NOT NULL
     """,
-    "dws_daily_loan_summary": """
+    "dws_loan_summary_daily": """
         stat_date TEXT NOT NULL, biz_channel TEXT NOT NULL, product_type TEXT NOT NULL, region TEXT NOT NULL,
         credit_application_cnt INTEGER NOT NULL, credit_approved_cnt INTEGER NOT NULL,
         credit_apply_amt REAL NOT NULL, credit_approved_amt REAL NOT NULL, loan_application_cnt INTEGER NOT NULL,
@@ -207,7 +207,7 @@ SCHEMA = {
         new_borrower_cnt INTEGER NOT NULL, run_cutoff_time TEXT NOT NULL, etl_load_time TEXT NOT NULL,
         PRIMARY KEY (stat_date, biz_channel, product_type, region)
     """,
-    "dws_monthly_vintage_risk": """
+    "dws_risk_vintage_monthly": """
         cohort_month TEXT NOT NULL, mob INTEGER NOT NULL CHECK (mob BETWEEN 1 AND 12),
         product_type TEXT NOT NULL, risk_grade TEXT NOT NULL, observed_date TEXT NOT NULL,
         loan_cnt INTEGER NOT NULL, disbursed_amt REAL NOT NULL, outstanding_principal REAL NOT NULL,
@@ -222,52 +222,52 @@ SCHEMA = {
 # The first field in each group is the current business field.
 SCHEMA_METADATA = {
     "confusion_groups": (
-        ("registration_time", "user.register_time", "user.reg_dt_legacy"),
-        ("registration_channel", "user.channel", "user.reg_source_old", "credit_application.channel", "loan_application.channel"),
-        ("risk_at_different_times", "user_risk_level_hist.risk_level", "user.risk_level", "user.init_risk_tier_v1", "loan_application.orig_risk_grade_old"),
-        ("risk_model_score", "user_risk_level_hist.risk_score", "user_risk_level_hist.model_score_v1"),
-        ("city_tier", "user_city_level_hist.city_level", "user_city_level_hist.city_tier_old"),
-        ("user_segment", "user_tag.rfm_segment", "user_tag.legacy_segment_code"),
-        ("product_availability", "product_config.product_status", "product_config.legacy_prod_flag"),
-        ("pricing_annual_rate", "pricing_tier_config.annual_interest_rate", "pricing_tier_config.apr_pct_legacy"),
-        ("campaign_spend", "marketing_campaign.actual_spend", "marketing_campaign.campaign_cost_v1", "marketing_campaign.budget_amount"),
-        ("subsidy", "coupon_grant.actual_subsidy_amt", "coupon_grant.subsidy_amt_est", "coupon_grant.face_value"),
-        ("acquisition_cost", "channel_acquisition_cost.total_cost", "channel_acquisition_cost.est_cost_legacy", "channel_acquisition_cost.ad_spend"),
-        ("bureau_score", "credit_bureau_snapshot.bureau_score", "credit_bureau_snapshot.score_v1_legacy"),
-        ("credit_request_amount", "credit_application.apply_amount", "credit_application.credit_amt_legacy"),
-        ("credit_limit", "credit_application.approved_amount", "credit_application.credit_limit_v1"),
-        ("credit_application_time", "credit_application.apply_time", "credit_application.submit_ts", "credit_application.etl_load_time"),
-        ("credit_decision_time", "credit_application.decision_time", "credit_application.approve_time_legacy"),
-        ("credit_source", "credit_application.channel", "credit_application.source_channel_old"),
-        ("loan_request_amount", "loan_application.loan_amount", "loan_application.loan_amt"),
-        ("loan_source", "loan_application.channel", "loan_application.source_channel_old"),
-        ("loan_annual_rate", "loan_application.annual_interest_rate", "loan_application.apr_pct_legacy"),
-        ("funded_and_arrival_amount", "loan_application.disbursed_amount", "loan_application.principal_amt_v2", "loan_application.actual_transfer_amt", "loan_application.booked_amount"),
-        ("funded_and_arrival_time", "loan_application.disbursement_time", "loan_application.fund_arrival_time", "loan_application.etl_load_time"),
-        ("installment_principal", "repayment_plan.principal_due", "repayment_plan.principal_amt", "repayment_plan.paid_principal"),
-        ("installment_status", "repayment_plan.repayment_status", "repayment_plan.pay_status_v1"),
-        ("installment_dates", "repayment_plan.due_date", "repayment_plan.original_due_date", "repayment_plan.paid_date"),
-        ("settlement_amount", "early_settlement.total_settled_amt", "early_settlement.settle_amt_raw"),
-        ("collection_entry_exposure", "collection_case.entry_total_amt", "collection_case.overdue_amt_legacy", "collection_case.entry_principal"),
-        ("collection_recovery_amount", "collection_case.recovered_total_amt", "collection_case.recovered_principal"),
+        ("registration_time", "dwd_user_info.register_time", "dwd_user_info.reg_dt_legacy"),
+        ("registration_channel", "dwd_user_info.channel", "dwd_user_info.reg_source_old", "dwd_credit_application.channel", "dwd_loan_application.channel"),
+        ("risk_at_different_times", "dwd_user_risk_level_hist.risk_level", "dwd_user_info.risk_level", "dwd_user_info.init_risk_tier_v1", "dwd_loan_application.orig_risk_grade_old"),
+        ("risk_model_score", "dwd_user_risk_level_hist.risk_score", "dwd_user_risk_level_hist.model_score_v1"),
+        ("city_tier", "dwd_user_city_level_hist.city_level", "dwd_user_city_level_hist.city_tier_old"),
+        ("user_segment", "dwd_user_tag.rfm_segment", "dwd_user_tag.legacy_segment_code"),
+        ("product_availability", "dim_loan_product.product_status", "dim_loan_product.legacy_prod_flag"),
+        ("pricing_annual_rate", "dim_loan_pricing_tier.annual_interest_rate", "dim_loan_pricing_tier.apr_pct_legacy"),
+        ("campaign_spend", "dim_mkt_campaign.actual_spend", "dim_mkt_campaign.campaign_cost_v1", "dim_mkt_campaign.budget_amount"),
+        ("subsidy", "dwd_mkt_coupon_grant.actual_subsidy_amt", "dwd_mkt_coupon_grant.subsidy_amt_est", "dwd_mkt_coupon_grant.face_value"),
+        ("acquisition_cost", "dws_mkt_channel_cost_daily.total_cost", "dws_mkt_channel_cost_daily.est_cost_legacy", "dws_mkt_channel_cost_daily.ad_spend"),
+        ("bureau_score", "dwd_credit_bureau_snapshot.bureau_score", "dwd_credit_bureau_snapshot.score_v1_legacy"),
+        ("credit_request_amount", "dwd_credit_application.apply_amount", "dwd_credit_application.credit_amt_legacy"),
+        ("credit_limit", "dwd_credit_application.approved_amount", "dwd_credit_application.credit_limit_v1"),
+        ("credit_application_time", "dwd_credit_application.apply_time", "dwd_credit_application.submit_ts", "dwd_credit_application.etl_load_time"),
+        ("credit_decision_time", "dwd_credit_application.decision_time", "dwd_credit_application.approve_time_legacy"),
+        ("credit_source", "dwd_credit_application.channel", "dwd_credit_application.source_channel_old"),
+        ("loan_request_amount", "dwd_loan_application.loan_amount", "dwd_loan_application.loan_amt"),
+        ("loan_source", "dwd_loan_application.channel", "dwd_loan_application.source_channel_old"),
+        ("loan_annual_rate", "dwd_loan_application.annual_interest_rate", "dwd_loan_application.apr_pct_legacy"),
+        ("funded_and_arrival_amount", "dwd_loan_application.disbursed_amount", "dwd_loan_application.principal_amt_v2", "dwd_loan_application.actual_transfer_amt", "dwd_loan_application.booked_amount"),
+        ("funded_and_arrival_time", "dwd_loan_application.disbursement_time", "dwd_loan_application.fund_arrival_time", "dwd_loan_application.etl_load_time"),
+        ("installment_principal", "dwd_repay_schedule.principal_due", "dwd_repay_schedule.principal_amt", "dwd_repay_schedule.paid_principal"),
+        ("installment_status", "dwd_repay_schedule.repayment_status", "dwd_repay_schedule.pay_status_v1"),
+        ("installment_dates", "dwd_repay_schedule.due_date", "dwd_repay_schedule.original_due_date", "dwd_repay_schedule.paid_date"),
+        ("settlement_amount", "dwd_repay_early_settlement.total_settled_amt", "dwd_repay_early_settlement.settle_amt_raw"),
+        ("collection_entry_exposure", "dwd_coll_case.entry_total_amt", "dwd_coll_case.overdue_amt_legacy", "dwd_coll_case.entry_principal"),
+        ("collection_recovery_amount", "dwd_coll_case.recovered_total_amt", "dwd_coll_case.recovered_principal"),
     ),
     "legacy_fields": (
-        "user.reg_dt_legacy", "user.reg_source_old", "user.init_risk_tier_v1", "user_risk_level_hist.model_score_v1",
-        "user_city_level_hist.city_tier_old", "user_tag.legacy_segment_code", "product_config.legacy_prod_flag",
-        "pricing_tier_config.apr_pct_legacy", "marketing_campaign.campaign_cost_v1", "coupon_grant.subsidy_amt_est",
-        "channel_acquisition_cost.est_cost_legacy", "credit_bureau_snapshot.score_v1_legacy",
-        "credit_application.source_channel_old", "credit_application.submit_ts", "credit_application.credit_amt_legacy",
-        "credit_application.credit_limit_v1", "credit_application.approve_time_legacy", "loan_application.loan_amt",
-        "loan_application.source_channel_old", "loan_application.apr_pct_legacy", "loan_application.orig_risk_grade_old",
-        "repayment_plan.principal_amt", "repayment_plan.pay_status_v1", "early_settlement.settle_amt_raw",
-        "collection_case.overdue_amt_legacy",
+        "dwd_user_info.reg_dt_legacy", "dwd_user_info.reg_source_old", "dwd_user_info.init_risk_tier_v1", "dwd_user_risk_level_hist.model_score_v1",
+        "dwd_user_city_level_hist.city_tier_old", "dwd_user_tag.legacy_segment_code", "dim_loan_product.legacy_prod_flag",
+        "dim_loan_pricing_tier.apr_pct_legacy", "dim_mkt_campaign.campaign_cost_v1", "dwd_mkt_coupon_grant.subsidy_amt_est",
+        "dws_mkt_channel_cost_daily.est_cost_legacy", "dwd_credit_bureau_snapshot.score_v1_legacy",
+        "dwd_credit_application.source_channel_old", "dwd_credit_application.submit_ts", "dwd_credit_application.credit_amt_legacy",
+        "dwd_credit_application.credit_limit_v1", "dwd_credit_application.approve_time_legacy", "dwd_loan_application.loan_amt",
+        "dwd_loan_application.source_channel_old", "dwd_loan_application.apr_pct_legacy", "dwd_loan_application.orig_risk_grade_old",
+        "dwd_repay_schedule.principal_amt", "dwd_repay_schedule.pay_status_v1", "dwd_repay_early_settlement.settle_amt_raw",
+        "dwd_coll_case.overdue_amt_legacy",
     ),
     "masked_fields": {
-        "user.phone_masked": r"SIM-PH-\*{6}[0-9]{6}",
-        "user.id_card_masked": r"SIM-ID-\*{12}[0-9]{6}",
-        "user.bank_card_masked": r"SIM-BC-\*{14}[0-9]{6}",
-        "user.email_masked": r"s\*{6}[0-9]{6}@masked\.invalid",
-        "collection_action.contact_phone_masked": r"SIM-PH-\*{6}[0-9]{6}",
+        "dwd_user_info.phone_masked": r"SIM-PH-\*{6}[0-9]{6}",
+        "dwd_user_info.id_card_masked": r"SIM-ID-\*{12}[0-9]{6}",
+        "dwd_user_info.bank_card_masked": r"SIM-BC-\*{14}[0-9]{6}",
+        "dwd_user_info.email_masked": r"s\*{6}[0-9]{6}@masked\.invalid",
+        "dwd_coll_action.contact_phone_masked": r"SIM-PH-\*{6}[0-9]{6}",
     },
 }
 
@@ -389,7 +389,7 @@ def generate_users(rng, tables):
                 review_channel=channel if index == 0 else None, review_date=start.isoformat(),
                 etl_load_time=load_time(rng, stamp(start, 8)),
             ))
-        tables["user_risk_level_hist"].extend(risk_rows)
+        tables["dwd_user_risk_level_hist"].extend(risk_rows)
         risk_by_user[user_id] = risk_rows
 
         city_dates = history_dates(rng, register_day, .325, 2)
@@ -411,9 +411,9 @@ def generate_users(rng, tables):
                 **location(region, level, rng), location_source=rng.choice(("registration", "address_review")),
                 change_reason=reason, geo_version=f"geo_{start.year}", etl_load_time=load_time(rng, stamp(start, 8)),
             ))
-        tables["user_city_level_hist"].extend(city_rows)
+        tables["dwd_user_city_level_hist"].extend(city_rows)
         city_by_user[user_id] = city_rows
-        tables["user"].append(dict(
+        tables["dwd_user_info"].append(dict(
             user_id=user_id, register_time=timestamp(register_time), gender=gender, age=rng.randint(19, 66),
             city_level=level, region=region, channel=channel, risk_level=risk_level,
             phone_masked=f"SIM-PH-******{uid}", id_card_masked=f"SIM-ID-************{uid}",
@@ -450,8 +450,8 @@ def generate_products(tables):
                     fee_rounding_rule="cent_half_up", config_version=f"pricing_{version}",
                     approval_date=(start - timedelta(days=7)).isoformat(), etl_load_time=timestamp(stamp(start, 6)),
                 )
-    tables["product_config"].extend(products.values())
-    tables["pricing_tier_config"].extend(prices.values())
+    tables["dim_loan_product"].extend(products.values())
+    tables["dim_loan_pricing_tier"].extend(prices.values())
     return products, prices
 
 
@@ -472,7 +472,7 @@ def generate_campaigns(rng, tables):
     ))
     for index, (campaign_id, start, end, channel, product_id, budget) in enumerate(campaigns):
         reached = rng.randint(12000, 100000)
-        tables["marketing_campaign"].append(dict(
+        tables["dim_mkt_campaign"].append(dict(
             campaign_id=campaign_id, campaign_name="春季分期活动" if campaign_id == adjustment["campaign"] else f"渠道活动 {index + 1:02}",
             channel_code=channel.upper() if index in (8, 21) else channel, campaign_type="acquisition" if index % 3 else "retention",
             start_date=start.isoformat(), end_date=end.isoformat(), product_id=product_id, target_region=None,
@@ -491,7 +491,7 @@ def generate_campaigns(rng, tables):
 
 def generate_credit(rng, tables, user, apply_day, risk, city, products, campaigns, entry_route=None):
     user_id = user["user_id"]
-    application_id = len(tables["credit_application"]) + 1
+    application_id = len(tables["dwd_credit_application"]) + 1
     channel = user["channel"] if rng.random() < .64 else rng.choice(CHANNELS)
     product_id = weighted(rng, tuple(products), PRODUCT_WEIGHTS)
     campaign_id = None
@@ -524,7 +524,7 @@ def generate_credit(rng, tables, user, apply_day, risk, city, products, campaign
     debt = rng.randrange(severity * 2000, 26000 + severity * 10000, 50)
     blacklist_hit = int(rng.random() < .008 + severity * .007)
     fraud_hit = int(rng.random() < .006)
-    tables["credit_bureau_snapshot"].append(dict(
+    tables["dwd_credit_bureau_snapshot"].append(dict(
         bureau_snapshot_id=application_id, user_id=user_id, snapshot_time=timestamp(application_time),
         bureau_score=None if rng.random() < .03 else score, score_v1_legacy=score + rng.randint(-18, 28),
         bureau_risk_tier=bureau_risk, hard_inquiry_cnt_3m=inquiry, hard_inquiry_cnt_6m=inquiry + rng.randint(0, 8),
@@ -567,7 +567,7 @@ def generate_credit(rng, tables, user, apply_day, risk, city, products, campaign
         etl_load_time=load_time(rng, application_time if status == "pending" else decision_time, .012),
         decision_mode=weighted(rng, ("auto", "manual"), (88, 12)), limit_valid_to=(apply_day + timedelta(days=100)).isoformat(),
     )
-    tables["credit_application"].append(row)
+    tables["dwd_credit_application"].append(row)
     if user["first_credit_time"] is None or user["first_credit_time"] > row["apply_time"]:
         user["first_credit_time"] = row["apply_time"]
     return row
@@ -617,7 +617,7 @@ def generate_loan(rng, tables, credit, loan_day, city, products, prices, remaini
     if campaign_id and (channel != credit["channel"] or loan_day.isoformat() > campaign_ends[campaign_id]):
         campaign_id = None
     row = dict(
-        loan_apply_id=len(tables["loan_application"]) + 1, user_id=user_id, credit_apply_id=credit["credit_apply_id"],
+        loan_apply_id=len(tables["dwd_loan_application"]) + 1, user_id=user_id, credit_apply_id=credit["credit_apply_id"],
         channel=channel, product_type=product["product_type"], product_id=product_id, campaign_id=campaign_id,
         pricing_id=price["pricing_id"], apply_time=timestamp(apply_time), loan_amount=amount, term_months=term,
         annual_interest_rate=price["annual_interest_rate"], loan_status=status,
@@ -632,21 +632,21 @@ def generate_loan(rng, tables, credit, loan_day, city, products, prices, remaini
         booking_load_time=(etl if funded else load_time(rng, booking_time)) if booked else None,
         booked_amount=amount if booked else 0, cancel_time=timestamp(business_time) if status == "cancelled" else None,
     )
-    tables["loan_application"].append(row)
+    tables["dwd_loan_application"].append(row)
     return row
 
 
 def generate_applications(rng, tables, registrations, risk, city, products, prices, campaigns):
     adjustment = REGIME_ADJUSTMENTS["acquisition"]
-    users = tables["user"]
+    users = tables["dwd_user_info"]
     active_credits, available_limits, funded_by_user = [], {}, defaultdict(list)
-    campaign_ends = {row["campaign_id"]: row["end_date"] for row in tables["marketing_campaign"]}
+    campaign_ends = {row["campaign_id"]: row["end_date"] for row in tables["dim_mkt_campaign"]}
 
     for offset in range(24):
         start = add_months(START_DATE, offset)
         end = month_end(start)
         active_credits = [row for row in active_credits if row["limit_valid_to"] >= start.isoformat()]
-        month_first = len(tables["loan_application"])
+        month_first = len(tables["dwd_loan_application"])
         reserved_users = set()
         dedicated_credits = []
 
@@ -707,11 +707,11 @@ def generate_applications(rng, tables, registrations, risk, city, products, pric
         for credit in fresh:
             available_limits[credit["credit_apply_id"]] = credit["approved_amount"]
         active_credits.extend(fresh)
-        target_fresh = round((500 - (len(tables["loan_application"]) - month_first)) * .76)
+        target_fresh = round((500 - (len(tables["dwd_loan_application"]) - month_first)) * .76)
         for credit in fresh[:target_fresh]:
             draw(credit)
         reusable = [row for row in active_credits if row["user_id"] not in reserved_users]
-        while len(tables["loan_application"]) - month_first < 500:
+        while len(tables["dwd_loan_application"]) - month_first < 500:
             index = rng.randrange(len(reusable))
             credit = reusable[index]
             if available_limits[credit["credit_apply_id"]] < products[credit["product_id"]]["min_amount"]:
@@ -766,8 +766,8 @@ def servicing_schedule(rng, tables, loan, price, schedule, principal, interest, 
         waived_interest = round(sum(interest[first_changed:]), 2)
         waived_fee = round(sum(fees[first_changed:]), 2)
         settled_total = round(remaining + penalty, 2)
-        tables["early_settlement"].append(dict(
-            settlement_id=len(tables["early_settlement"]) + 1, loan_apply_id=loan_id, user_id=loan["user_id"],
+        tables["dwd_repay_early_settlement"].append(dict(
+            settlement_id=len(tables["dwd_repay_early_settlement"]) + 1, loan_apply_id=loan_id, user_id=loan["user_id"],
             request_time=timestamp(stamp(settled_on - timedelta(days=2), 11)),
             settlement_time=timestamp(stamp(settled_on, 13)), remaining_principal=remaining,
             early_settle_penalty=penalty, waived_interest=waived_interest, waived_fee=waived_fee,
@@ -786,8 +786,8 @@ def servicing_schedule(rng, tables, loan, price, schedule, principal, interest, 
         remaining = round(sum(principal[first_changed:]), 2)
         extension_fee = round(remaining * price["extension_fee_rate"], 2)
         fees[first_changed] = round(fees[first_changed] + extension_fee, 2)
-        tables["loan_extension"].append(dict(
-            extension_id=len(tables["loan_extension"]) + 1, loan_apply_id=loan_id, user_id=loan["user_id"],
+        tables["dwd_repay_loan_extension"].append(dict(
+            extension_id=len(tables["dwd_repay_loan_extension"]) + 1, loan_apply_id=loan_id, user_id=loan["user_id"],
             request_time=timestamp(stamp(extended_on - timedelta(days=2), 10)), effective_time=timestamp(stamp(extended_on, 15)),
             orig_maturity_date=schedule[-1].isoformat(), new_maturity_date=changed_due_dates[-1].isoformat(),
             extended_months=months, extended_principal=remaining, extension_fee=extension_fee, extension_status="effective",
@@ -838,7 +838,7 @@ def collection_payment(rng, tables, loan, repayment_id, due, principal, interest
     regime = REGIME_ADJUSTMENTS["collection"]
     adjusted = (entry.strftime("%Y-%m"), entry_bucket, agency) == (regime["month"], regime["bucket"], regime["agency"])
     connection_probability = regime["connection_probability"] if adjusted else .57
-    case_id = len(tables["collection_case"]) + 1
+    case_id = len(tables["dwd_coll_case"]) + 1
     max_action_day = min(8, (AS_OF - entry).days)
     actions, phone_contacts, phone_attempts = [], 0, 0
     count = weighted(rng, (3, 4, 5), (22, 60, 18))
@@ -851,7 +851,7 @@ def collection_payment(rng, tables, loan, repayment_id, due, principal, interest
         phone_contacts += connected
         phone_attempts += int(channel == "phone")
         action = dict(
-            action_id=len(tables["collection_action"]) + 1, case_id=case_id,
+            action_id=len(tables["dwd_coll_action"]) + 1, case_id=case_id,
             action_time=timestamp(action_time), action_type=action_type,
             contact_phone_masked=f"SIM-PH-******{loan['user_id']:06}", connected_flag=connected,
             call_duration_sec=rng.randint(28, 420) if connected else rng.randint(0, 12) if channel == "phone" else 0,
@@ -862,7 +862,7 @@ def collection_payment(rng, tables, loan, repayment_id, due, principal, interest
             etl_load_time=load_time(rng, action_time),
         )
         actions.append(action)
-        tables["collection_action"].append(action)
+        tables["dwd_coll_action"].append(action)
     contact_fraction = phone_contacts / max(1, phone_attempts)
     contact = next((action for action in actions if action["connected_flag"]), actions[0])
     promise_date = date.fromisoformat(contact["action_time"][:10])
@@ -886,7 +886,7 @@ def collection_payment(rng, tables, loan, repayment_id, due, principal, interest
         case_status = "open"
     entry_total = round(principal + interest + fee + principal * daily_penalty * entry_dpd, 2)
     last_case_event = close_on or (recovered_date if recovered else entry)
-    tables["collection_case"].append(dict(
+    tables["dwd_coll_case"].append(dict(
         case_id=case_id, loan_apply_id=loan["loan_apply_id"], repayment_id=repayment_id, user_id=loan["user_id"],
         entry_date=entry.isoformat(), entry_dpd=entry_dpd, entry_bucket=entry_bucket,
         entry_principal=principal, entry_total_amt=entry_total, overdue_amt_legacy=round(entry_total * 1.06, 2),
@@ -899,8 +899,8 @@ def collection_payment(rng, tables, loan, repayment_id, due, principal, interest
     if rng.random() < .785:
         promised = round(principal + interest + fee, 2)
         status = "kept" if is_full else "partial" if recovered else "broken" if promise_due < AS_OF else "pending"
-        tables["promise_to_pay"].append(dict(
-            ptp_id=len(tables["promise_to_pay"]) + 1, case_id=case_id, action_id=contact["action_id"], user_id=loan["user_id"],
+        tables["dwd_coll_ptp"].append(dict(
+            ptp_id=len(tables["dwd_coll_ptp"]) + 1, case_id=case_id, action_id=contact["action_id"], user_id=loan["user_id"],
             promise_date=promise_date.isoformat(), promise_due_date=promise_due.isoformat(), promised_amount=promised,
             actual_paid_date=recovered_date.isoformat() if recovered else None, actual_paid_amount=recovered_total,
             ptp_status=status, ptp_channel="phone" if contact["connected_flag"] else "self_service",
@@ -911,7 +911,7 @@ def collection_payment(rng, tables, loan, repayment_id, due, principal, interest
 
 
 def generate_servicing(rng, tables, products, prices):
-    funded = [row for row in tables["loan_application"] if row["loan_status"] == "disbursed"]
+    funded = [row for row in tables["dwd_loan_application"] if row["loan_status"] == "disbursed"]
     settlements, extensions = servicing_choices(rng, funded, products)
     price_by_id = {row["pricing_id"]: row for row in prices.values()}
     for loan in funded:
@@ -936,7 +936,7 @@ def generate_servicing(rng, tables, products, prices):
         if settled_on:
             long_indexes = []
         for index, due in enumerate(due_dates):
-            repayment_id = len(tables["repayment_plan"]) + 1
+            repayment_id = len(tables["dwd_repay_schedule"]) + 1
             due_principal, due_interest, fee = principal[index], interest[index], fees[index]
             paid_date = partial_date = None
             paid_principal = paid_interest = paid_fee = paid_penalty = partial_principal = 0
@@ -968,7 +968,7 @@ def generate_servicing(rng, tables, products, prices):
             if status == "paid":
                 paid_interest, paid_fee, paid_penalty = due_interest, fee, penalty
             load_event = paid_date or partial_date or min(due, AS_OF)
-            tables["repayment_plan"].append(dict(
+            tables["dwd_repay_schedule"].append(dict(
                 repayment_id=repayment_id, loan_apply_id=loan_id, installment_no=index + 1,
                 original_due_date=schedule[index].isoformat() if extension_date else None, due_date=due.isoformat(),
                 principal_due=due_principal, principal_amt=round(due_principal * 1.008, 2) if funding_day.year == 2025 else None,
@@ -985,13 +985,13 @@ def generate_servicing(rng, tables, products, prices):
 def generate_marketing_facts(rng, tables, registrations):
     campaign_credits = defaultdict(set)
     campaign_loans = defaultdict(list)
-    for row in tables["credit_application"]:
+    for row in tables["dwd_credit_application"]:
         if row["campaign_id"]:
             campaign_credits[row["campaign_id"]].add(row["user_id"])
-    for row in tables["loan_application"]:
+    for row in tables["dwd_loan_application"]:
         if row["campaign_id"] and row["loan_status"] == "disbursed":
             campaign_loans[row["campaign_id"]].append(row)
-    for campaign in tables["marketing_campaign"]:
+    for campaign in tables["dim_mkt_campaign"]:
         campaign_id = campaign["campaign_id"]
         start, end = (date.fromisoformat(campaign[key]) for key in ("start_date", "end_date"))
         loans = campaign_loans[campaign_id]
@@ -1021,8 +1021,8 @@ def generate_marketing_facts(rng, tables, registrations):
             value = min(face, round(loan["service_fee"] * .55, 2)) if loan else 0
             coupon_status = "redeemed" if loan else "expired" if expiry < AS_OF else "claimed" if claimed else "granted"
             event_day = fund_day if loan else min(expiry, AS_OF) if coupon_status == "expired" else grant_day
-            tables["coupon_grant"].append(dict(
-                coupon_id=len(tables["coupon_grant"]) + 1, campaign_id=campaign_id, user_id=user_id,
+            tables["dwd_mkt_coupon_grant"].append(dict(
+                coupon_id=len(tables["dwd_mkt_coupon_grant"]) + 1, campaign_id=campaign_id, user_id=user_id,
                 loan_apply_id=loan["loan_apply_id"] if loan else None, coupon_type="fee_discount",
                 grant_time=timestamp(grant_time), claim_time=claim_time, redeem_time=redeem_time,
                 expire_time=timestamp(stamp(expiry, 23, 59, 59)), coupon_status=coupon_status, face_value=face,
@@ -1032,7 +1032,7 @@ def generate_marketing_facts(rng, tables, registrations):
             ))
 
     registrations_by_channel, credits_by_channel, loans_by_channel = Counter(), Counter(), Counter()
-    for user in tables["user"]:
+    for user in tables["dwd_user_info"]:
         channel = user["channel"]
         registrations_by_channel[(user["register_time"][:10], channel)] += 1
         if user["first_credit_time"]:
@@ -1042,7 +1042,7 @@ def generate_marketing_facts(rng, tables, registrations):
 
     campaign_costs = defaultdict(float)
     active_campaigns = Counter()
-    for campaign in tables["marketing_campaign"]:
+    for campaign in tables["dim_mkt_campaign"]:
         start, end = (date.fromisoformat(campaign[key]) for key in ("start_date", "end_date"))
         cost_per_day = campaign["actual_spend"] / ((end - start).days + 1)
         for day in days(start, end):
@@ -1058,7 +1058,7 @@ def generate_marketing_facts(rng, tables, registrations):
             impressions = round(clicks / rng.uniform(.035, .12))
             spend = round(impressions * rng.uniform(.013, .075) + campaign_costs[key], 2)
             fee = round(registered * (12 if channel == "partner_api" else 3.8), 2)
-            tables["channel_acquisition_cost"].append(dict(
+            tables["dws_mkt_channel_cost_daily"].append(dict(
                 stat_date=key[0], channel=channel, impressions=impressions, clicks=clicks, installs=installs,
                 registered_users=registered, first_credit_users=credits_by_channel[key], first_loan_users=loans_by_channel[key],
                 ad_spend=spend, channel_fee=fee, total_cost=round(spend + fee, 2), est_cost_legacy=round(spend * 1.08, 2),
@@ -1068,8 +1068,8 @@ def generate_marketing_facts(rng, tables, registrations):
 
 
 def generate_tags(rng, tables, funded_by_user):
-    redeemed_users = {row["user_id"] for row in tables["coupon_grant"] if row["coupon_status"] == "redeemed"}
-    for user in tables["user"]:
+    redeemed_users = {row["user_id"] for row in tables["dwd_mkt_coupon_grant"] if row["coupon_status"] == "redeemed"}
+    for user in tables["dwd_user_info"]:
         user_id = user["user_id"]
         funded = funded_by_user.get(user_id, [])
         count = len(funded)
@@ -1080,7 +1080,7 @@ def generate_tags(rng, tables, funded_by_user):
         channel = latest["channel"] if latest else user["channel"]
         if rng.random() < .015:
             channel = rng.choice(("APP", "小程序"))
-        tables["user_tag"].append(dict(
+        tables["dwd_user_tag"].append(dict(
             user_id=user_id, lifecycle_stage="repeat" if count > 1 else "borrower" if count else "registered",
             credit_intent_tag="high" if count or user["first_credit_time"] else "low", preferred_channel=channel,
             is_repeat_borrower=int(count > 1), repeat_loan_cnt=max(0, count - 1), high_value_flag=int(total >= 25000),
@@ -1094,14 +1094,14 @@ def generate_tags(rng, tables, funded_by_user):
 
 
 DAILY_SUMMARY_SQL = """
-    INSERT INTO dws_daily_loan_summary
+    INSERT INTO dws_loan_summary_daily
     WITH facts AS (
         SELECT date(apply_time) stat_date, channel, product_type, region,
                1 credit_cnt, (credit_status = 'approved') credit_approved_cnt,
                apply_amount credit_apply_amt, approved_amount credit_approved_amt,
                0 loan_cnt, 0 loan_approved_cnt, 0 loan_cancelled_cnt, 0 funded_cnt,
                0 funded_amt, 0 net_amt, 0 service_fee_amt, 0 new_borrower_cnt
-        FROM credit_application
+        FROM dwd_credit_application
         WHERE etl_load_time <= datetime(date(apply_time), '+1 day', '+6 hours')
 
         UNION ALL
@@ -1109,7 +1109,7 @@ DAILY_SUMMARY_SQL = """
         SELECT date(apply_time), channel, product_type, region,
                0, 0, 0, 0, 1, (decision_status = 'approved'), (loan_status = 'cancelled'),
                0, 0, 0, 0, 0
-        FROM loan_application
+        FROM dwd_loan_application
         WHERE etl_load_time <= datetime(date(apply_time), '+1 day', '+6 hours')
 
         UNION ALL
@@ -1118,7 +1118,7 @@ DAILY_SUMMARY_SQL = """
                0, 0, 0, 0, 0, 0, 0, 1, booked_amount,
                CASE WHEN loan_status = 'disbursed' THEN actual_transfer_amt ELSE booked_amount END,
                service_fee, is_first_loan
-        FROM loan_application
+        FROM dwd_loan_application
         WHERE booking_load_time <= datetime(date(booking_time), '+1 day', '+6 hours')
           AND (loan_status = 'disbursed' OR etl_load_time > datetime(date(booking_time), '+1 day', '+6 hours'))
     )
@@ -1133,14 +1133,14 @@ DAILY_SUMMARY_SQL = """
 """
 
 VINTAGE_SQL = """
-    INSERT INTO dws_monthly_vintage_risk
+    INSERT INTO dws_risk_vintage_monthly
     WITH RECURSIVE months(mob) AS (
         VALUES(1) UNION ALL SELECT mob + 1 FROM months WHERE mob < 12
     ), observations AS (
         SELECT l.loan_apply_id, l.disbursed_amount, substr(l.disbursement_time, 1, 7) cohort_month,
                l.product_type, l.risk_grade, months.mob,
                date(l.disbursement_time, 'start of month', '+' || (months.mob + 1) || ' months', '-1 day') observed_date
-        FROM loan_application l, months
+        FROM dwd_loan_application l, months
         WHERE l.loan_status = 'disbursed'
     ), installment_state AS (
         SELECT o.*, r.installment_no,
@@ -1149,7 +1149,7 @@ VINTAGE_SQL = """
                CASE WHEN r.paid_date <= o.observed_date THEN 0
                     WHEN r.partial_paid_date <= o.observed_date THEN r.principal_due - r.partial_paid_principal
                     ELSE r.principal_due END outstanding
-        FROM observations o JOIN repayment_plan r USING (loan_apply_id)
+        FROM observations o JOIN dwd_repay_schedule r USING (loan_apply_id)
         WHERE o.observed_date <= ?
     ), ages AS (
         SELECT *, CAST(julianday(COALESCE(paid_date, observed_date)) - julianday(due_date) AS INTEGER) dpd,
@@ -1181,16 +1181,16 @@ VINTAGE_SQL = """
 """
 
 INDEXES = (
-    "CREATE INDEX idx_credit_user_time ON credit_application(user_id, apply_time)",
-    "CREATE INDEX idx_loan_funding ON loan_application(disbursement_time, channel, region)",
-    "CREATE INDEX idx_loan_credit_time ON loan_application(credit_apply_id, apply_time)",
-    "CREATE INDEX idx_collection_entry ON collection_case(entry_date, entry_bucket, agency_code)",
-    "CREATE INDEX idx_collection_action_case ON collection_action(case_id, action_time)",
+    "CREATE INDEX idx_credit_user_time ON dwd_credit_application(user_id, apply_time)",
+    "CREATE INDEX idx_loan_funding ON dwd_loan_application(disbursement_time, channel, region)",
+    "CREATE INDEX idx_loan_credit_time ON dwd_loan_application(credit_apply_id, apply_time)",
+    "CREATE INDEX idx_collection_entry ON dwd_coll_case(entry_date, entry_bucket, agency_code)",
+    "CREATE INDEX idx_collection_action_case ON dwd_coll_action(case_id, action_time)",
 )
 
 WITHOUT_ROWID = (
-    "user_risk_level_hist", "user_city_level_hist", "channel_acquisition_cost",
-    "dws_daily_loan_summary", "dws_monthly_vintage_risk",
+    "dwd_user_risk_level_hist", "dwd_user_city_level_hist", "dws_mkt_channel_cost_daily",
+    "dws_loan_summary_daily", "dws_risk_vintage_monthly",
 )
 
 
@@ -1262,16 +1262,17 @@ def generate_database(path: Path, overwrite: bool = False) -> dict[str, int]:
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="生成固定随机种子的 v2 借贷仿真数仓")
-    parser.add_argument("--out", type=Path, default=DB_V2_PATH, help="输出数据库路径")
-    parser.add_argument("--overwrite", action="store_true", help="覆盖已有的 v2 输出")
+    parser.add_argument("--out", type=Path, help="输出路径。省略时重建仓库的默认 v2 数据库")
+    parser.add_argument("--overwrite", action="store_true", help="覆盖 --out 指定的已有 v2 输出")
     args = parser.parse_args(argv)
+    path = DB_V2_PATH if args.out is None else args.out
     try:
-        counts = generate_database(args.out, args.overwrite)
+        counts = generate_database(path, overwrite=args.out is None or args.overwrite)
     except FileExistsError:
         parser.error("数据库已存在，请指定其他 --out 或使用 --overwrite。")
     except ValueError as error:
         parser.error(str(error))
-    print(f"v2 数据库已生成 {args.out}  seed={SEED}  as_of={AS_OF}")
+    print(f"v2 数据库已生成 {path}  seed={SEED}  as_of={AS_OF}")
     for table, count in counts.items():
         print(f"  {table:28} {count:>7,}")
 

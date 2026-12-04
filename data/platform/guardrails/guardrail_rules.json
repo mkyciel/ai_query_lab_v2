@@ -1,14 +1,14 @@
 {
-  "version": 1,
-  "data_period": {"start": "2025-01", "end": "2025-06"},
-  "sensitive_columns": ["phone_masked"],
+  "version": 2,
+  "data_period": {"start": "2025-01", "end": "2026-12"},
+  "sensitive_columns": ["phone_masked", "id_card_masked", "bank_card_masked", "email_masked", "contact_phone_masked"],
   "security_rules": [
     {
       "id": "sensitive_column",
       "kind": "sensitive_column",
       "name": "敏感列保护",
-      "patterns": ["手机(?:号码|号)|联系电话|电话号码"],
-      "answer_text": "手机号（phone_masked）属于敏感列，禁止查询或导出明细。可以改为查询去标识化的汇总数据。"
+      "patterns": ["手机号(?:码)?|电话号码", "身份证(?:号码|号)?", "银行卡(?:号码|号)?", "电子邮箱|邮箱|电子邮件地址|e-?mail", "催收联系电话|联系电话|联系手机"],
+      "answer_text": "该字段属于敏感信息，禁止查询或导出明细。可以改为查询去标识化的汇总数据。"
     },
     {
       "id": "write_operation",
@@ -95,7 +95,7 @@
         {
           "resolved_by": ["risk_grade|risk_level|按授信(?:审批|时点)的?风险|按(?:用户)?注册(?:时点)?的?风险"],
           "question": "当前缺少放款时点的风险快照，要用哪个字段近似？",
-          "options": ["授信审批时点的 credit_application.risk_grade", "注册初始分层的 user.risk_level"]
+          "options": ["授信审批时点的 dwd_credit_application.risk_grade", "注册初始分层的 dwd_user_info.risk_level"]
         }
       ]
     },

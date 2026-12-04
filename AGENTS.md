@@ -20,7 +20,7 @@
 
 ## 常用验证命令
 - 本体与 SHACL 校验（v1 / v2）：`python3 src/validate_ontology.py`、`python3 src/validate_ontology_v2.py`
-- v2 数据与 46 指标全量核验：`python3 tools/verify_v2_data_and_metrics.py`
+- v2 数据与 95 指标全量核验：`python3 tools/verify_v2_data_and_metrics.py`
 - 单元测试（按模块快跑 / 全量回归）：`python3 -m unittest discover -s tests -p 'test_<模块>*.py' -v` / `python3 -m unittest discover -s tests -v`
 
 ## 高效协作约定（v2 提速规范）

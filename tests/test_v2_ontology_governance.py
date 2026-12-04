@@ -26,14 +26,14 @@ from validate_ontology_v2 import LEND
 
 
 def relation(**updates):
-    return {"relation_id": "user_credit_link", "name": "客户授信关联", "from_class": "User",
-            "from_column": "user_id", "to_class": "CreditApplication", "to_column": "user_id",
+    return {"relation_id": "user_credit_link", "name": "客户授信关联", "from_class": "DwdUserInfo",
+            "from_column": "user_id", "to_class": "DwdCreditApplication", "to_column": "user_id",
             "cardinality": "1:N", "relation_kind": "semantic_link", "fanout_risk": True,
             "description": "按用户编号匹配申请记录。", **updates}
 
 
 def rule(kind="required", field="first_loan_time", params=None, **updates):
-    return {"rule_id": "trial_rule", "target_class": "User", "name": "用户字段校验",
+    return {"rule_id": "trial_rule", "target_class": "DwdUserInfo", "name": "用户字段校验",
             "message": "请检查异常记录。", "kind": kind, "field": field,
             "params": {} if params is None else params, **updates}
 
@@ -63,22 +63,22 @@ class TestOntologyGovernance(unittest.TestCase):
         db_path = Path(shutil.copy2(DB_V2_PATH, self.directory))
         self.engine.db_path = db_path
         with closing(sqlite3.connect(db_path)) as conn:
-            conn.execute("ALTER TABLE user ADD COLUMN drift_column TEXT")
-            conn.execute("CREATE TABLE drift_table (id INTEGER PRIMARY KEY, user_id REFERENCES user(user_id))")
+            conn.execute("ALTER TABLE dwd_user_info ADD COLUMN drift_column TEXT")
+            conn.execute("CREATE TABLE drift_table (id INTEGER PRIMARY KEY, user_id REFERENCES dwd_user_info(user_id))")
         drift = self.engine.discover_schema_drift()
         self.assertFalse(drift["synced"])
         self.assertEqual(drift["missing_tables"], ["drift_table"])
-        self.assertIn({"table": "user", "column": "drift_column"}, drift["missing_columns"])
+        self.assertIn({"table": "dwd_user_info", "column": "drift_column"}, drift["missing_columns"])
         self.assertEqual(drift["missing_fks"], [{"from_table": "drift_table", "from_column": "user_id",
-                                                "to_table": "user", "to_column": "user_id"}])
+                                                "to_table": "dwd_user_info", "to_column": "user_id"}])
         self.assertFalse(self.engine.get_ontology_workspace()["validation"]["structure_ok"])
         original = self.snapshot()
         with self.assertRaisesRegex(GovernanceError, "结构校验失败"):
-            self.engine.update_class("User", {"name": "新名称"}, 1)
+            self.engine.update_class("DwdUserInfo", {"name": "新名称"}, 1)
         self.assertEqual(self.snapshot(), original)
 
     def test_class_edit_updates_rdf_r2rml_and_privacy(self):
-        result = self.engine.update_class("User", {
+        result = self.engine.update_class("DwdUserInfo", {
             "name": "注册用户", "domain_id": "credit", "description": "用户实体",
             "fields": {"age": {"label": "年龄", "status": "sensitive", "description": "年龄限制"},
                        "reg_dt_legacy": {"status": "deprecated", "replaced_by": "register_time"},
@@ -87,18 +87,18 @@ class TestOntologyGovernance(unittest.TestCase):
         self.assertEqual(result["revision"], 2)
         self.assertTrue(result["validation"]["structure_ok"])
         rdf = Graph().parse(self.paths[1])
-        self.assertIn((LEND.User, RDFS.label, Literal("注册用户", lang="zh")), rdf)
-        self.assertIn((LEND.User_age, LEND.isSensitive, Literal(True)), rdf)
-        self.assertIn((LEND.User_reg_dt_legacy, LEND.replacedBy, LEND.User_register_time), rdf)
+        self.assertIn((LEND.DwdUserInfo, RDFS.label, Literal("注册用户", lang="zh")), rdf)
+        self.assertIn((LEND.DwdUserInfo_age, LEND.isSensitive, Literal(True)), rdf)
+        self.assertIn((LEND.DwdUserInfo_reg_dt_legacy, LEND.replacedBy, LEND.DwdUserInfo_register_time), rdf)
         mappings = json.loads(self.paths[0].read_text())
-        self.assertFalse(mappings["classes"]["User"]["fields"]["age"]["exposed"])
-        self.assertNotIn("lend:User_age", mappings["r2rml_example"])
+        self.assertFalse(mappings["classes"]["DwdUserInfo"]["fields"]["age"]["exposed"])
+        self.assertNotIn("lend:DwdUserInfo_age", mappings["r2rml_example"])
         self.assertFalse(result["validation"]["shacl"]["conforms"])
         before = self.snapshot()
         with self.assertRaisesRegex(GovernanceError, "核心敏感字段"):
-            self.engine.update_class("User", {"fields": {"phone_masked": {"status": "active"}}}, 2)
+            self.engine.update_class("DwdUserInfo", {"fields": {"phone_masked": {"status": "active"}}}, 2)
         with self.assertRaisesRegex(GovernanceError, "敏感字段"):
-            self.engine.preview_rule(rule("sql_assertion", params={"sql": "SELECT user_id, age FROM user"}))
+            self.engine.preview_rule(rule("sql_assertion", params={"sql": "SELECT user_id, age FROM dwd_user_info"}))
         self.assertEqual(self.snapshot(), before)
 
     def test_relationship_crud_and_physical_fk_protection(self):
@@ -126,7 +126,7 @@ class TestOntologyGovernance(unittest.TestCase):
         original = self.snapshot()
         trials = (rule(), rule("range", "age", {"min_value": 90}),
                   rule("enum", "gender", {"allowed_values": ["unlisted"]}),
-                  rule("sql_assertion", params={"sql": "SELECT user_id FROM user WHERE age < 40"}))
+                  rule("sql_assertion", params={"sql": "SELECT user_id FROM dwd_user_info WHERE age < 40"}))
         for payload in trials:
             with self.subTest(kind=payload["kind"]):
                 preview = self.engine.preview_rule(payload)
@@ -137,12 +137,12 @@ class TestOntologyGovernance(unittest.TestCase):
                     self.assertRegex(example["primary_key"], r"^pk_[a-f0-9]{24}$")
                 Graph().parse(data=preview["shacl_turtle_snippet"], format="turtle")
         invalid = {
-            "SELECT user_id FROM user WHERE phone_masked IS NOT NULL": "敏感字段",
-            "SELECT user_id FROM user NATURAL JOIN credit_application": "禁止",
-            "SELECT user.user_id FROM user JOIN credit_application USING (user_id)": "禁止",
-            "UPDATE user SET age = 20": "只允许",
+            "SELECT user_id FROM dwd_user_info WHERE phone_masked IS NOT NULL": "敏感字段",
+            "SELECT user_id FROM dwd_user_info NATURAL JOIN dwd_credit_application": "禁止",
+            "SELECT dwd_user_info.user_id FROM dwd_user_info JOIN dwd_credit_application USING (user_id)": "禁止",
+            "UPDATE dwd_user_info SET age = 20": "只允许",
             "SELECT 1; SELECT 2": "无法执行",
-            "SELECT age FROM user": "主键",
+            "SELECT age FROM dwd_user_info": "主键",
         }
         for sql, error in invalid.items():
             with self.subTest(sql=sql), self.assertRaisesRegex(GovernanceError, error):
@@ -153,7 +153,7 @@ class TestOntologyGovernance(unittest.TestCase):
         for action in (self.engine.delete_rule, lambda rule_id, revision:
                        self.engine.update_rule(rule_id, {"enabled": False}, revision)):
             with self.assertRaisesRegex(RevisionConflictError, "系统核心规则"):
-                action("User_user_id_Required", 1)
+                action("DwdUserInfo_user_id_Required", 1)
         preview = self.engine.preview_rule(rule())
         saved = self.engine.create_rule(rule(), 1)
         validation = saved["validation"]
@@ -178,7 +178,7 @@ class TestOntologyGovernance(unittest.TestCase):
             return replace(source, target)
 
         with patch.object(ontology_governance_v2.os, "replace", side_effect=fail_on_commit), self.assertRaises(OSError):
-            self.engine.update_class("User", {"name": "待保存"}, 1)
+            self.engine.update_class("DwdUserInfo", {"name": "待保存"}, 1)
         self.assertEqual(self.snapshot(), snapshot)
         self.assertEqual(set(self.directory.iterdir()), set(self.paths))
 
@@ -189,7 +189,7 @@ class TestOntologyGovernance(unittest.TestCase):
             engine = OntologyGovernance(DB_V2_PATH, *self.paths)
             barrier.wait(timeout=5)
             try:
-                return engine.update_class("User", {"name": name}, 1)["revision"]
+                return engine.update_class("DwdUserInfo", {"name": name}, 1)["revision"]
             except RevisionConflictError as exc:
                 return exc.status
 
@@ -207,7 +207,7 @@ class TestOntologyGovernance(unittest.TestCase):
             status, drift = request(self, "POST", base + "/discover")
             self.assertEqual(status, 200)
             self.assertTrue(drift["synced"])
-            self.assertEqual(request(self, "PUT", base + "/classes/User",
+            self.assertEqual(request(self, "PUT", base + "/classes/DwdUserInfo",
                                      {"expected_revision": 1, "name": "用户信息"})[0], 200)
             status, result = request(self, "POST", base + "/relations", relation(expected_revision=1))
             self.assertEqual(status, 409)

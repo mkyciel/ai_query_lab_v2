@@ -23,30 +23,32 @@ from project_paths import DB_V2_PATH, METRIC_REFERENCE_V2_PATH
 
 
 TABLE_ROWS = {
-    "user": (6000, 6000),
-    "user_tag": (6000, 6000),
-    "product_config": (6, 6),
-    "pricing_tier_config": (48, 48),
-    "marketing_campaign": (36, 36),
-    "coupon_grant": (8500, 9500),
-    "channel_acquisition_cost": (2920, 2920),
-    "credit_application": (13500, 14500),
-    "credit_bureau_snapshot": (13500, 14500),
-    "loan_application": (11500, 12500),
-    "repayment_plan": (70000, 85000),
-    "early_settlement": (1000, 1400),
-    "loan_extension": (500, 800),
-    "collection_case": (4500, 6000),
-    "collection_action": (18000, 22000),
-    "promise_to_pay": (3500, 4500),
+    "dwd_user_info": (6000, 6000),
+    "dwd_user_tag": (6000, 6000),
+    "dim_loan_product": (6, 6),
+    "dim_loan_pricing_tier": (48, 48),
+    "dim_mkt_campaign": (36, 36),
+    "dwd_mkt_coupon_grant": (8500, 9500),
+    "dws_mkt_channel_cost_daily": (2920, 2920),
+    "dwd_credit_application": (13500, 14500),
+    "dwd_credit_bureau_snapshot": (13500, 14500),
+    "dwd_loan_application": (11500, 12500),
+    "dwd_repay_schedule": (70000, 85000),
+    "dwd_repay_early_settlement": (1000, 1400),
+    "dwd_repay_loan_extension": (500, 800),
+    "dwd_coll_case": (4500, 6000),
+    "dwd_coll_action": (18000, 22000),
+    "dwd_coll_ptp": (3500, 4500),
 }
 METRICS_BY_DOMAIN = {
-    "获客营销": 6, "授信准入": 6, "放款规模": 7, "存量与资产质量": 9,
-    "账龄迁徙": 4, "还款结清展期": 6, "催收作业": 5, "收益与定价": 3,
+    "获客营销": 12, "授信准入": 17, "放款规模": 18, "存量与资产质量": 11,
+    "账龄迁徙": 8, "还款结清展期": 8, "催收作业": 13, "收益与定价": 8,
 }
 CONFLICT_GROUPS = {
     "delinquency_grain", "first_payment_default", "conversion_grain",
     "collection_recovery_grain", "customer_risk_asof",
+    "credit_audit_grain", "credit_approval_grain", "credit_pass_grain",
+    "loan_audit_grain", "loan_approval_grain", "loan_pass_grain",
 }
 METRIC_FIELDS = {
     "metric_id", "name", "domain", "unit", "answer_type", "department_owner",
@@ -86,7 +88,7 @@ def verify_schema(conn, database):
     columns = table_columns(conn)
     column_count = sum(map(len, columns.values()))
     require(len(columns) == 20 and set(columns) == set(SCHEMA), "业务表结构与 20 张表契约不符")
-    require(column_count >= 330, f"字段数不足 330，实际 {column_count}")
+    require(column_count == 368, f"字段数须为 368，实际 {column_count}")
     require(15_000_000 <= database.stat().st_size <= 35_000_000, "SQLite 文件大小须为 15–35 MB")
     require(scalar(conn, "PRAGMA integrity_check") == "ok", "SQLite 完整性检查失败")
     require(conn.execute("PRAGMA foreign_key_check").fetchone() is None, "存在无效外键")
@@ -95,7 +97,7 @@ def verify_schema(conn, database):
     for name, (lower, upper) in TABLE_ROWS.items():
         require(lower <= counts[name] <= upper, f"{name} 行数 {counts[name]} 不在 {lower}–{upper} 范围")
     require(all(counts.values()), "存在空业务表")
-    require(counts["credit_application"] == counts["credit_bureau_snapshot"], "授信与征信快照未一一对应")
+    require(counts["dwd_credit_application"] == counts["dwd_credit_bureau_snapshot"], "授信与征信快照未一一对应")
 
     known_fields = {f"{table}.{column[1]}" for table, info in columns.items() for column in info}
     groups = SCHEMA_METADATA["confusion_groups"]
@@ -109,8 +111,8 @@ def verify_schema(conn, database):
 
 def verify_histories(conn):
     for table, lower, upper, level in (
-        ("user_risk_level_hist", .55, .65, "risk_level"),
-        ("user_city_level_hist", .30, .35, "city_level"),
+        ("dwd_user_risk_level_hist", .55, .65, "risk_level"),
+        ("dwd_user_city_level_hist", .30, .35, "city_level"),
     ):
         change_share = scalar(conn, f"""
             SELECT AVG(1.0 * (row_count > 1))
@@ -123,7 +125,7 @@ def verify_histories(conn):
                        LEAD(valid_from) OVER (PARTITION BY h.user_id ORDER BY valid_from) AS next_start,
                        LAG(h.{level}) OVER (PARTITION BY h.user_id ORDER BY valid_from) AS prior_level,
                        COUNT(*) OVER (PARTITION BY h.user_id) AS row_count
-                FROM {table} h JOIN user u USING (user_id)
+                FROM {table} h JOIN dwd_user_info u USING (user_id)
             )
             SELECT COUNT(*) FROM history
             WHERE valid_to <> COALESCE(next_start, '9999-12-31')
@@ -133,15 +135,15 @@ def verify_histories(conn):
         """)
         require(failures == 0, f"{table} 存在 {failures} 行失效边界、空档、重叠或维度错误")
         covered = scalar(conn, f"SELECT COUNT(*) FROM {table} WHERE is_current = 1")
-        require(covered == scalar(conn, "SELECT COUNT(*) FROM user"), f"{table} 缺少当前用户版本")
+        require(covered == scalar(conn, "SELECT COUNT(*) FROM dwd_user_info"), f"{table} 缺少当前用户版本")
 
     require(scalar(conn, """
-        SELECT COUNT(*) FROM user_risk_level_hist
+        SELECT COUNT(*) FROM dwd_user_risk_level_hist
         WHERE risk_level NOT IN ('A','B','C','D') OR risk_tier_code <> instr('ABCD', risk_level)
     """) == 0, "风险等级与档位编码不一致")
     require(scalar(conn, """
         SELECT AVG(1.0 * (c.risk_grade = h.risk_level))
-        FROM credit_application c JOIN user_risk_level_hist h ON h.user_id = c.user_id
+        FROM dwd_credit_application c JOIN dwd_user_risk_level_hist h ON h.user_id = c.user_id
           AND date(c.apply_time) >= h.valid_from AND date(c.apply_time) < h.valid_to
     """) >= .83, "审批等级与申请时点拉链未保持高相关")
 
@@ -153,39 +155,39 @@ def verify_data_quality(conn):
         require(all(mask.fullmatch(value or "") for (value,) in conn.execute(f"SELECT {column} FROM {table}")),
                 f"{field} 存在非合成脱敏值")
     invalid_contacts = scalar(conn, """
-        SELECT COUNT(*) FROM collection_action a JOIN collection_case c USING(case_id) JOIN user u USING(user_id)
+        SELECT COUNT(*) FROM dwd_coll_action a JOIN dwd_coll_case c USING(case_id) JOIN dwd_user_info u USING(user_id)
         WHERE a.contact_phone_masked <> u.phone_masked
     """)
     require(invalid_contacts == 0, "催收联系人掩码与关联用户不一致")
 
     for table, column, bounds in (
-        ("user_city_level_hist", "city_code", (.03, .05)),
-        ("credit_bureau_snapshot", "bureau_score", (.02, .04)),
+        ("dwd_user_city_level_hist", "city_code", (.03, .05)),
+        ("dwd_credit_bureau_snapshot", "bureau_score", (.02, .04)),
     ):
         share = scalar(conn, f"SELECT AVG(1.0 * ({column} IS NULL)) FROM {table}")
         require(bounds[0] <= share <= bounds[1], f"{table}.{column} 空值占比异常 {share:.2%}")
     require(scalar(conn, """
-        SELECT COUNT(*) FROM loan_application
+        SELECT COUNT(*) FROM dwd_loan_application
         WHERE (loan_amt IS NULL) <> (apply_time >= '2025-09-01')
     """) == 0, "旧借款金额未按终止日期留空")
     for table, column, values in (
-        ("user", "gender", ("Male", "女")),
-        ("user_tag", "preferred_channel", ("APP", "小程序")),
-        ("collection_action", "action_type", ("PHONE", "短信", "IN_APP")),
+        ("dwd_user_info", "gender", ("Male", "女")),
+        ("dwd_user_tag", "preferred_channel", ("APP", "小程序")),
+        ("dwd_coll_action", "action_type", ("PHONE", "短信", "IN_APP")),
     ):
         placeholders = ", ".join("?" for _ in values)
         share = scalar(conn, f"SELECT AVG(1.0 * ({column} IN ({placeholders}))) FROM {table}", values)
         require(.008 <= share <= .022, f"{table}.{column} 脏枚举比例异常 {share:.2%}")
     require(scalar(conn, """
-        SELECT COUNT(*) FROM marketing_campaign WHERE channel_code <> lower(channel_code)
+        SELECT COUNT(*) FROM dim_mkt_campaign WHERE channel_code <> lower(channel_code)
     """) > 0, "活动渠道缺少大小写质量样本")
     late_rate = scalar(conn, """
         SELECT AVG(1.0 * (julianday(etl_load_time)
             - julianday(COALESCE(disbursement_time, cancel_time, decision_time)) >= 1))
-        FROM loan_application
+        FROM dwd_loan_application
     """)
     extreme_lag = scalar(conn, """
-        SELECT COUNT(*) FROM loan_application
+        SELECT COUNT(*) FROM dwd_loan_application
         WHERE julianday(etl_load_time) - julianday(COALESCE(disbursement_time, cancel_time, decision_time)) >= 4
     """)
     require(.02 <= late_rate <= .04 and extreme_lag == 0, f"借款迟到比例或延迟范围异常 {late_rate:.2%}")
@@ -194,9 +196,9 @@ def verify_data_quality(conn):
 
 def verify_detail(conn):
     for table, field in (
-        ("user", "register_time"), ("credit_application", "apply_time"),
-        ("loan_application", "apply_time"), ("loan_application", "disbursement_time"),
-        ("channel_acquisition_cost", "stat_date"),
+        ("dwd_user_info", "register_time"), ("dwd_credit_application", "apply_time"),
+        ("dwd_loan_application", "apply_time"), ("dwd_loan_application", "disbursement_time"),
+        ("dws_mkt_channel_cost_daily", "stat_date"),
     ):
         months, first, last = conn.execute(f"""
             SELECT COUNT(DISTINCT substr({field}, 1, 7)), MIN(date({field})), MAX(date({field}))
@@ -207,13 +209,13 @@ def verify_detail(conn):
                 f"{table}.{field} 未覆盖完整 24 个月")
     require(scalar(conn, """
         SELECT COUNT(*) FROM (
-            SELECT stat_date FROM channel_acquisition_cost GROUP BY stat_date HAVING COUNT(*) <> 4
+            SELECT stat_date FROM dws_mkt_channel_cost_daily GROUP BY stat_date HAVING COUNT(*) <> 4
         )
     """) == 0, "投放事实未覆盖每天四个注册渠道")
 
     credit_errors = scalar(conn, """
-        SELECT COUNT(*) FROM credit_application c JOIN credit_bureau_snapshot b USING (bureau_snapshot_id)
-        JOIN user u ON u.user_id = c.user_id
+        SELECT COUNT(*) FROM dwd_credit_application c JOIN dwd_credit_bureau_snapshot b USING (bureau_snapshot_id)
+        JOIN dwd_user_info u ON u.user_id = c.user_id
         WHERE c.user_id <> b.user_id OR b.snapshot_time > c.apply_time OR u.register_time > c.apply_time
            OR (c.credit_status = 'approved') <> (c.approved_amount > 0) OR c.approved_amount > c.apply_amount
            OR (c.credit_status = 'pending') <> (c.decision_time IS NULL)
@@ -221,8 +223,8 @@ def verify_detail(conn):
     """)
     require(credit_errors == 0, f"授信和征信事实有 {credit_errors} 行不一致")
     loan_errors = scalar(conn, """
-        SELECT COUNT(*) FROM loan_application l
-        JOIN credit_application c USING (credit_apply_id) JOIN pricing_tier_config p ON p.pricing_id = l.pricing_id
+        SELECT COUNT(*) FROM dwd_loan_application l
+        JOIN dwd_credit_application c USING (credit_apply_id) JOIN dim_loan_pricing_tier p ON p.pricing_id = l.pricing_id
         WHERE l.user_id <> c.user_id OR l.product_id <> c.product_id OR c.credit_status <> 'approved'
            OR l.apply_time < c.decision_time OR date(l.apply_time) > c.limit_valid_to
            OR l.product_id <> p.product_id OR l.risk_grade <> p.risk_level
@@ -238,25 +240,25 @@ def verify_detail(conn):
     """)
     require(loan_errors == 0, f"借款、到账和定价事实有 {loan_errors} 行不一致")
     require(scalar(conn, """
-        SELECT COUNT(*) FROM loan_application
+        SELECT COUNT(*) FROM dwd_loan_application
         WHERE substr(fund_arrival_time, 1, 7) <> substr(disbursement_time, 1, 7)
     """) > 0, "缺少跨月到账事实")
     require(scalar(conn, """
         SELECT COUNT(*) FROM (
-            SELECT c.credit_apply_id FROM credit_application c JOIN loan_application l USING(credit_apply_id)
+            SELECT c.credit_apply_id FROM dwd_credit_application c JOIN dwd_loan_application l USING(credit_apply_id)
             WHERE l.loan_status IN ('approved', 'disbursed')
             GROUP BY c.credit_apply_id HAVING SUM(l.loan_amount) > MAX(c.approved_amount) + .005
         )
     """) == 0, "同一授信的累计支用超过获批额度")
     require(scalar(conn, """
         SELECT COUNT(*) FROM (
-            SELECT credit_apply_id FROM loan_application WHERE loan_status = 'disbursed'
+            SELECT credit_apply_id FROM dwd_loan_application WHERE loan_status = 'disbursed'
             GROUP BY credit_apply_id HAVING COUNT(*) > 1 AND COUNT(DISTINCT channel) > 1
         )
     """) > 0, "缺少授信一次多次跨渠道支用实例")
     require(scalar(conn, """
         SELECT COUNT(*) FROM (
-            SELECT l.user_id FROM loan_application l JOIN user u USING (user_id)
+            SELECT l.user_id FROM dwd_loan_application l JOIN dwd_user_info u USING (user_id)
             WHERE l.loan_status = 'disbursed' GROUP BY l.user_id
             HAVING SUM(is_first_loan) <> 1 OR MIN(disbursement_time) <> MAX(u.first_loan_time)
                 OR MIN(disbursement_time) <> MAX(CASE WHEN is_first_loan = 1 THEN disbursement_time END)
@@ -266,9 +268,9 @@ def verify_detail(conn):
     schedules = scalar(conn, """
         WITH plans AS (
             SELECT loan_apply_id, COUNT(*) n, MIN(installment_no) first, MAX(installment_no) last, SUM(principal_due) principal
-            FROM repayment_plan GROUP BY loan_apply_id
+            FROM dwd_repay_schedule GROUP BY loan_apply_id
         )
-        SELECT COUNT(*) FROM loan_application l LEFT JOIN plans p USING (loan_apply_id)
+        SELECT COUNT(*) FROM dwd_loan_application l LEFT JOIN plans p USING (loan_apply_id)
         WHERE (l.loan_status = 'disbursed' AND (
                 p.n IS NULL OR p.n <> l.term_months OR p.first <> 1 OR p.last <> l.term_months
                 OR ABS(p.principal - l.disbursed_amount) > .005))
@@ -278,7 +280,7 @@ def verify_detail(conn):
 
     as_of = AS_OF.isoformat()
     repayment_errors = scalar(conn, """
-        SELECT COUNT(*) FROM repayment_plan
+        SELECT COUNT(*) FROM dwd_repay_schedule
         WHERE paid_date > :as_of OR partial_paid_date > :as_of OR extension_date > :as_of
            OR (repayment_status IN ('paid', 'settled_early')) <> (paid_date IS NOT NULL)
            OR repayment_status NOT IN ('paid','unpaid','overdue','settled_early','extended')
@@ -297,48 +299,48 @@ def verify_detail(conn):
            OR (repayment_status <> 'paid' AND (paid_interest <> 0 OR paid_fee <> 0 OR paid_penalty <> 0))
     """, {"as_of": as_of})
     require(repayment_errors == 0, f"有 {repayment_errors} 期与 {as_of} 还款快照不一致")
-    require(scalar(conn, "SELECT COUNT(DISTINCT repayment_status) FROM repayment_plan") == 5, "缺少指定还款状态")
+    require(scalar(conn, "SELECT COUNT(DISTINCT repayment_status) FROM dwd_repay_schedule") == 5, "缺少指定还款状态")
     verify_servicing(conn, as_of)
 
 
 def verify_servicing(conn, as_of):
     checks = {
         "提前结清": """
-            SELECT COUNT(*) FROM early_settlement e
-            JOIN loan_application l USING(loan_apply_id)
-            JOIN product_config cfg ON cfg.product_id = l.product_id
+            SELECT COUNT(*) FROM dwd_repay_early_settlement e
+            JOIN dwd_loan_application l USING(loan_apply_id)
+            JOIN dim_loan_product cfg ON cfg.product_id = l.product_id
             WHERE cfg.allow_early_settle <> 1 OR e.user_id <> l.user_id
                OR date(e.settlement_time) > :as_of OR e.request_time > e.settlement_time
                OR ABS(e.total_settled_amt - e.remaining_principal - e.early_settle_penalty) > .005
                OR e.remaining_installments <> (
-                    SELECT COUNT(*) FROM repayment_plan p
+                    SELECT COUNT(*) FROM dwd_repay_schedule p
                     WHERE p.loan_apply_id = e.loan_apply_id AND p.repayment_status = 'settled_early'
                       AND p.paid_date = date(e.settlement_time))
                OR ABS(e.remaining_principal - (
-                    SELECT SUM(p.paid_principal) FROM repayment_plan p
+                    SELECT SUM(p.paid_principal) FROM dwd_repay_schedule p
                     WHERE p.loan_apply_id = e.loan_apply_id AND p.repayment_status = 'settled_early')) > .005
                OR EXISTS (
-                    SELECT 1 FROM repayment_plan p WHERE p.loan_apply_id = e.loan_apply_id
+                    SELECT 1 FROM dwd_repay_schedule p WHERE p.loan_apply_id = e.loan_apply_id
                     AND (p.paid_date IS NULL OR p.paid_date > date(e.settlement_time)))
         """,
         "展期": """
-            SELECT COUNT(*) FROM loan_extension e
-            JOIN loan_application l USING(loan_apply_id)
-            JOIN product_config cfg ON cfg.product_id = l.product_id
+            SELECT COUNT(*) FROM dwd_repay_loan_extension e
+            JOIN dwd_loan_application l USING(loan_apply_id)
+            JOIN dim_loan_product cfg ON cfg.product_id = l.product_id
             WHERE cfg.allow_extension <> 1 OR e.user_id <> l.user_id OR date(e.effective_time) > :as_of
                OR e.request_time > e.effective_time
                OR e.orig_maturity_date >= e.new_maturity_date
-               OR e.new_maturity_date <> (SELECT MAX(p.due_date) FROM repayment_plan p WHERE p.loan_apply_id = e.loan_apply_id)
+               OR e.new_maturity_date <> (SELECT MAX(p.due_date) FROM dwd_repay_schedule p WHERE p.loan_apply_id = e.loan_apply_id)
                OR EXISTS (
-                   SELECT 1 FROM repayment_plan p WHERE p.loan_apply_id = e.loan_apply_id
+                   SELECT 1 FROM dwd_repay_schedule p WHERE p.loan_apply_id = e.loan_apply_id
                      AND ((p.installment_no >= e.first_extended_installment) <> (p.extension_date IS NOT NULL)
                          OR (p.extension_date IS NOT NULL AND (
                              p.extension_date <> date(e.effective_time) OR p.due_date <= p.original_due_date))))
         """,
         "催收回款": """
-            SELECT COUNT(*) FROM collection_case c
-            JOIN repayment_plan p USING(repayment_id)
-            JOIN loan_application l ON l.loan_apply_id = c.loan_apply_id
+            SELECT COUNT(*) FROM dwd_coll_case c
+            JOIN dwd_repay_schedule p USING(repayment_id)
+            JOIN dwd_loan_application l ON l.loan_apply_id = c.loan_apply_id
             WHERE p.loan_apply_id <> c.loan_apply_id OR c.user_id <> l.user_id OR c.region <> l.region
                OR c.entry_date > :as_of OR c.entry_dpd <> julianday(c.entry_date) - julianday(p.due_date)
                OR c.entry_dpd < 31 OR p.overdue_days < c.entry_dpd OR c.entry_principal <> p.principal_due
@@ -348,14 +350,14 @@ def verify_servicing(conn, as_of):
                OR (c.close_flag = 1) <> (c.close_date IS NOT NULL) OR c.close_date > :as_of
         """,
         "催收动作": """
-            SELECT COUNT(*) FROM collection_action a JOIN collection_case c USING(case_id)
+            SELECT COUNT(*) FROM dwd_coll_action a JOIN dwd_coll_case c USING(case_id)
             WHERE date(a.action_time) NOT BETWEEN c.entry_date AND :as_of
                OR date(a.action_time) > c.close_date
                OR (a.connected_flag = 1 AND a.contact_channel <> 'phone')
         """,
         "承诺还款": """
-            SELECT COUNT(*) FROM promise_to_pay p
-            JOIN collection_case c USING (case_id) JOIN collection_action a USING (action_id)
+            SELECT COUNT(*) FROM dwd_coll_ptp p
+            JOIN dwd_coll_case c USING (case_id) JOIN dwd_coll_action a USING (action_id)
             WHERE p.user_id <> c.user_id OR a.case_id <> c.case_id OR date(a.action_time) <> p.promise_date
                OR p.promise_date > :as_of OR p.actual_paid_date > :as_of OR p.promise_due_date < p.promise_date
                OR p.actual_paid_amount <> c.recovered_total_amt
@@ -363,8 +365,8 @@ def verify_servicing(conn, as_of):
                OR (p.ptp_status = 'broken' AND (p.promise_due_date >= :as_of OR p.actual_paid_amount > 0))
         """,
         "核销用券": """
-            SELECT COUNT(*) FROM coupon_grant g
-            LEFT JOIN loan_application l USING (loan_apply_id)
+            SELECT COUNT(*) FROM dwd_mkt_coupon_grant g
+            LEFT JOIN dwd_loan_application l USING (loan_apply_id)
             WHERE (g.coupon_status = 'redeemed') <> (g.redeem_time IS NOT NULL)
                OR (g.coupon_status = 'redeemed') <> (g.loan_apply_id IS NOT NULL)
                OR (g.coupon_status = 'redeemed') <> (g.actual_subsidy_amt > 0)
@@ -382,7 +384,7 @@ def verify_servicing(conn, as_of):
 def verify_daily_summary(conn):
     actual = {
         tuple(row[:4]): tuple(row[4:])
-        for row in conn.execute("SELECT * FROM dws_daily_loan_summary")
+        for row in conn.execute("SELECT * FROM dws_loan_summary_daily")
     }
     expected = {}
     def entry(day, channel, product, region):
@@ -393,7 +395,7 @@ def verify_daily_summary(conn):
 
     for row in conn.execute("""
         SELECT date(apply_time), channel, product_type, region, credit_status, apply_amount, approved_amount
-        FROM credit_application
+        FROM dwd_credit_application
         WHERE etl_load_time <= datetime(date(apply_time), '+1 day', '+6 hours')
     """):
         day, channel, product, region, status, requested, approved = row
@@ -404,7 +406,7 @@ def verify_daily_summary(conn):
         values[3] += approved
     for row in conn.execute("""
         SELECT date(apply_time), channel, product_type, region, decision_status, loan_status
-        FROM loan_application
+        FROM dwd_loan_application
         WHERE etl_load_time <= datetime(date(apply_time), '+1 day', '+6 hours')
     """):
         day, channel, product, region, decision, status = row
@@ -415,7 +417,7 @@ def verify_daily_summary(conn):
     for row in conn.execute("""
         SELECT date(booking_time), channel, product_type, region, loan_status,
                booked_amount, actual_transfer_amt, service_fee, is_first_loan
-        FROM loan_application
+        FROM dwd_loan_application
         WHERE booking_load_time <= datetime(date(booking_time), '+1 day', '+6 hours')
           AND (loan_status = 'disbursed' OR etl_load_time > datetime(date(booking_time), '+1 day', '+6 hours'))
     """):
@@ -435,17 +437,17 @@ def verify_daily_summary(conn):
                     (key[0], key[0])).fetchone(), f"日报分组 {key} 跑批截止时间错误")
 
     detail_count, detail_amount = conn.execute("""
-        SELECT COUNT(*), SUM(disbursed_amount) FROM loan_application WHERE loan_status = 'disbursed'
+        SELECT COUNT(*), SUM(disbursed_amount) FROM dwd_loan_application WHERE loan_status = 'disbursed'
     """).fetchone()
     summary_count, summary_amount = conn.execute("""
-        SELECT SUM(disbursed_cnt), SUM(disbursed_amt) FROM dws_daily_loan_summary
+        SELECT SUM(disbursed_cnt), SUM(disbursed_amt) FROM dws_loan_summary_daily
     """).fetchone()
     count_gap = abs(summary_count / detail_count - 1)
     amount_gap = abs(summary_amount / detail_amount - 1)
     require(.004 <= count_gap <= .009, f"明细/日报笔数差异异常 {count_gap:.3%}")
     require(.004 <= amount_gap <= .009, f"明细/日报金额差异异常 {amount_gap:.3%}")
     require(scalar(conn, """
-        SELECT COUNT(*) FROM loan_application
+        SELECT COUNT(*) FROM dwd_loan_application
         WHERE loan_status = 'cancelled' AND booked_amount > 0
           AND etl_load_time > datetime(date(booking_time), '+1 day', '+6 hours')
     """) > 0, "未形成迟到取消的历史跑批事实")
@@ -461,13 +463,13 @@ def verify_vintage(conn):
     for row in conn.execute("""
         SELECT loan_apply_id, installment_no, due_date, original_due_date, extension_date,
                principal_due, paid_date, partial_paid_date, partial_paid_principal
-        FROM repayment_plan ORDER BY loan_apply_id, installment_no
+        FROM dwd_repay_schedule ORDER BY loan_apply_id, installment_no
     """):
         plans[row[0]].append(row[1:])
     expected = {}
     for loan_id, funded_at, product, grade, amount in conn.execute("""
         SELECT loan_apply_id, disbursement_time, product_type, risk_grade, disbursed_amount
-        FROM loan_application WHERE loan_status = 'disbursed' ORDER BY loan_apply_id
+        FROM dwd_loan_application WHERE loan_status = 'disbursed' ORDER BY loan_apply_id
     """):
         cohort = funded_at[:7]
         year, month = map(int, cohort.split("-"))
@@ -507,7 +509,7 @@ def verify_vintage(conn):
             )
             for index, value in enumerate(additions, 3):
                 values[index] += value
-    actual = {tuple(row[:4]): tuple(row[4:-1]) for row in conn.execute("SELECT * FROM dws_monthly_vintage_risk")}
+    actual = {tuple(row[:4]): tuple(row[4:-1]) for row in conn.execute("SELECT * FROM dws_risk_vintage_monthly")}
     require(actual.keys() == expected.keys(), "Vintage 的 cohort/MOB/产品/风险分组不符")
     for key, values in expected.items():
         require(actual[key][0] == values[0], f"Vintage {key} 观测日期错误")
@@ -516,68 +518,123 @@ def verify_vintage(conn):
 
 
 EXPECTED_METRIC_VALUES = {
-    "v2_registered_users": 6000.0,
-    "v2_channel_click_rate": 0.068936,
-    "v2_registration_acquisition_cost": 726.24,
-    "v2_credit_funding_conversion_users": 0.938693,
-    "v2_coupon_redemption_rate": 0.072667,
-    "v2_campaign_funded_users": 769.0,
-    "v2_credit_applications": 14040.0,
-    "v2_credit_approval_rate": 0.823798,
-    "v2_approved_credit_amount": 163337200.0,
-    "v2_credit_funding_conversion_applications": 0.776855,
-    "v2_credit_high_risk_at_application": 0.412963,
-    "v2_credit_high_risk_current": 0.457764,
-    "v2_loan_applications": 12000.0,
-    "v2_disbursed_count": 10680.0,
-    "v2_disbursed_amount": 67129300.0,
-    "v2_net_arrival_amount": 66202020.91,
-    "v2_average_disbursed_ticket": 6285.51,
-    "v2_first_time_borrowers": 4624.0,
-    "v2_dws_disbursed_amount": 66747800.0,
-    "v2_fpd7_loan_rate": 0.160542,
-    "v2_fpd30_amount_rate": 0.076148,
-    "v2_m1_plus_principal_rate": 0.201097,
-    "v2_m1_plus_loan_rate": 0.425,
-    "v2_m3_plus_principal_rate": 0.164434,
-    "v2_m3_plus_loan_rate": 0.361607,
-    "v2_outstanding_principal": 13601316.77,
-    "v2_overdue_principal": 2840974.59,
-    "v2_ever_delinquent_rate": 0.599244,
-    "v2_roll_m0_to_m1": 0.03916,
-    "v2_roll_m1_to_m2": 0.836433,
-    "v2_vintage_mob3_m1_principal_rate": 0.021379,
-    "v2_vintage_mob6_m1_principal_rate": 0.041978,
-    "v2_principal_repaid": 53527983.23,
-    "v2_installment_on_time_rate": 0.800993,
-    "v2_early_settlement_loan_rate": 0.120914,
-    "v2_early_settlement_amount": 3469713.27,
-    "v2_extension_loan_rate": 0.072238,
-    "v2_extension_amount": 1902333.7,
-    "v2_collection_recovery_principal_rate": 0.438542,
-    "v2_collection_recovery_case_rate": 0.34818,
-    "v2_loan_collection_entry_rate": 0.208842,
-    "v2_ptp_kept_rate": 0.367372,
-    "v2_collection_call_connection_rate": 0.568411,
-    "v2_disbursement_weighted_annual_rate": 0.147535,
-    "v2_realized_all_in_charge_rate": 0.058333,
-    "v2_coupon_subsidy_rate": 0.000394,
+    "user_reg_cnt": 6000.0,
+    "mkt_ad_impression_cnt": 4060521,
+    "mkt_ad_click_cnt": 279917,
+    "mkt_ad_click_rate": 0.068936,
+    "mkt_acq_cost_amt": 4357425.17,
+    "mkt_ad_reg_user_cnt": 6000,
+    "mkt_reg_cost_avg_amt": 726.24,
+    "mkt_coupon_grant_cnt": 9000,
+    "mkt_coupon_redeem_cnt": 654,
+    "mkt_coupon_redeem_rate": 0.072667,
+    "mkt_campaign_loan_suc_user_cnt": 769.0,
+    "credit_to_loan_user_rate": 0.938693,
+    "credit_apply_user_cnt": 5134,
+    "credit_audit_user_cnt": 5131,
+    "credit_suc_user_cnt": 4926,
+    "credit_audit_user_rate": 0.999416,
+    "credit_audit_suc_user_rate": 0.960047,
+    "credit_suc_user_rate": 0.959486,
+    "credit_apply_order_cnt": 14040.0,
+    "credit_audit_order_cnt": 14035,
+    "credit_suc_order_cnt": 11562,
+    "credit_audit_order_rate": 0.999644,
+    "credit_audit_suc_order_rate": 0.823798,
+    "credit_suc_order_rate": 0.823504,
+    "credit_suc_amt": 163337200.0,
+    "credit_avg_amt": 14127.07,
+    "credit_to_loan_order_rate": 0.776855,
+    "credit_high_risk_apply_rate": 0.412963,
+    "credit_high_risk_curr_rate": 0.457764,
+    "loan_apply_user_cnt": 4755,
+    "loan_audit_user_cnt": 4755,
+    "loan_audit_suc_user_cnt": 4710,
+    "loan_suc_user_cnt": 4624,
+    "loan_audit_user_rate": 1.0,
+    "loan_audit_suc_user_rate": 0.990536,
+    "loan_suc_user_rate": 0.97245,
+    "loan_apply_order_cnt": 12000.0,
+    "loan_audit_order_cnt": 12000,
+    "loan_audit_suc_order_cnt": 11505,
+    "loan_suc_order_cnt": 10680.0,
+    "loan_audit_order_rate": 1.0,
+    "loan_audit_suc_order_rate": 0.95875,
+    "loan_suc_order_rate": 0.89,
+    "loan_suc_amt": 67129300.0,
+    "loan_net_arrival_amt": 66564330.77,
+    "loan_avg_amt": 6285.51,
+    "loan_first_user_cnt": 4624.0,
+    "risk_open_principal_amt": 13601316.77,
+    "risk_overdue_principal_amt": 2840974.59,
+    "risk_m1_overdue_amt": 2735188.51,
+    "risk_m3_overdue_amt": 2236512.55,
+    "risk_m1_amt_rate": 0.201097,
+    "risk_m1_order_rate": 0.425,
+    "risk_m3_amt_rate": 0.164434,
+    "risk_m3_order_rate": 0.361607,
+    "risk_fpd7_order_rate": 0.160542,
+    "risk_fpd30_amt_rate": 0.076148,
+    "risk_ever_overdue_order_rate": 0.599244,
+    "risk_roll_m0_m1_rate": 0.03916,
+    "risk_roll_m1_m2_rate": 0.836433,
+    "risk_vintage_mob3_m1_amt": 1253997.29,
+    "risk_vintage_mob3_loan_amt": 58656100.0,
+    "risk_vintage_mob3_m1_rate": 0.021379,
+    "risk_vintage_mob6_m1_amt": 2125787.44,
+    "risk_vintage_mob6_loan_amt": 50640300.0,
+    "risk_vintage_mob6_m1_rate": 0.041978,
+    "repay_principal_amt": 53527983.23,
+    "repay_ontime_inst_cnt": 52771,
+    "repay_due_inst_cnt": 65882,
+    "repay_ontime_inst_rate": 0.800993,
+    "repay_early_settle_order_rate": 0.120914,
+    "repay_early_settle_amt": 3469713.27,
+    "repay_extension_order_rate": 0.072238,
+    "repay_extension_amt": 1902333.7,
+    "coll_entry_principal_amt": 4871581.25,
+    "coll_recovered_principal_amt": 2136392.74,
+    "coll_recovery_amt_rate": 0.438542,
+    "coll_recovered_case_cnt": 1923,
+    "coll_entry_case_cnt": 5523,
+    "coll_recovery_case_rate": 0.34818,
+    "coll_entry_order_rate": 0.208842,
+    "coll_ptp_kept_cnt": 1493,
+    "coll_ptp_mature_cnt": 4064,
+    "coll_ptp_kept_rate": 0.367372,
+    "coll_call_connected_cnt": 10037,
+    "coll_call_completed_cnt": 17658,
+    "coll_call_connect_rate": 0.568411,
+    "rev_loan_weighted_rate_amt": 9903931.8,
+    "rev_loan_weighted_annual_rate": 0.147535,
+    "rev_upfront_fee_amt": 564969.23,
+    "rev_repay_charge_amt": 3332090.25,
+    "rev_settle_penalty_amt": 45294.3,
+    "rev_coupon_subsidy_amt": 26475.83,
+    "rev_all_in_charge_rate": 0.058333,
+    "rev_coupon_subsidy_rate": 0.000394,
 }
 
 
 def verify_metrics(conn, catalog_path=METRIC_REFERENCE_V2_PATH):
     catalog = json.loads(Path(catalog_path).read_text())
     metrics = catalog["metrics"]
-    require(len(metrics) == 46, "参考指标数必须为 46")
+    require(len(metrics) == 95, "参考指标数必须为 95")
+    require(Counter(item["metric_type"] for item in metrics) == {"atomic": 52, "composite": 43},
+            "指标须包含 52 个原子指标和 43 个复合指标")
     require(Counter(item["domain"] for item in metrics) == METRICS_BY_DOMAIN, "指标业务域覆盖不符")
-    require(set(catalog["conflict_groups"]) == CONFLICT_GROUPS, "必须定义 5 组部门冲突口径")
-    require(len({item["metric_id"] for item in metrics}) == 46, "指标 ID 重复")
+    require(set(catalog["conflict_groups"]) == CONFLICT_GROUPS, "必须定义 11 组冲突口径")
+    require({item["metric_id"] for item in metrics} == EXPECTED_METRIC_VALUES.keys(), "指标 ID 重复或清单不符")
     columns = table_columns(conn)
     fields = {f"{table}.{row[1]}" for table, info in columns.items() for row in info}
     values = {}
     conflicts = Counter()
     for item in metrics:
         label = item.get("metric_id", "unknown")
+        require(not label.startswith("v2_") and re.fullmatch(r"[a-z][a-z0-9_]*_(?:cnt|amt|rate)", label),
+                f"{label} 指标 ID 不符合命名规范")
+        if item["metric_type"] == "atomic":
+            require(item["aggregation"] in {"COUNT", "COUNT_DISTINCT", "SUM"}, f"{label} 原子聚合方式无效")
         require(METRIC_FIELDS <= item.keys(), f"{label} 缺少指标定义字段")
         require(all(item[field] for field in METRIC_FIELDS - {"conflict_group"}), f"{label} 存在空指标定义")
         require(set(item["primary_tables"]) <= set(columns), f"{label} 引用了无效业务表")
@@ -607,7 +664,7 @@ def verify_regimes(conn):
     monthly = conn.execute("""
         SELECT substr(apply_time,1,7) month, COUNT(*), AVG(decision_status='approved'),
                AVG(loan_status='cancelled'), SUM(loan_status='disbursed'), SUM(disbursed_amount)
-        FROM loan_application
+        FROM dwd_loan_application
         WHERE region=? AND channel=? AND substr(apply_time,1,7) BETWEEN
             strftime('%Y-%m', ? || '-01', '-1 month') AND strftime('%Y-%m', ? || '-01', '+1 month')
         GROUP BY month ORDER BY month
@@ -621,7 +678,7 @@ def verify_regimes(conn):
     require(adjusted[3] > 3 * (before[3] + after[3]) / 2, "借款取消率提升不足")
     credit_counts = [
         row[0] for row in conn.execute("""
-            SELECT COUNT(*) FROM credit_application
+            SELECT COUNT(*) FROM dwd_credit_application
             WHERE region=? AND channel=? AND substr(apply_time,1,7) BETWEEN
                 strftime('%Y-%m', ? || '-01', '-1 month') AND strftime('%Y-%m', ? || '-01', '+1 month')
             GROUP BY substr(apply_time,1,7) ORDER BY substr(apply_time,1,7)
@@ -631,7 +688,7 @@ def verify_regimes(conn):
     require(.80 <= credit_ratio <= 1.20, "对应授信进件未保持平稳")
     controls = conn.execute("""
         SELECT substr(apply_time,1,7), SUM(loan_status='disbursed'), SUM(disbursed_amount)
-        FROM loan_application WHERE NOT (region=? AND channel=?)
+        FROM dwd_loan_application WHERE NOT (region=? AND channel=?)
           AND substr(apply_time,1,7) BETWEEN strftime('%Y-%m', ? || '-01', '-1 month')
                                               AND strftime('%Y-%m', ? || '-01', '+1 month')
         GROUP BY substr(apply_time,1,7) ORDER BY substr(apply_time,1,7)
@@ -645,10 +702,10 @@ def verify_regimes(conn):
             SELECT l.loan_apply_id, COALESCE(l.campaign_id = :campaign, 0) adjusted,
                    cb.bureau_score, cb.hard_inquiry_cnt_3m, l.risk_grade, l.disbursed_amount,
                    date(l.disbursement_time, 'start of month', '+4 months', '-1 day') observed_date
-            FROM loan_application l
-            JOIN credit_application c USING(credit_apply_id)
-            JOIN credit_bureau_snapshot cb USING(bureau_snapshot_id)
-            JOIN user_city_level_hist h ON h.user_id=l.user_id
+            FROM dwd_loan_application l
+            JOIN dwd_credit_application c USING(credit_apply_id)
+            JOIN dwd_credit_bureau_snapshot cb USING(bureau_snapshot_id)
+            JOIN dwd_user_city_level_hist h ON h.user_id=l.user_id
                 AND date(l.disbursement_time)>=h.valid_from AND date(l.disbursement_time)<h.valid_to
             WHERE l.loan_status='disbursed' AND l.channel=:channel AND l.product_type=:product
                 AND l.is_first_loan=1 AND h.city_level IN ('third','other')
@@ -666,7 +723,7 @@ def verify_regimes(conn):
                             WHEN p.partial_paid_date IS NOT NULL AND p.partial_paid_date <= c.observed_date
                             THEN p.partial_paid_principal ELSE 0.0 END)
                        ELSE 0.0 END) m1_unpaid_principal
-            FROM cohorts c JOIN repayment_plan p USING(loan_apply_id) GROUP BY c.loan_apply_id
+            FROM cohorts c JOIN dwd_repay_schedule p USING(loan_apply_id) GROUP BY c.loan_apply_id
         )
         SELECT adjusted, COUNT(*), AVG(first_dpd>7),
                SUM((first_dpd>30)*disbursed_amount)/SUM(disbursed_amount),
@@ -685,7 +742,7 @@ def verify_regimes(conn):
     require(adjusted[5] > .70 and adjusted[6] > .70 and adjusted[7] > .75, "客群征信、硬查询及风险等级分布不符")
     require(all(adjusted[index] > baseline[index] + .25 for index in (5, 6, 7)), "客群风险驱动因素差异不足")
     invalid_segment = scalar(conn, """
-        SELECT COUNT(*) FROM loan_application l JOIN user_city_level_hist h ON h.user_id=l.user_id
+        SELECT COUNT(*) FROM dwd_loan_application l JOIN dwd_user_city_level_hist h ON h.user_id=l.user_id
             AND date(l.disbursement_time)>=h.valid_from AND date(l.disbursement_time)<h.valid_to
         WHERE l.loan_status='disbursed' AND l.campaign_id=:campaign AND (
             date(l.disbursement_time) NOT BETWEEN :start AND :end OR l.channel<>:channel
@@ -698,7 +755,7 @@ def verify_regimes(conn):
     recovery = conn.execute("""
         SELECT substr(entry_date,1,7)=:period adjusted, COUNT(*),
                SUM(recovered_principal)/SUM(entry_principal)
-        FROM collection_case
+        FROM dwd_coll_case
         WHERE agency_code=:agency AND entry_bucket=:bucket
           AND entry_date >= date(:period || '-01', '-3 months')
           AND entry_date < date(:period || '-01', '+4 months')
@@ -706,7 +763,7 @@ def verify_regimes(conn):
     """, {"period": collection["month"], "agency": collection["agency"], "bucket": collection["bucket"]}).fetchall()
     connections = conn.execute("""
         SELECT substr(c.entry_date,1,7)=:period adjusted, AVG(a.connected_flag)
-        FROM collection_case c JOIN collection_action a USING(case_id)
+        FROM dwd_coll_case c JOIN dwd_coll_action a USING(case_id)
         WHERE c.agency_code=:agency AND c.entry_bucket=:bucket AND a.contact_channel='phone'
           AND c.entry_date >= date(:period || '-01', '-3 months')
           AND c.entry_date < date(:period || '-01', '+4 months')
@@ -714,7 +771,7 @@ def verify_regimes(conn):
     """, {"period": collection["month"], "agency": collection["agency"], "bucket": collection["bucket"]}).fetchall()
     promises = conn.execute("""
         SELECT substr(c.entry_date,1,7)=:period adjusted, AVG(p.ptp_status='broken')
-        FROM collection_case c JOIN promise_to_pay p USING(case_id)
+        FROM dwd_coll_case c JOIN dwd_coll_ptp p USING(case_id)
         WHERE c.agency_code=:agency AND c.entry_bucket=:bucket
           AND c.entry_date >= date(:period || '-01', '-3 months')
           AND c.entry_date < date(:period || '-01', '+4 months')
@@ -726,7 +783,7 @@ def verify_regimes(conn):
     require(promises[1][1] > promises[0][1] + .20, "对应承诺爽约率上升不足")
     region_share = scalar(conn, """
         SELECT AVG(region IN ('south_china','west_china'))
-        FROM collection_case WHERE agency_code=? AND entry_bucket=?
+        FROM dwd_coll_case WHERE agency_code=? AND entry_bucket=?
     """, (collection["agency"], collection["bucket"]))
     require(region_share > .60, "委外机构主要承接区域不符")
     return {

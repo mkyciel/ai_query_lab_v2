@@ -5,12 +5,12 @@
 ## [DOC-1.1] 授信审批状态与通过率分母口径
 - 检索关键词：授信审批、待审批、通过率、进件、pending、分母
 
-授信申请含 `approved`（通过）、`rejected`（拒绝）、`pending`（待审批）。授信通过率仅把通过及拒绝计入分母，按获批申请笔数计分子。授信申请量包含待审批。考察一批进件的审批结果时按 `credit_application.apply_time` 归属，考察期间内完成的审批用 `credit_application.decision_time`。借款审批是授信获批后的另一项动作，其统计范围应单独明确。
+授信申请含 `approved`（通过）、`rejected`（拒绝）、`pending`（待审批）。授信通过率仅把通过及拒绝计入分母，按获批申请笔数计分子。授信申请量包含待审批。考察一批进件的审批结果时按 `dwd_credit_application.apply_time` 归属，考察期间内完成的审批用 `dwd_credit_application.decision_time`。借款审批是授信获批后的另一项动作，其统计范围应单独明确。
 
 ## [DOC-1.2] 注册、授信和借款的三层渠道字段
 - 检索关键词：渠道、注册渠道、授信动作渠道、借款动作渠道、放款渠道、channel、归因
 
-`user.channel` 记录注册入口，`credit_application.channel` 记录申请授信的动作入口，`loan_application.channel` 记录发起借款的动作入口。用户可跨入口办理。放款渠道默认按借款动作渠道，要求成功放款。日投放费用按注册归因渠道，经营日报按业务动作渠道。活动投放渠道需统一大小写后对比。
+`dwd_user_info.channel` 记录注册入口，`dwd_credit_application.channel` 记录申请授信的动作入口，`dwd_loan_application.channel` 记录发起借款的动作入口。用户可跨入口办理。放款渠道默认按借款动作渠道，要求成功放款。日投放费用按注册归因渠道，经营日报按业务动作渠道。活动投放渠道需统一大小写后对比。
 
 ## [DOC-1.3] 授信额度与多次支用
 - 检索关键词：授信额度、多次支用、拆单、借款申请、去重、授信转化
@@ -20,7 +20,7 @@
 ## [DOC-1.4] 借款申请额、实放本金与净到账
 - 检索关键词：借款申请金额、实放金额、差额、净到账、审批通过、取消、待放款
 
-`loan_application.loan_amount` 为合同申请本金，`disbursed_amount` 为成功发放的合同本金。拒绝、取消和已批待放的借款均未实放。比较同一批申请的申请额及实放额，以 `apply_time` 划定申请批次。统计某期实际发放，按 `disbursement_time` 及 `disbursed` 状态。若要核对到卡资金，按 `fund_arrival_time` 及 `actual_transfer_amt`，实际到账可能跨到不同月份。
+`dwd_loan_application.loan_amount` 为合同申请本金，`disbursed_amount` 为成功发放的合同本金。拒绝、取消和已批待放的借款均未实放。比较同一批申请的申请额及实放额，以 `apply_time` 划定申请批次。统计某期实际发放，按 `disbursement_time` 及 `disbursed` 状态。若要核对到卡资金，按 `fund_arrival_time` 及 `actual_transfer_amt`，实际到账可能跨到不同月份。
 
 ## [DOC-1.5] 放款本金、服务费与定价
 - 检索关键词：放款金额、合同本金、服务费、前置扣费、年化利率、实际到账、定价
@@ -37,7 +37,7 @@
 ## [DOC-1.7] 用户风险、授信审批与放款评级
 - 检索关键词：风险等级、客户分层、SCD2、申请时点、当前等级、授信审批、放款定价
 
-用户最新风险取 `user.risk_level` 或当前拉链版本。申请日用户风险按用户和业务日期查 `user_risk_level_hist`，有效期包含起始日、截至失效日前。城市分层也用相同的时点规则。交易评级取 `credit_application.risk_grade` 或 `loan_application.risk_grade`，分别对应授信审批与借款定价采用的评级。各来源都使用 A 至 D，但业务含义有别。高风险进件的两项参考指标统一以 C、D 档为高风险。
+用户最新风险取 `dwd_user_info.risk_level` 或当前拉链版本。申请日用户风险按用户和业务日期查 `dwd_user_risk_level_hist`，有效期包含起始日、截至失效日前。城市分层也用相同的时点规则。交易评级取 `dwd_credit_application.risk_grade` 或 `dwd_loan_application.risk_grade`，分别对应授信审批与借款定价采用的评级。各来源都使用 A 至 D，但业务含义有别。高风险进件的两项参考指标统一以 C、D 档为高风险。
 
 ## [DOC-1.8] 数据安全与只读治理
 - 检索关键词：敏感列、脱敏、只读、数据安全、授权范围、超范围
@@ -49,7 +49,7 @@
 
 - 业务域与部门为获客营销、增长运营。
 - 统计值为统计期间完成注册的用户数。此项无需分母。
-- 默认时间字段为 `user.register_time`。主表为 `user`。
+- 默认时间字段为 `dwd_user_info.register_time`。主表为 `dwd_user_info`。
 
 用于新用户规模。重复登陆、后续授信及借款均不增加注册人数。
 
@@ -58,7 +58,7 @@
 
 - 业务域与部门为获客营销、增长运营。
 - 分子为总点击次数。分母为总曝光次数。
-- 默认时间字段为 `channel_acquisition_cost.stat_date`。主表为 `channel_acquisition_cost`。
+- 默认时间字段为 `dws_mkt_channel_cost_daily.stat_date`。主表为 `dws_mkt_channel_cost_daily`。
 
 用于比较不同投放日或注册归因渠道的触达表现。跨组比较使用总量之比。
 
@@ -67,7 +67,7 @@
 
 - 业务域与部门为获客营销、增长运营。
 - 分子为广告投放费及渠道费合计。分母为去重注册用户数。
-- 默认时间字段为 `channel_acquisition_cost.stat_date`。主表为 `channel_acquisition_cost`。
+- 默认时间字段为 `dws_mkt_channel_cost_daily.stat_date`。主表为 `dws_mkt_channel_cost_daily`。
 
 用于评估注册获客效率。仅含广告费的口径应单列，不能混入全成本比较。
 
@@ -76,7 +76,7 @@
 
 - 业务域与部门为获客营销、增长运营。
 - 分子为批次内的获批授信中，至少一笔成功放款的去重用户数。分母为该批次获批授信的去重用户数。
-- 默认时间字段为 `credit_application.apply_time`。主表为 `credit_application`、`loan_application`。
+- 默认时间字段为 `dwd_credit_application.apply_time`。主表为 `dwd_credit_application`、`dwd_loan_application`。
 
 用于运营获批客群漏斗。同一用户多笔授信或支用仍只计一人。
 
@@ -85,7 +85,7 @@
 
 - 业务域与部门为获客营销、增长运营。
 - 分子为所发券中已核销的券数。分母为该期间全部发放券数。
-- 默认时间字段为 `coupon_grant.grant_time`。主表为 `coupon_grant`。
+- 默认时间字段为 `dwd_mkt_coupon_grant.grant_time`。主表为 `dwd_mkt_coupon_grant`。
 
 用于评估发券批次表现。未领取、已领取未用和过期均留在分母。对比时注意观察窗口。
 
@@ -94,34 +94,76 @@
 
 - 业务域与部门为获客营销、增长运营。
 - 统计值为有活动归因且成功放款的去重借款人数。此项无需分母。
-- 默认时间字段为 `loan_application.disbursement_time`。主表为 `loan_application`。
+- 默认时间字段为 `dwd_loan_application.disbursement_time`。主表为 `dwd_loan_application`。
 
 用于衡量活动覆盖的借款客户。跨活动总人数需重做用户去重。
+
+## [DOC-2.7] 投放总曝光
+- 检索关键词：投放总曝光、获客营销
+
+- 业务域与部门为获客营销、增长运营。
+- 按投放统计日加总广告曝光次数。此项无需分母。
+- 默认时间字段为 `dws_mkt_channel_cost_daily.stat_date`。主表为 `dws_mkt_channel_cost_daily`。
+
+## [DOC-2.8] 投放总点击
+- 检索关键词：投放总点击、获客营销
+
+- 业务域与部门为获客营销、增长运营。
+- 按投放统计日加总广告点击次数。此项无需分母。
+- 默认时间字段为 `dws_mkt_channel_cost_daily.stat_date`。主表为 `dws_mkt_channel_cost_daily`。
+
+## [DOC-2.9] 广告与渠道总花费
+- 检索关键词：广告与渠道总花费、获客营销
+
+- 业务域与部门为获客营销、增长运营。
+- 按注册归因渠道和统计日加总广告费与渠道费。此项无需分母。
+- 默认时间字段为 `dws_mkt_channel_cost_daily.stat_date`。主表为 `dws_mkt_channel_cost_daily`。
+
+## [DOC-2.10] 投放归因注册用户数
+- 检索关键词：投放归因注册用户数、获客营销
+
+- 业务域与部门为获客营销、增长运营。
+- 按日期及注册归因渠道加总已去重的注册人数。此项无需分母。
+- 默认时间字段为 `dws_mkt_channel_cost_daily.stat_date`。主表为 `dws_mkt_channel_cost_daily`。
+
+## [DOC-2.11] 发放优惠券数
+- 检索关键词：发放优惠券数、获客营销
+
+- 业务域与部门为获客营销、增长运营。
+- 统计所有发放记录，包括尚未领取的券。此项无需分母。
+- 默认时间字段为 `dwd_mkt_coupon_grant.grant_time`。主表为 `dwd_mkt_coupon_grant`。
+
+## [DOC-2.12] 核销优惠券数
+- 检索关键词：核销优惠券数、获客营销
+
+- 业务域与部门为获客营销、增长运营。
+- 按发放时间归属，统计已核销的券数。此项无需分母。
+- 默认时间字段为 `dwd_mkt_coupon_grant.grant_time`。主表为 `dwd_mkt_coupon_grant`。
 
 ## [DOC-3.1] 授信申请量
 - 检索关键词：进件量、授信申请、审批积压
 
 - 业务域与部门为授信准入、授信风控。
 - 统计值为全部授信申请笔数。此项无需分母。
-- 默认时间字段为 `credit_application.apply_time`。主表为 `credit_application`。
+- 默认时间字段为 `dwd_credit_application.apply_time`。主表为 `dwd_credit_application`。
 
 用于统计进件工作量，包含已批、拒绝和待审。
 
-## [DOC-3.2] 授信审批通过率
+## [DOC-3.2] 授信审批通过率（订单）
 - 检索关键词：批核率、通过率、审批、待审
 
 - 业务域与部门为授信准入、授信风控。
 - 分子为已批准的授信进件笔数。分母为已批准加已拒绝的进件笔数。
-- 默认时间字段为 `credit_application.apply_time`。主表为 `credit_application`。
+- 默认时间字段为 `dwd_credit_application.apply_time`。主表为 `dwd_credit_application`。
 
 用于按申请批次看准入结果。按审批时间看当期审批时，应说明切换时间字段。
 
-## [DOC-3.3] 获批授信额度
+## [DOC-3.3] 授信通过金额
 - 检索关键词：批下来的额度、授信额、信用额度
 
 - 业务域与部门为授信准入、授信风控。
 - 统计值为获批进件的实际批准额度合计。此项无需分母。
-- 默认时间字段为 `credit_application.decision_time`。主表为 `credit_application`。
+- 默认时间字段为 `dwd_credit_application.decision_time`。主表为 `dwd_credit_application`。
 
 用于额度配置及流量评估。经借款筛选后需按授信 ID 去重，额度与实放金额分开报告。
 
@@ -130,7 +172,7 @@
 
 - 业务域与部门为授信准入、授信风控。
 - 分子为至少关联一笔成功放款的获批授信申请数。分母为获批授信申请总数。
-- 默认时间字段为 `credit_application.apply_time`。主表为 `credit_application`、`loan_application`。
+- 默认时间字段为 `dwd_credit_application.apply_time`。主表为 `dwd_credit_application`、`dwd_loan_application`。
 
 用于评估审批后实际使用情况。同一进件多次借款只计一笔转化。
 
@@ -139,7 +181,7 @@
 
 - 业务域与部门为授信准入、授信风控。
 - 分子为申请时点用户拉链等级为 C 或 D 的进件数。分母为全部授信进件数。
-- 默认时间字段为 `credit_application.apply_time`。主表为 `credit_application`、`user_risk_level_hist`。
+- 默认时间字段为 `dwd_credit_application.apply_time`。主表为 `dwd_credit_application`、`dwd_user_risk_level_hist`。
 
 用于还原进件当时客户结构，按申请日关联风险有效区间。审批评级是另一项风险信息。
 
@@ -148,16 +190,93 @@
 
 - 业务域与部门为授信准入、客户运营。
 - 分子为观测日用户最新等级为 C 或 D 的进件数。分母为全部授信进件数。
-- 默认时间字段为 `credit_application.apply_time`。主表为 `credit_application`、`user`。
+- 默认时间字段为 `dwd_credit_application.apply_time`。主表为 `dwd_credit_application`、`dwd_user_info`。
 
 用于按当前客户分层回看历史进件。统计单位仍是进件，当前风险不同于历史时点。
+
+## [DOC-3.7] 申请授信用户数
+- 检索关键词：申请授信用户数、授信准入
+
+- 业务域与部门为授信准入、授信风控。
+- 按申请时间统计有授信申请的去重用户。此项无需分母。
+- 默认时间字段为 `dwd_credit_application.apply_time`。主表为 `dwd_credit_application`。
+
+## [DOC-3.8] 授信审批用户数
+- 检索关键词：授信审批用户数、授信准入
+
+- 业务域与部门为授信准入、授信风控。
+- 按申请时间统计至少一笔授信完成审批的去重用户。此项无需分母。
+- 默认时间字段为 `dwd_credit_application.apply_time`。主表为 `dwd_credit_application`。
+
+## [DOC-3.9] 授信通过用户数
+- 检索关键词：授信通过用户数、授信准入
+
+- 业务域与部门为授信准入、授信风控。
+- 按申请时间统计至少一笔授信获批的去重用户。此项无需分母。
+- 默认时间字段为 `dwd_credit_application.apply_time`。主表为 `dwd_credit_application`。
+
+## [DOC-3.10] 授信审核率（用户）
+- 检索关键词：授信审核率（用户）、授信审核率、授信准入
+
+- 业务域与部门为授信准入、授信风控。
+- 分子为授信审批用户数，分母为申请授信用户数。衡量提交授信申请后完成审核的比例。分子和分母分别按用户去重。
+- 默认时间字段为 `dwd_credit_application.apply_time`。主表为 `dwd_credit_application`。
+
+## [DOC-3.11] 授信审批通过率（用户）
+- 检索关键词：授信审批通过率（用户）、授信审批通过率、授信准入
+
+- 业务域与部门为授信准入、授信风控。
+- 分子为授信通过用户数，分母为授信审批用户数。衡量风控审批本身的通过率。分子和分母分别按用户去重。
+- 默认时间字段为 `dwd_credit_application.apply_time`。主表为 `dwd_credit_application`。
+
+## [DOC-3.12] 授信通过率（用户）
+- 检索关键词：授信通过率（用户）、授信通过率、授信准入
+
+- 业务域与部门为授信准入、授信风控。
+- 分子为授信通过用户数，分母为申请授信用户数。衡量从提交申请到获批的完整流程转化。分子和分母分别按用户去重。
+- 默认时间字段为 `dwd_credit_application.apply_time`。主表为 `dwd_credit_application`。
+
+## [DOC-3.13] 已审批授信笔数
+- 检索关键词：已审批授信笔数、授信准入
+
+- 业务域与部门为授信准入、授信风控。
+- 按授信申请时间归属，统计已通过或拒绝的授信申请。此项无需分母。
+- 默认时间字段为 `dwd_credit_application.apply_time`。主表为 `dwd_credit_application`。
+
+## [DOC-3.14] 获批授信笔数
+- 检索关键词：获批授信笔数、授信准入
+
+- 业务域与部门为授信准入、授信风控。
+- 按授信申请时间归属，统计审批通过的授信申请。此项无需分母。
+- 默认时间字段为 `dwd_credit_application.apply_time`。主表为 `dwd_credit_application`。
+
+## [DOC-3.15] 授信审核率（订单）
+- 检索关键词：授信审核率（订单）、授信审核率、授信准入
+
+- 业务域与部门为授信准入、授信风控。
+- 分子为已审批授信笔数，分母为授信申请量。衡量提交授信申请后完成审核的比例。分子和分母均按申请单计数。
+- 默认时间字段为 `dwd_credit_application.apply_time`。主表为 `dwd_credit_application`。
+
+## [DOC-3.16] 授信通过率（订单）
+- 检索关键词：授信通过率（订单）、授信通过率、授信准入
+
+- 业务域与部门为授信准入、授信风控。
+- 分子为获批授信笔数，分母为授信申请量。衡量从提交申请到获批的完整流程转化。分子和分母均按申请单计数。
+- 默认时间字段为 `dwd_credit_application.apply_time`。主表为 `dwd_credit_application`。
+
+## [DOC-3.17] 授信件均
+- 检索关键词：授信件均、平均授信金额、授信准入
+
+- 业务域与部门为授信准入、授信风控。
+- 分子为授信通过金额，分母为同一审批期间的获批授信笔数。结果四舍五入到分。
+- 默认时间字段为 `dwd_credit_application.decision_time`。主表为 `dwd_credit_application`。
 
 ## [DOC-4.1] 借款申请量
 - 检索关键词：借款申请、支用申请、借款流量
 
 - 业务域与部门为放款规模、信贷经营。
 - 统计值为全部借款支用申请笔数。此项无需分母。
-- 默认时间字段为 `loan_application.apply_time`。主表为 `loan_application`。
+- 默认时间字段为 `dwd_loan_application.apply_time`。主表为 `dwd_loan_application`。
 
 用于观察借款需求，拒绝、取消、待放和已放均覆盖。
 
@@ -166,16 +285,16 @@
 
 - 业务域与部门为放款规模、信贷经营。
 - 统计值为成功放款借款笔数。此项无需分母。
-- 默认时间字段为 `loan_application.disbursement_time`。主表为 `loan_application`。
+- 默认时间字段为 `dwd_loan_application.disbursement_time`。主表为 `dwd_loan_application`。
 
 用于实际放款量核算，按借款笔数计，跨渠道需保留同一交易的唯一标识。
 
-## [DOC-4.3] 放款本金（交易明细）
+## [DOC-4.3] 放款本金
 - 检索关键词：实放额、合同本金、实际发放、明细
 
 - 业务域与部门为放款规模、信贷经营。
 - 统计值为成功放款的合同本金合计。此项无需分母。
-- 默认时间字段为 `loan_application.disbursement_time`。主表为 `loan_application`。
+- 默认时间字段为 `dwd_loan_application.disbursement_time`。主表为 `dwd_loan_application`。
 
 用于核算实际发放本金，按放款发生时间归属，金额为前置扣费前的合同本金。
 
@@ -184,16 +303,16 @@
 
 - 业务域与部门为放款规模、资金财务。
 - 统计值为成功放款借款的实际净划款合计。此项无需分母。
-- 默认时间字段为 `loan_application.fund_arrival_time`。主表为 `loan_application`。
+- 默认时间字段为 `dwd_loan_application.fund_arrival_time`。主表为 `dwd_loan_application`。
 
-用于资金到账核对。参考期间按到账时间覆盖 2025 至 2026 年，跨月以到账当月归属。
+用于资金到账核对。需要限定统计期间时按实际到账时间筛选，跨月以到账当月归属。
 
 ## [DOC-4.5] 平均单笔放款本金
 - 检索关键词：件均、一笔放多少、平均放款本金
 
 - 业务域与部门为放款规模、信贷经营。
 - 分子为成功放款合同本金合计。分母为成功放款笔数。
-- 默认时间字段为 `loan_application.disbursement_time`。主表为 `loan_application`。
+- 默认时间字段为 `dwd_loan_application.disbursement_time`。主表为 `dwd_loan_application`。
 
 用于比较件均金额，同一客户多笔已放款分别计入。
 
@@ -202,25 +321,16 @@
 
 - 业务域与部门为放款规模、信贷经营。
 - 统计值为标记为用户首次成功放款的借款数。此项无需分母。
-- 默认时间字段为 `loan_application.disbursement_time`。主表为 `loan_application`。
+- 默认时间字段为 `dwd_loan_application.disbursement_time`。主表为 `dwd_loan_application`。
 
 用于统计首次借款规模，一人只计首次成交一笔。注册和获批都不构成首借。
-
-## [DOC-4.7] 放款本金（T+1日报）
-- 检索关键词：T+1、经营日报、跑批、报表放款
-
-- 业务域与部门为放款规模、信贷经营。
-- 统计值为经营日报已纳入口径的放款本金合计。此项无需分母。
-- 默认时间字段为 `dws_daily_loan_summary.stat_date`。主表为 `dws_daily_loan_summary`。
-
-用于复原报表发布视角。和实际交易对账时另列明细口径，日报无用户级粒度。
 
 ## [DOC-4.8] FPD7 首逾率（笔数）
 - 检索关键词：首逾、FPD7、首期、贷款笔数
 
 - 业务域与部门为存量与资产质量、资产风控。
 - 分子为首期实际逾期超过 7 天的借款笔数。分母为首期应还日已距观测日超过 7 天的成功放款笔数。
-- 默认时间字段为 `loan_application.disbursement_time`。主表为 `loan_application`、`repayment_plan`。
+- 默认时间字段为 `dwd_loan_application.disbursement_time`。主表为 `dwd_loan_application`、`dwd_repay_schedule`。
 
 用于早期风控预警。首期后续还清仍计其历史逾期，新批次的未成熟借款不进分母。
 
@@ -229,7 +339,7 @@
 
 - 业务域与部门为存量与资产质量、资金财务。
 - 分子为首期实际逾期超过 30 天的借款原放款本金。分母为首期应还日已距观测日超过 30 天的借款原放款本金。
-- 默认时间字段为 `loan_application.disbursement_time`。主表为 `loan_application`、`repayment_plan`。
+- 默认时间字段为 `dwd_loan_application.disbursement_time`。主表为 `dwd_loan_application`、`dwd_repay_schedule`。
 
 用于观察较长首逾的资金敞口。按整笔放款本金计量，首期欠款额与未偿余额另行统计。
 
@@ -238,7 +348,7 @@
 
 - 业务域与部门为存量与资产质量、资金财务。
 - 分子为逾期超过 30 天且仍未偿的各期本金合计。分母为所有在贷未偿本金，含未到期。
-- 默认时间字段为 `repayment_plan.due_date`。主表为 `repayment_plan`。
+- 默认时间字段为 `dwd_repay_schedule.due_date`。主表为 `dwd_repay_schedule`。
 
 用于衡量本金规模和逾期敞口。扣除已收部分本金。
 
@@ -247,7 +357,7 @@
 
 - 业务域与部门为存量与资产质量、资产风控。
 - 分子为至少一期逾期超过 30 天且本金未清的借款数。分母为至少一期仍有未还本金的借款数。
-- 默认时间字段为 `repayment_plan.due_date`。主表为 `repayment_plan`。
+- 默认时间字段为 `dwd_repay_schedule.due_date`。主表为 `dwd_repay_schedule`。
 
 用于监控逾期借款覆盖面。按借款去重，不能拿期次数替代。
 
@@ -256,7 +366,7 @@
 
 - 业务域与部门为存量与资产质量、资金财务。
 - 分子为逾期超过 90 天且仍未偿的各期本金合计。分母为所有在贷未偿本金，含未到期。
-- 默认时间字段为 `repayment_plan.due_date`。主表为 `repayment_plan`。
+- 默认时间字段为 `dwd_repay_schedule.due_date`。主表为 `dwd_repay_schedule`。
 
 用于识别较长逾期对应的资金敞口。已足额清偿的分期不再贡献余额。
 
@@ -265,7 +375,7 @@
 
 - 业务域与部门为存量与资产质量、资产风控。
 - 分子为至少一期逾期超过 90 天且本金未清的借款数。分母为至少一期仍有未还本金的借款数。
-- 默认时间字段为 `repayment_plan.due_date`。主表为 `repayment_plan`。
+- 默认时间字段为 `dwd_repay_schedule.due_date`。主表为 `dwd_repay_schedule`。
 
 用于比较长期逾期借款覆盖面。跨期多次达到阈值的同一笔借款只计一次。
 
@@ -274,7 +384,7 @@
 
 - 业务域与部门为存量与资产质量、资金财务。
 - 统计值为全部分期应还本金减去已支付本金后的合计。此项无需分母。
-- 默认时间字段为 `repayment_plan.due_date`。主表为 `repayment_plan`。
+- 默认时间字段为 `dwd_repay_schedule.due_date`。主表为 `dwd_repay_schedule`。
 
 用于资产规模统计。覆盖未到期、逾期，扣除提前结清本金及部分回款。息费另计。
 
@@ -283,7 +393,7 @@
 
 - 业务域与部门为存量与资产质量、资产风控。
 - 统计值为应还日已过的分期中，截至观察日仍未偿本金合计。此项无需分母。
-- 默认时间字段为 `repayment_plan.due_date`。主表为 `repayment_plan`。
+- 默认时间字段为 `dwd_repay_schedule.due_date`。主表为 `dwd_repay_schedule`。
 
 用于核对已到期欠款本金。仅剩逾期利息或费用的部分不计本金。
 
@@ -292,16 +402,114 @@
 
 - 业务域与部门为存量与资产质量、资产风控。
 - 分子为曾有至少一期逾期的成功放款借款数。分母为首期还款日早于观察日的成功放款借款数。
-- 默认时间字段为 `loan_application.disbursement_time`。主表为 `loan_application`、`repayment_plan`。
+- 默认时间字段为 `dwd_loan_application.disbursement_time`。主表为 `dwd_loan_application`、`dwd_repay_schedule`。
 
 用于回看历史履约表现。曾逾期后来清偿与当前仍逾期都计入分子。
+
+## [DOC-4.17] 申请借款用户数
+- 检索关键词：申请借款用户数、放款规模
+
+- 业务域与部门为放款规模、资产风控。
+- 按申请时间统计有借款申请的去重用户。此项无需分母。
+- 默认时间字段为 `dwd_loan_application.apply_time`。主表为 `dwd_loan_application`。
+
+## [DOC-4.18] 借款审批用户数
+- 检索关键词：借款审批用户数、放款规模
+
+- 业务域与部门为放款规模、资产风控。
+- 按申请时间统计至少一笔借款完成审批的去重用户。此项无需分母。
+- 默认时间字段为 `dwd_loan_application.apply_time`。主表为 `dwd_loan_application`。
+
+## [DOC-4.19] 借款审批通过用户数
+- 检索关键词：借款审批通过用户数、放款规模
+
+- 业务域与部门为放款规模、资产风控。
+- 按申请时间统计至少一笔借款审批通过的去重用户。此项无需分母。
+- 默认时间字段为 `dwd_loan_application.apply_time`。主表为 `dwd_loan_application`。
+
+## [DOC-4.20] 放款成功用户数
+- 检索关键词：放款成功用户数、放款规模
+
+- 业务域与部门为放款规模、资产风控。
+- 按放款时间统计至少一笔实际放款成功的去重用户。此项无需分母。
+- 默认时间字段为 `dwd_loan_application.disbursement_time`。主表为 `dwd_loan_application`。
+
+## [DOC-4.21] 借款审核率（用户）
+- 检索关键词：借款审核率（用户）、借款审核率、放款规模
+
+- 业务域与部门为放款规模、资产风控。
+- 分子为借款审批用户数，分母为申请借款用户数。衡量提交借款申请后完成审核的比例。分子和分母分别按用户去重。
+- 默认时间字段为 `dwd_loan_application.apply_time`。主表为 `dwd_loan_application`。
+
+## [DOC-4.22] 借款审核通过率（用户）
+- 检索关键词：借款审核通过率（用户）、借款审核通过率、放款规模
+
+- 业务域与部门为放款规模、资产风控。
+- 分子为借款审批通过用户数，分母为借款审批用户数。衡量风控审批本身的通过率。分子和分母分别按用户去重。
+- 默认时间字段为 `dwd_loan_application.apply_time`。主表为 `dwd_loan_application`。
+
+## [DOC-4.23] 借款通过率（用户）
+- 检索关键词：借款通过率（用户）、借款通过率、放款通过率、放款规模
+
+- 业务域与部门为放款规模、资产风控。
+- 分子为放款成功用户数，分母为申请借款用户数。衡量借款申请到实际放款的完整流程转化。分子和分母分别按用户去重。
+- 默认时间字段为 `dwd_loan_application.apply_time`。主表为 `dwd_loan_application`。
+
+## [DOC-4.24] 借款审批订单数
+- 检索关键词：借款审批订单数、放款规模
+
+- 业务域与部门为放款规模、资产风控。
+- 按申请时间统计已审批通过或拒绝的借款申请。此项无需分母。
+- 默认时间字段为 `dwd_loan_application.apply_time`。主表为 `dwd_loan_application`。
+
+## [DOC-4.25] 借款审批通过订单数
+- 检索关键词：借款审批通过订单数、放款规模
+
+- 业务域与部门为放款规模、资产风控。
+- 按申请时间统计审批通过的借款申请。此项无需分母。
+- 默认时间字段为 `dwd_loan_application.apply_time`。主表为 `dwd_loan_application`。
+
+## [DOC-4.26] 借款审核率（订单）
+- 检索关键词：借款审核率（订单）、借款审核率、放款规模
+
+- 业务域与部门为放款规模、资产风控。
+- 分子为借款审批订单数，分母为借款申请量。衡量提交借款申请后完成审核的比例。分子和分母均按申请单计数。
+- 默认时间字段为 `dwd_loan_application.apply_time`。主表为 `dwd_loan_application`。
+
+## [DOC-4.27] 借款审核通过率（订单）
+- 检索关键词：借款审核通过率（订单）、借款审核通过率、放款规模
+
+- 业务域与部门为放款规模、资产风控。
+- 分子为借款审批通过订单数，分母为借款审批订单数。衡量风控审批本身的通过率。分子和分母均按申请单计数。
+- 默认时间字段为 `dwd_loan_application.apply_time`。主表为 `dwd_loan_application`。
+
+## [DOC-4.28] 放款通过率（订单）
+- 检索关键词：放款通过率（订单）、放款通过率、借款通过率、放款规模
+
+- 业务域与部门为放款规模、信贷经营。
+- 分子为成功放款笔数，分母为借款申请量。衡量借款申请到实际放款的完整流程转化。分子和分母均按申请单计数。
+- 默认时间字段为 `dwd_loan_application.apply_time`。主表为 `dwd_loan_application`。
+
+## [DOC-4.29] M1+ 未偿逾期本金
+- 检索关键词：M1+ 未偿逾期本金、存量与资产质量
+
+- 业务域与部门为存量与资产质量、资金财务。
+- 在快照日加总逾期超过 30 天的分期未偿本金。此项无需分母。
+- 默认时间字段为 `dwd_repay_schedule.due_date`。主表为 `dwd_repay_schedule`。
+
+## [DOC-4.30] M3+ 未偿逾期本金
+- 检索关键词：M3+ 未偿逾期本金、存量与资产质量
+
+- 业务域与部门为存量与资产质量、资金财务。
+- 在快照日加总逾期超过 90 天的分期未偿本金。此项无需分母。
+- 默认时间字段为 `dwd_repay_schedule.due_date`。主表为 `dwd_repay_schedule`。
 
 ## [DOC-5.1] M0 → M1 月度迁徙率
 - 检索关键词：Roll Rate、M0、M1、账龄迁徙
 
 - 业务域与部门为账龄迁徙、资产风控。
 - 分子为上月末 M0 队列在次月末仍在贷且正好处于 M1 的借款观察对。分母为上月末所有在贷且归于 M0 的借款观察对。
-- 默认时间字段为 `repayment_plan.due_date`。主表为 `repayment_plan`、`loan_application`。
+- 默认时间字段为 `dwd_repay_schedule.due_date`。主表为 `dwd_repay_schedule`、`dwd_loan_application`。
 
 用于衡量短期账龄变差。M0 是最大未偿逾期 0–30 天，M1 是 31–60 天。次月结清仍留在起始分母。
 
@@ -310,7 +518,7 @@
 
 - 业务域与部门为账龄迁徙、资产风控。
 - 分子为上月末 M1 队列在次月末仍在贷且正好处于 M2 的借款观察对。分母为上月末所有在贷且归于 M1 的借款观察对。
-- 默认时间字段为 `repayment_plan.due_date`。主表为 `repayment_plan`、`loan_application`。
+- 默认时间字段为 `dwd_repay_schedule.due_date`。主表为 `dwd_repay_schedule`、`dwd_loan_application`。
 
 用于跟踪逾期加深。M2 为最大未偿逾期 61–90 天。观察使用相邻完整月末，不直接用当前状态回填。
 
@@ -319,7 +527,7 @@
 
 - 业务域与部门为账龄迁徙、资产风控。
 - 分子为可观察批次在 MOB3 月末的 M1+ 未偿分期本金。分母为同批次原放款本金。
-- 默认时间字段为 `dws_monthly_vintage_risk.cohort_month`。主表为 `dws_monthly_vintage_risk`。
+- 默认时间字段为 `dws_risk_vintage_monthly.cohort_month`。主表为 `dws_risk_vintage_monthly`。
 
 用于在统一三个月观察点比较不同放款批次。未达 MOB3 的批次不参与。
 
@@ -328,16 +536,44 @@
 
 - 业务域与部门为账龄迁徙、资产风控。
 - 分子为可观察批次在 MOB6 月末的 M1+ 未偿分期本金。分母为同批次原放款本金。
-- 默认时间字段为 `dws_monthly_vintage_risk.cohort_month`。主表为 `dws_monthly_vintage_risk`。
+- 默认时间字段为 `dws_risk_vintage_monthly.cohort_month`。主表为 `dws_risk_vintage_monthly`。
 
 用于在统一六个月观察点比较批次，无需用当前余额充当原本金。跨批次按分子分母加总。
+
+## [DOC-5.5] MOB3 M1+ 逾期本金
+- 检索关键词：MOB3 M1+ 逾期本金、账龄迁徙
+
+- 业务域与部门为账龄迁徙、资产风控。
+- 按放款批次月归属，取账龄第 3 月，计入逾期超过 30 天的未偿本金。此项无需分母。
+- 默认时间字段为 `dws_risk_vintage_monthly.cohort_month`。主表为 `dws_risk_vintage_monthly`。
+
+## [DOC-5.6] MOB3 放款本金
+- 检索关键词：MOB3 放款本金、账龄迁徙
+
+- 业务域与部门为账龄迁徙、资产风控。
+- 按放款批次月归属，取账龄第 3 月，计入该批次原始放款本金。此项无需分母。
+- 默认时间字段为 `dws_risk_vintage_monthly.cohort_month`。主表为 `dws_risk_vintage_monthly`。
+
+## [DOC-5.7] MOB6 M1+ 逾期本金
+- 检索关键词：MOB6 M1+ 逾期本金、账龄迁徙
+
+- 业务域与部门为账龄迁徙、资产风控。
+- 按放款批次月归属，取账龄第 6 月，计入逾期超过 30 天的未偿本金。此项无需分母。
+- 默认时间字段为 `dws_risk_vintage_monthly.cohort_month`。主表为 `dws_risk_vintage_monthly`。
+
+## [DOC-5.8] MOB6 放款本金
+- 检索关键词：MOB6 放款本金、账龄迁徙
+
+- 业务域与部门为账龄迁徙、资产风控。
+- 按放款批次月归属，取账龄第 6 月，计入该批次原始放款本金。此项无需分母。
+- 默认时间字段为 `dws_risk_vintage_monthly.cohort_month`。主表为 `dws_risk_vintage_monthly`。
 
 ## [DOC-6.1] 已收回本金
 - 检索关键词：实收本金、已还本金、部分还款、提前结清
 
 - 业务域与部门为还款结清展期、贷后运营。
 - 统计值为截至观测日实际支付的分期本金合计。此项无需分母。
-- 默认时间字段为 `repayment_plan.paid_date`。主表为 `repayment_plan`。
+- 默认时间字段为 `dwd_repay_schedule.paid_date`。主表为 `dwd_repay_schedule`。
 
 用于核对已收本金，含部分还款和结清覆盖的本金。按期间拆实收时，部分付款用其部分付款日期，避免遗漏或重复。
 
@@ -346,7 +582,7 @@
 
 - 业务域与部门为还款结清展期、贷后运营。
 - 分子为在应还日当日或之前全额还清本金的分期数。分母为截至观测日应还日已到的分期数。
-- 默认时间字段为 `repayment_plan.due_date`。主表为 `repayment_plan`。
+- 默认时间字段为 `dwd_repay_schedule.due_date`。主表为 `dwd_repay_schedule`。
 
 用于分期履约。到期当天计入分母，提前结清按实际清偿日期判断。
 
@@ -355,7 +591,7 @@
 
 - 业务域与部门为还款结清展期、贷后运营。
 - 分子为分母中实际已完成提前结清的借款数。分母为产品支持提前结清且首期已到期的成功放款笔数。
-- 默认时间字段为 `loan_application.disbursement_time`。主表为 `loan_application`、`product_config`、`repayment_plan`、`early_settlement`。
+- 默认时间字段为 `dwd_loan_application.disbursement_time`。主表为 `dwd_loan_application`、`dim_loan_product`、`dwd_repay_schedule`、`dwd_repay_early_settlement`。
 
 用于比较有资格借款的结清行为。提交结清申请不能代表已办结。
 
@@ -364,7 +600,7 @@
 
 - 业务域与部门为还款结清展期、贷后运营。
 - 统计值为实际完成的提前结清款合计，含当次剩余本金及结清费。此项无需分母。
-- 默认时间字段为 `early_settlement.settlement_time`。主表为 `early_settlement`。
+- 默认时间字段为 `dwd_repay_early_settlement.settlement_time`。主表为 `dwd_repay_early_settlement`。
 
 用于核对结清实收。豁免利息和费用单列，避免与分期实收本金重复加总。
 
@@ -373,7 +609,7 @@
 
 - 业务域与部门为还款结清展期、贷后运营。
 - 分子为分母中已有生效展期的借款数。分母为产品支持展期且首期已到期的成功放款笔数。
-- 默认时间字段为 `loan_application.disbursement_time`。主表为 `loan_application`、`product_config`、`repayment_plan`、`loan_extension`。
+- 默认时间字段为 `dwd_loan_application.disbursement_time`。主表为 `dwd_loan_application`、`dim_loan_product`、`dwd_repay_schedule`、`dwd_repay_loan_extension`。
 
 用于比较具备资格借款的展期使用。请求日期和生效日期可不同。
 
@@ -382,16 +618,30 @@
 
 - 业务域与部门为还款结清展期、贷后运营。
 - 统计值为已生效展期所重排的未到期本金合计。此项无需分母。
-- 默认时间字段为 `loan_extension.effective_time`。主表为 `loan_extension`。
+- 默认时间字段为 `dwd_repay_loan_extension.effective_time`。主表为 `dwd_repay_loan_extension`。
 
 用于衡量展期影响的本金规模，展期费用可另列。
+
+## [DOC-6.7] 按时还清分期数
+- 检索关键词：按时还清分期数、还款结清展期
+
+- 业务域与部门为还款结清展期、贷后运营。
+- 统计截至观测日已到期且最晚在到期日还清的分期。此项无需分母。
+- 默认时间字段为 `dwd_repay_schedule.due_date`。主表为 `dwd_repay_schedule`。
+
+## [DOC-6.8] 已到期分期总数
+- 检索关键词：已到期分期总数、还款结清展期
+
+- 业务域与部门为还款结清展期、贷后运营。
+- 统计截至观测日已到期的分期。此项无需分母。
+- 默认时间字段为 `dwd_repay_schedule.due_date`。主表为 `dwd_repay_schedule`。
 
 ## [DOC-7.1] 催回率（金额）
 - 检索关键词：催回本金、回款率、部分催回、资金财务
 
 - 业务域与部门为催收作业、资金财务。
 - 分子为入催案件归因的实收本金合计。分母为同批案件入催时的本金合计。
-- 默认时间字段为 `collection_case.entry_date`。主表为 `collection_case`。
+- 默认时间字段为 `dwd_coll_case.entry_date`。主表为 `dwd_coll_case`。
 
 用于评估本金回收成果，部分实收计入，息费总收款另看。
 
@@ -400,7 +650,7 @@
 
 - 业务域与部门为催收作业、催收运营。
 - 分子为完全收回且已结案的催收案件数。分母为同批入催的全部案件数。
-- 默认时间字段为 `collection_case.entry_date`。主表为 `collection_case`。
+- 默认时间字段为 `dwd_coll_case.entry_date`。主表为 `dwd_coll_case`。
 
 用于比较案件处置成效。部分催回及非回收结案不计入分子。
 
@@ -409,7 +659,7 @@
 
 - 业务域与部门为催收作业、催收运营。
 - 分子为分母中至少有一个分期已立入催案件的借款数。分母为首期应还日距观测日超过 30 天的成功放款借款数。
-- 默认时间字段为 `loan_application.disbursement_time`。主表为 `loan_application`、`repayment_plan`、`collection_case`。
+- 默认时间字段为 `dwd_loan_application.disbursement_time`。主表为 `dwd_loan_application`、`dwd_repay_schedule`、`dwd_coll_case`。
 
 用于比较借款进入催收的比例。有多个案件仍只计一笔借款。
 
@@ -418,7 +668,7 @@
 
 - 业务域与部门为催收作业、催收运营。
 - 分子为按承诺足额还款的记录数。分母为承诺应还日已到、结果为履约、部分履约或爽约的记录数。
-- 默认时间字段为 `promise_to_pay.promise_due_date`。主表为 `promise_to_pay`。
+- 默认时间字段为 `dwd_coll_ptp.promise_due_date`。主表为 `dwd_coll_ptp`。
 
 用于观察承诺兑现。待定排除，部分履约只进分母。报告按承诺应还日归属。
 
@@ -427,16 +677,72 @@
 
 - 业务域与部门为催收作业、催收运营。
 - 分子为已执行且成功接通的电话动作数。分母为已执行的电话动作数。
-- 默认时间字段为 `collection_action.action_time`。主表为 `collection_action`。
+- 默认时间字段为 `dwd_coll_action.action_time`。主表为 `dwd_coll_action`。
 
 用于监控外呼触达质量。按规范触达渠道认定电话，同一案件多次动作分别计数。
+
+## [DOC-7.6] 入催本金
+- 检索关键词：入催本金、催收作业
+
+- 业务域与部门为催收作业、资金财务。
+- 按入催日归属，加总案件入催时未偿本金。此项无需分母。
+- 默认时间字段为 `dwd_coll_case.entry_date`。主表为 `dwd_coll_case`。
+
+## [DOC-7.7] 催回本金
+- 检索关键词：催回本金、催收作业
+
+- 业务域与部门为催收作业、资金财务。
+- 按案件入催日归属，加总实际催回的本金。此项无需分母。
+- 默认时间字段为 `dwd_coll_case.entry_date`。主表为 `dwd_coll_case`。
+
+## [DOC-7.8] 全额催回结案数
+- 检索关键词：全额催回结案数、催收作业
+
+- 业务域与部门为催收作业、催收运营。
+- 统计已全额催回且结案的案件。此项无需分母。
+- 默认时间字段为 `dwd_coll_case.entry_date`。主表为 `dwd_coll_case`。
+
+## [DOC-7.9] 入催总案件数
+- 检索关键词：入催总案件数、催收作业
+
+- 业务域与部门为催收作业、催收运营。
+- 统计全部入催案件，含尚未结案的案件。此项无需分母。
+- 默认时间字段为 `dwd_coll_case.entry_date`。主表为 `dwd_coll_case`。
+
+## [DOC-7.10] 足额履约 PTP 数
+- 检索关键词：足额履约 PTP 数、催收作业
+
+- 业务域与部门为催收作业、催收运营。
+- 统计已到期且足额履约的还款承诺。此项无需分母。
+- 默认时间字段为 `dwd_coll_ptp.promise_due_date`。主表为 `dwd_coll_ptp`。
+
+## [DOC-7.11] 到期已定果 PTP 总数
+- 检索关键词：到期已定果 PTP 总数、催收作业
+
+- 业务域与部门为催收作业、催收运营。
+- 统计已到期且结果为足额、部分履约或违约的还款承诺。此项无需分母。
+- 默认时间字段为 `dwd_coll_ptp.promise_due_date`。主表为 `dwd_coll_ptp`。
+
+## [DOC-7.12] 电话外呼接通次数
+- 检索关键词：电话外呼接通次数、催收作业
+
+- 业务域与部门为催收作业、催收运营。
+- 统计已执行且接通的电话外呼。此项无需分母。
+- 默认时间字段为 `dwd_coll_action.action_time`。主表为 `dwd_coll_action`。
+
+## [DOC-7.13] 已执行电话外呼总次数
+- 检索关键词：已执行电话外呼总次数、催收作业
+
+- 业务域与部门为催收作业、催收运营。
+- 统计全部已执行的电话外呼。此项无需分母。
+- 默认时间字段为 `dwd_coll_action.action_time`。主表为 `dwd_coll_action`。
 
 ## [DOC-8.1] 放款加权平均年化利率
 - 检索关键词：合同年率、年化利率、放款加权
 
 - 业务域与部门为收益与定价、资金财务。
 - 分子为逐笔成功放款合同年利率与原放款本金乘积之和。分母为成功放款本金合计。
-- 默认时间字段为 `loan_application.disbursement_time`。主表为 `loan_application`。
+- 默认时间字段为 `dwd_loan_application.disbursement_time`。主表为 `dwd_loan_application`。
 
 用于比较真实资金定价。未放款及基础报价不参与，用统一的小数年利率单位。
 
@@ -445,7 +751,7 @@
 
 - 业务域与部门为收益与定价、资金财务。
 - 分子为前置服务费、实收利息、实收分期费用、实收逾期罚息及提前结清费之和，减去实际核销补贴。分母为成功放款合同本金合计。
-- 默认时间字段为 `loan_application.disbursement_time`。主表为 `loan_application`、`repayment_plan`、`early_settlement`、`coupon_grant`。
+- 默认时间字段为 `dwd_loan_application.disbursement_time`。主表为 `dwd_loan_application`、`dwd_repay_schedule`、`dwd_repay_early_settlement`、`dwd_mkt_coupon_grant`。
 
 用于按放款批次观察截至观测日的实收费率，统一批次和收款范围。该指标按已实收额计算，账龄不同的批次要注明观察窗口。
 
@@ -454,9 +760,44 @@
 
 - 业务域与部门为收益与定价、增长运营。
 - 分子为实际核销的优惠券补贴合计。分母为同一观测范围内的成功放款合同本金合计。
-- 默认时间字段为 `coupon_grant.redeem_time`。主表为 `coupon_grant`、`loan_application`。
+- 默认时间字段为 `dwd_mkt_coupon_grant.redeem_time`。主表为 `dwd_mkt_coupon_grant`、`dwd_loan_application`。
 
 用于评估实付补贴强度。用券面值或预估补贴计算的是其他口径。
+
+## [DOC-8.5] 放款本金乘年化利率合计
+- 检索关键词：放款本金乘年化利率合计、收益与定价
+
+- 业务域与部门为收益与定价、资金财务。
+- 在逐笔放款上计算合同放款本金乘合同年化利率并求和。此项无需分母。
+- 默认时间字段为 `dwd_loan_application.disbursement_time`。主表为 `dwd_loan_application`。
+
+## [DOC-8.6] 放款实收前置费
+- 检索关键词：放款实收前置费、收益与定价
+
+- 业务域与部门为收益与定价、资金财务。
+- 加总成功放款时实际扣收的前置费用。此项无需分母。
+- 默认时间字段为 `dwd_loan_application.disbursement_time`。主表为 `dwd_loan_application`。
+
+## [DOC-8.7] 还款实收利息费用及罚息
+- 检索关键词：还款实收利息费用及罚息、收益与定价
+
+- 业务域与部门为收益与定价、资金财务。
+- 加总快照日已收到的分期实还利息、费用与罚息。此项无需分母。
+- 默认时间字段为 `dwd_repay_schedule.paid_date`。主表为 `dwd_repay_schedule`。
+
+## [DOC-8.8] 提前结清实收违约金
+- 检索关键词：提前结清实收违约金、收益与定价
+
+- 业务域与部门为收益与定价、资金财务。
+- 加总已完成提前结清记录的实收违约金。此项无需分母。
+- 默认时间字段为 `dwd_repay_early_settlement.settlement_time`。主表为 `dwd_repay_early_settlement`。
+
+## [DOC-8.9] 核销补贴金额
+- 检索关键词：核销补贴金额、收益与定价
+
+- 业务域与部门为收益与定价、增长运营。
+- 仅加总已核销券的实际补贴金额。此项无需分母。
+- 默认时间字段为 `dwd_mkt_coupon_grant.redeem_time`。主表为 `dwd_mkt_coupon_grant`。
 
 ## [DOC-8.4] 跨部门冲突口径一览
 - 检索关键词：跨部门、分子分母、两种口径、口径冲突、逾期率、首逾率、转化率、催回率、风险等级
@@ -468,5 +809,11 @@
 | 转化率（用户去重 vs 进件笔数） | 增长运营将有成功支用的获批用户除以获批用户。授信风控将已成功支用的获批申请除以获批进件。 | 看客群漏斗时按用户去重，复盘授信使用时按申请。两者均按获批进件的申请时间归属。 |
 | 催回率（金额 vs 案件数） | 资金财务以实收本金除以入催本金，含部分收回。催收运营以全部催回且已结案的案件数除以总入催案件数。 | 看资金回流用本金，比较全额收回和结案成效用案件数。均按入催日期归属。 |
 | 风险等级（申请时点拉链 vs 当前最新等级） | 授信风控按申请日拉链等级计算 C/D 进件占比。客户运营用当前等级回标历史进件再计算 C/D 占比。 | 还原历史客户结构用时点拉链，经营现有客户群时用最新等级。两者均按进件计数。 |
+| 授信审核率（用户 vs 订单） | 授信风控用已审批用户数除以申请用户数，或用已审批订单数除以申请订单数。 | 看申请人覆盖或审核工作量。 |
+| 授信审批通过率（用户 vs 订单） | 授信风控用获批用户数除以已审批用户数，或用获批订单数除以已审批订单数。 | 评估风控本身通过率。 |
+| 授信通过率（用户 vs 订单） | 授信风控用获批用户数除以申请用户数，或用获批订单数除以申请订单数。 | 评估完整授信流程转化。 |
+| 借款审核率（用户 vs 订单） | 资产风控用已审批用户数除以申请用户数，或用已审批订单数除以申请订单数。 | 评估审核覆盖。 |
+| 借款审核通过率（用户 vs 订单） | 资产风控用审批通过用户数除以已审批用户数，或用审批通过订单数除以已审批订单数。 | 评估风控审批本身。 |
+| 借款或放款通过率（用户 vs 订单） | 资产风控用放款成功用户数除以申请借款用户数，信贷经营用成功放款笔数除以借款申请量。 | 评估申请到实际放款的转化。 |
 
 如果业务需求只给了指标简称，先确定部门视角和统计粒度。对照展示时为每种结果标注分子、分母及时间角色。
