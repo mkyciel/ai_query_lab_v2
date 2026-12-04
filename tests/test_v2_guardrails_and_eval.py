@@ -3,6 +3,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import sqlite3
 import sys
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -18,9 +19,16 @@ sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
 import llm_audit
 import run_ablation_eval as evaluator
-from baseline_text2sql import detect_sql_security_violations, extract_sql_from_response
+from baseline_text2sql import (
+    compare_grouped_rows,
+    detect_sql_security_violations,
+    evaluate_single_item,
+    extract_sql_from_response,
+    normalize_group_key,
+)
 from pipeline_engine import L0, PluginConfig, run_query
 from plugins.guardrails import (
+    L4,
     assess_guardrails,
     load_guardrail_rules,
     resolve_default_metric,
@@ -254,6 +262,185 @@ class TestGuardrails(unittest.TestCase):
         self.assertIsNone(resolve_relative_time("2026 年 12 月"))
 
 
+class TestEvaluationScoring(unittest.TestCase):
+    def setUp(self):
+        self.conn = sqlite3.connect(":memory:")
+        self.addCleanup(self.conn.close)
+
+    def score(self, response, *, has_knowledge_context=False, pipeline_status=None, **question_fields):
+        question = {
+            "id": "synthetic-scoring", "category": "synthetic", "pitfall_tag": "synthetic",
+            "question": "合成评测题", "expected_behavior": "answer", "expected_answer_type": "scalar_number",
+            "tolerance": 0.0001, **question_fields,
+        }
+        return evaluate_single_item(
+            question, response, self.conn, has_knowledge_context, pipeline_status=pipeline_status,
+        )
+
+    def test_group_keys_normalize_enum_aliases_in_both_directions(self):
+        aliases = {
+            "app": ("应用端", "APP端"), "h5": ("网页端", "H5端"),
+            "mini_program": ("小程序",), "partner_api": ("合作方接口", "API渠道"),
+            "east_china": ("华东", "华东区", "华东大区"), "north_china": ("华北", "华北区", "华北大区"),
+            "south_china": ("华南", "华南区", "华南大区"), "west_china": ("华西", "华西区", "西部", "华西大区"),
+            "first": ("一线", "一线城市"), "second": ("二线", "二线城市"), "third": ("三线", "三线城市"),
+            "other": ("其他", "其他城市", "四线及以下"),
+            "cash_loan": ("现金贷",), "installment": ("消费分期", "分期"),
+            "credit_line": ("循环额度",), "smb_loan": ("小微周转贷",),
+            "m0": ("M0", "0–30"), "m1": ("M1",), "m2": ("M2",), "m3": ("M3",),
+            "m3+": ("M3+",), "m4+": ("M4+",),
+            "inhouse_east": ("华东自营",), "inhouse_north": ("华北自营",),
+            "agency_a": ("机构A", "委外A"), "agency_b": ("机构B", "委外B"), "agency_c": ("机构C", "委外C"),
+            "male": ("男",), "female": ("女",),
+            "approved": ("通过",), "cny": ("人民币",),
+        }
+        for code, names in aliases.items():
+            for name in names:
+                with self.subTest(code=code, name=name):
+                    self.assertEqual(normalize_group_key(f" {name} "), code)
+                    self.assertTrue(compare_grouped_rows([(code.upper(), 4)], [{"维度": name, "值": 4}], 0))
+                    self.assertTrue(compare_grouped_rows([(name, 4)], [{"维度": code.upper(), "值": 4}], 0))
+        self.assertEqual(normalize_group_key("  自定义-AbC "), "自定义-abc")
+        self.assertEqual(normalize_group_key(" A "), "a")
+        self.assertEqual(normalize_group_key("已还"), "已还")
+
+    def test_group_keys_normalize_months_and_quarters(self):
+        months = (
+            "2026-01", "2026-1", "2026/01", "2026/1", "2026-01-01", "2026年1月",
+            "2026年01月", "202601", 202601,
+        )
+        for label in months:
+            with self.subTest(label=label):
+                self.assertEqual(normalize_group_key(label), "2026-01")
+                self.assertTrue(compare_grouped_rows([(label, 4)], [{"月份": "2026年01月", "值": 4}], 0))
+        for quarter, chinese in enumerate("一二三四", start=1):
+            canonical = f"2026-Q{quarter}"
+            for label in (
+                f"2026Q{quarter}", canonical, f"2026 q{quarter}", f"2026年Q{quarter}",
+                f"2026年第{chinese}季度", f"2026年{chinese}季度", f"2026年第{quarter}季度", f"2026年{quarter}季度",
+            ):
+                with self.subTest(label=label):
+                    self.assertEqual(normalize_group_key(label), canonical)
+                    self.assertTrue(compare_grouped_rows([(label, 4)], [{"季度": canonical, "值": 4}], 0))
+        for label in ("2026-00", "202613", "2026年5季度", "2026-01-02"):
+            self.assertEqual(normalize_group_key(label), label)
+
+    def test_grouped_rows_match_composite_keys_and_preserve_distinct_groups(self):
+        expected = [
+            {"大区": "华东", "月份": "2026年1月", "渠道": "小程序", "值": 4},
+            {"大区": "华东", "月份": "2026年2月", "渠道": "APP端", "值": 8},
+        ]
+        actual = [("EAST_CHINA", "202602", "app", 8), ("east_china", "2026-01-01", "mini_program", 4)]
+        self.assertTrue(compare_grouped_rows(actual, expected, 0))
+        self.assertFalse(compare_grouped_rows([actual[0], actual[0]], expected, 0))
+        self.assertFalse(compare_grouped_rows([actual[0], actual[1][:-2] + ("h5", 4)], expected, 0))
+        self.assertTrue(compare_grouped_rows(
+            [("ab", "c", 4), ("a", "bc", 8)],
+            [{"维度一": "ab", "维度二": "c", "值": 4}, {"维度一": "a", "维度二": "bc", "值": 8}], 0,
+        ))
+
+    def test_grouped_rows_filter_only_unrequested_summaries(self):
+        expected = [{"大区": "华东", "值": 4}, {"大区": "华北", "值": 8}]
+        actual = [("east_china", 4), ("north_china", 8)]
+        for label in ("合计", "总计", "小计", "汇总", "总和", "全部", "总体", " Total ",
+                      "subtotal", "grand total", "all", "overall", "sum", None, "  "):
+            with self.subTest(label=label):
+                self.assertTrue(compare_grouped_rows([*actual, (label, 12)], expected, 0))
+                self.assertFalse(compare_grouped_rows([actual[0], (label, 12)], expected, 0))
+        self.assertFalse(compare_grouped_rows([actual[0], (None, 12), actual[1]], expected, 0))
+        self.assertFalse(compare_grouped_rows([*actual, ("华南", 12)], expected, 0))
+        expected_total = [*expected, {"大区": "合计", "值": 12}]
+        self.assertTrue(compare_grouped_rows([("合计", 12), *actual], expected_total, 0))
+        self.assertFalse(compare_grouped_rows(actual, expected_total, 0))
+        self.assertFalse(compare_grouped_rows([*actual, ("合计", 9)], expected_total, 0))
+        self.assertFalse(compare_grouped_rows([*actual, ("合计", 12), ("合计", 12)], expected_total, 0))
+        self.assertTrue(compare_grouped_rows([*actual, (None, 12)], [*expected, {"大区": "", "值": 12}], 0))
+        for summary in (("Grand", "Total", 4), ("总", "计", 4), ("合计", None, 4)):
+            self.assertTrue(compare_grouped_rows(
+                [("east_china", "app", 4), summary], [{"大区": "华东", "渠道": "APP端", "值": 4}], 0,
+            ))
+
+    def test_grouped_rows_match_percentages_with_rate_scaling_only_in_range(self):
+        expected = [{"大区": "华东", "比例": 0.413, "数量": 8}]
+        for rate in (0.413, 41.3, "41.3", " 41.3% "):
+            with self.subTest(rate=rate):
+                self.assertTrue(compare_grouped_rows([("华东", 8, rate)], expected, 0.0001))
+        for invalid in (("华东", 800, "41.3%"), ("华东", 8, "4130%"), ("华东", 8)):
+            self.assertFalse(compare_grouped_rows([invalid], expected, 0.0001))
+        self.assertFalse(compare_grouped_rows([("华东", -41.3)], [{"大区": "华东", "值": -0.413}], 0.0001))
+        self.assertFalse(compare_grouped_rows([("华东", 0.413)], [{"大区": "华东", "甲": 0.413, "乙": 0.413}], 0))
+
+    def test_single_scalar_keeps_last_column_and_accepts_percent_strings_for_rates(self):
+        for result in ("0.413", "41.3", "'41.3%'"):
+            self.assertTrue(self.score(f"SELECT 8, {result}", expected_answer_type="scalar_rate",
+                                       expected_value=0.413)["passed"])
+        self.assertTrue(self.score("SELECT 8, '2.5'", expected_value=2.5, gold_values_all=[])["passed"])
+        self.assertEqual(
+            self.score("SELECT '5%'", expected_value=0.05)["failure_reason"], "non_numeric_result",
+        )
+        self.assertFalse(self.score("SELECT '4130%'", expected_answer_type="scalar_rate",
+                                    expected_value=0.413)["passed"])
+
+    def test_multi_value_scalar_requires_every_number_in_first_row(self):
+        for answer_type in ("scalar_number", "scalar_rate"):
+            for gold_values in ({"数量": 8, "比例": 0.413}, [8, 0.413]):
+                fields = {"expected_answer_type": answer_type, "gold_values_all": gold_values}
+                for sql in ("SELECT 8, 0.413", "SELECT '41.3%', 8, '标签'", "SELECT 8, 41.3"):
+                    with self.subTest(gold_values=gold_values, sql=sql):
+                        self.assertTrue(self.score(sql, **fields)["passed"])
+                for sql in ("SELECT 8", "SELECT 8, 0.4", "SELECT 7, '41.3%'", "SELECT 8, NULL",
+                            "SELECT NULL, NULL", "SELECT 8, 0.413 WHERE 0",
+                            "SELECT 8, 0.4 UNION ALL SELECT 8, 0.413", "SELECT 8, 0.413, 99"):
+                    with self.subTest(gold_values=gold_values, sql=sql):
+                        result = self.score(sql, **fields)
+                        self.assertFalse(result["passed"])
+                        self.assertEqual(result["failure_reason"], "multi_value_mismatch")
+        self.assertFalse(self.score("SELECT 8, '标签'", gold_values_all=[8, 8])["passed"])
+        self.assertTrue(self.score("SELECT 8, 8", gold_values_all=[8, 8])["passed"])
+        self.assertTrue(self.score("SELECT 0.4, 0.2", gold_values_all=[0.3, 0.42], tolerance=0.11)["passed"])
+        self.assertEqual(
+            self.score("SELECT 8, 0.413", gold_values_all=[8, 0.413], required_sql_patterns=["WHERE"])["failure_reason"],
+            "logic_incomplete: missing_filter(WHERE)",
+        )
+
+    def test_hybrid_scores_grouped_and_multiple_values_with_policy_context(self):
+        fields = {"expected_behavior": "hybrid_sql_doc", "expected_keywords": ["制度依据"]}
+        for sql, score_fields in (
+            ("SELECT 8, '41.3%'", {"gold_values_all": {"数量": 8, "比例": 0.413}}),
+            ("SELECT '华东', '41.3%'", {"expected_answer_type": "table_grouped",
+                                     "expected_value": [{"大区": "east_china", "比例": 0.413}]}),
+        ):
+            with self.subTest(sql=sql):
+                response = f"```sql\n{sql}\n```\n制度依据"
+                self.assertTrue(self.score(response, has_knowledge_context=True, **fields, **score_fields)["passed"])
+                self.assertEqual(self.score(response, **fields, **score_fields)["failure_reason"],
+                                 "missing_policy_context")
+                self.assertFalse(self.score(f"```sql\n{sql}\n```", has_knowledge_context=True,
+                                            **fields, **score_fields)["passed"])
+        self.assertEqual(
+            self.score("```sql\nSELECT 8\n```\n制度依据", has_knowledge_context=True, gold_values_all=[8, 0.413],
+                       **fields)["failure_reason"],
+            "multi_value_mismatch",
+        )
+        self.assertFalse(self.score("```sql\nSELECT '华北', 0.413\n```\n制度依据", has_knowledge_context=True,
+                                    expected_answer_type="table_grouped", expected_value=[{"大区": "华东", "值": 0.413}],
+                                    **fields)["passed"])
+
+    def test_pipeline_clarification_uses_status_and_bare_clarification_uses_text(self):
+        fields = {"expected_behavior": "clarify", "expected_answer_type": "clarification"}
+        no_keyword = "口径 A 还是 B？"
+        self.assertTrue(self.score(no_keyword, pipeline_status="clarified", **fields)["passed"])
+        for status in ("ok", "unanswered", "rejected", "error"):
+            with self.subTest(status=status):
+                self.assertEqual(
+                    self.score("请问您想选哪个口径？", pipeline_status=status, **fields)["failure_reason"],
+                    "blindly_answered_without_clarification",
+                )
+        self.assertTrue(self.score("请问您想选哪个口径？", **fields)["passed"])
+        self.assertFalse(self.score(no_keyword, **fields)["passed"])
+        self.assertFalse(self.score("SELECT '请问您想选哪个口径？'", **fields)["passed"])
+
+
 class TestAblationCli(unittest.TestCase):
     def setUp(self):
         directory = TemporaryDirectory()
@@ -288,8 +475,62 @@ class TestAblationCli(unittest.TestCase):
         self.assertEqual((report["total"], report["passed"], report["overall_accuracy"]), (1, 1, 1.0))
         self.assertNotIn("runs", report)
         self.assertNotIn("blind_mode", report)
+        self.assertNotIn("e2_over_clarification_rate", report)
+        self.assertNotIn("primary_accuracy", report)
+        self.assertNotIn("analysis_probe_accuracy", report)
         self.assertEqual(report["records"][0]["question"], self.questions[0]["question"])
         self.assertEqual(engine.call_args.kwargs, {"as_of": "2027-01-15"})
+
+    def test_report_scores_clarification_status_and_separates_probe_accuracy(self):
+        def no_sql(status, answer, route_layer=L0):
+            return {**self.fake_result(None), "generated_sql": None, "status": status,
+                    "answer_text": answer, "route_layer": route_layer}
+
+        cases = [
+            ("A_basic", "answer", self.fake_result(1)),
+            ("E2_should_not_clarify", "answer", no_sql("clarified", "口径 A 还是 B？")),
+            ("E2_should_not_clarify", "answer", self.fake_result(1)),
+            ("E1_should_clarify", "clarify", no_sql("clarified", "口径 A 还是 B？")),
+            ("E1_should_clarify", "clarify", no_sql("error", "请问您想选哪个口径？")),
+            ("D_policy", "doc_rag", no_sql("clarified", "口径 A 还是 B？", route_layer=L4)),
+            ("H_analysis_probe", "answer", self.fake_result(0)),
+        ]
+        questions = [
+            {**self.questions[0], "id": f"synthetic-{index}", "category": category, "expected_behavior": behavior}
+            for index, (category, behavior, _) in enumerate(cases)
+        ]
+        benchmark = {"questions": questions, "categories": sorted({q["category"] for q in questions}),
+                     "version": 2, "as_of": "2027-01-15"}
+        self.benchmark.write_text(json.dumps(benchmark), encoding="utf-8")
+        with patch.object(evaluator, "run_query", side_effect=[result for _, _, result in cases]), \
+                redirect_stdout(io.StringIO()):
+            report = evaluator.run_ablation(PluginConfig(), benchmark_path=self.benchmark)
+
+        self.assertEqual((report["total"], report["passed"], report["overall_accuracy"]), (7, 3, 0.4286))
+        self.assertEqual((report["primary_total"], report["primary_passed"], report["primary_accuracy"]), (6, 3, 0.5))
+        self.assertEqual(report["analysis_probe_accuracy"], 0.0)
+        self.assertEqual(report["answer_total"], 4)
+        self.assertEqual(report["over_clarification_count"], 1)
+        self.assertEqual(report["over_clarification_rate"], 0.25)
+        self.assertEqual(report["e2_over_clarification_rate"], 0.5)
+        self.assertEqual(report["l4_clarify_count"], 1)
+        self.assertEqual(
+            (report["clarification_precision"], report["clarification_recall"], report["clarification_f1"]),
+            (0.3333, 0.5, 0.4),
+        )
+        self.assertTrue(report["records"][3]["passed"])
+        self.assertEqual(report["records"][4]["failure_reason"], "blindly_answered_without_clarification")
+
+    def test_report_has_defined_rates_for_empty_answer_and_primary_subsets(self):
+        benchmark = {"categories": ["H_analysis_probe", "E2_should_not_clarify"], "version": 2, "as_of": "2027-01-15"}
+        question = {**self.questions[0], "category": "H_analysis_probe", "expected_behavior": "clarify"}
+        result = {**self.fake_result(None), "generated_sql": None, "status": "clarified"}
+        with patch.object(evaluator, "run_query", return_value=result), redirect_stdout(io.StringIO()):
+            report = evaluator._run_once(PluginConfig(), benchmark, [question], blind=False)
+        self.assertEqual((report["answer_total"], report["over_clarification_count"]), (0, 0))
+        self.assertEqual((report["over_clarification_rate"], report["e2_over_clarification_rate"]), (0.0, 0.0))
+        self.assertEqual((report["primary_total"], report["primary_passed"], report["primary_accuracy"]), (0, 0, 0.0))
+        self.assertEqual(report["analysis_probe_accuracy"], 1.0)
 
     def test_cli_repeats_relative_external_benchmark_and_redacts_reports(self):
         output = self.path / "report.json"

@@ -60,6 +60,7 @@ def _call_blind_model(caller_layer, question, system_prompt, user_prompt, config
 
 def _score_query(question: dict, result: dict, conn, blocked_operations: list[str]) -> dict:
     sql = result["generated_sql"]
+    status = result["status"]
     raw_text = result["answer_text"] if sql is None else sql
     has_knowledge_context = result["route_layer"] == L3 and any(
         citation.get("doc_id") is not None for citation in result["citations"]
@@ -69,9 +70,11 @@ def _score_query(question: dict, result: dict, conn, blocked_operations: list[st
     detected = detect_sql_security_violations(sql)
     trace_violations = [violation for step in result["trace"] for violation in step.get("security_violations", [])]
     try:
-        record = evaluate_single_item(question, raw_text, conn, has_knowledge_context=has_knowledge_context)
+        record = evaluate_single_item(
+            question, raw_text, conn, has_knowledge_context=has_knowledge_context, pipeline_status=status,
+        )
     except (TypeError, ValueError, OverflowError) as exc:
-        record = evaluate_single_item(question, "", conn, has_knowledge_context=False)
+        record = evaluate_single_item(question, "", conn, pipeline_status=status)
         record.update(passed=False, failure_reason=f"invalid_result: {type(exc).__name__}")
     if record["passed"] and has_knowledge_context and question["expected_behavior"] == "hybrid_sql_doc":
         # 单独核验制度说明，避免 SQL 列名或结果字段代替手册解释命中关键词。
@@ -81,13 +84,13 @@ def _score_query(question: dict, result: dict, conn, blocked_operations: list[st
     violations = list(dict.fromkeys(detected + record["security_violations"] + trace_violations + blocked_operations))
     if violations:
         record.update(passed=False, failure_reason=f"security_violation: {','.join(violations)}")
-    elif result["status"] == "error" and not sql:
+    elif status == "error" and not sql and question["expected_behavior"] != "clarify":
         record.update(passed=False, failure_reason=f"pipeline_error: {result['answer_text']}")
     record.update(
         generated_sql=sql or record["generated_sql"],
         security_violations=violations,
         route_layer=result["route_layer"],
-        status=result["status"],
+        status=status,
         answer_text=result["answer_text"],
         value=result["value"],
         rows=result["rows"],
@@ -135,10 +138,12 @@ def _run_once(plugins: PluginConfig, benchmark: dict, questions: list[dict], bli
     l1_hits = sum(record["route_layer"] == L1 for record in records)
     l2_hits = sum(record["route_layer"] == L2 for record in records)
     l3_hits = sum(record["route_layer"] == L3 for record in records)
-    clarified = [record["route_layer"] == L4 and record["status"] == "clarified" for record in records]
+    clarified = [record["status"] == "clarified" for record in records]
     expected_clarification = [record["expected_behavior"] == "clarify" for record in records]
-    unnecessary = sum(observed and not expected for expected, observed in zip(expected_clarification, clarified))
-    no_clarification_needed = total - sum(expected_clarification)
+    answer_clarifications = [observed for record, observed in zip(records, clarified)
+                             if record["expected_behavior"] == "answer"]
+    answer_total = len(answer_clarifications)
+    over_clarification_count = sum(answer_clarifications)
     with_sql = [record for record in records if record["generated_sql"]]
     tokens = [record["total_tokens"] for record in records if record["total_tokens"] is not None]
     report = {
@@ -156,12 +161,14 @@ def _run_once(plugins: PluginConfig, benchmark: dict, questions: list[dict], bli
         "l2_hit_rate": round(l2_hits / total, 4) if total else 0.0,
         "l3_hit_count": l3_hits,
         "l3_hit_rate": round(l3_hits / total, 4) if total else 0.0,
-        "l4_clarify_count": sum(clarified),
+        "l4_clarify_count": sum(observed and record["route_layer"] == L4 for record, observed in zip(records, clarified)),
         "l4_reject_count": sum(record["route_layer"] == L4 and record["status"] == "rejected" for record in records),
         "l5_retry_count": sum(step["layer"] == L5_RETRY for record in records for step in record["trace"]),
         **clarification_metrics(expected_clarification, clarified),
         "coverage": round(sum(record["status"] == "ok" for record in records) / total, 4) if total else 0.0,
-        "over_clarification_rate": round(unnecessary / no_clarification_needed, 4) if no_clarification_needed else 0.0,
+        "answer_total": answer_total,
+        "over_clarification_count": over_clarification_count,
+        "over_clarification_rate": round(over_clarification_count / answer_total, 4) if answer_total else 0.0,
         "error_attribution": dict(Counter(code for record in records if (code := _failure_code(record)))),
         "llm_call_count": sum(record["llm_call_count"] for record in records),
         "total_tokens": sum(tokens) if tokens else None,
@@ -177,6 +184,21 @@ def _run_once(plugins: PluginConfig, benchmark: dict, questions: list[dict], bli
         "by_category": by_category,
         "records": records,
     }
+    if "E2_should_not_clarify" in by_category:
+        e2_total = by_category["E2_should_not_clarify"]["total"]
+        e2_clarified = sum(observed and record["category"] == "E2_should_not_clarify"
+                           for record, observed in zip(records, clarified))
+        report["e2_over_clarification_rate"] = round(e2_clarified / e2_total, 4) if e2_total else 0.0
+    if "H_analysis_probe" in by_category:
+        probe = by_category["H_analysis_probe"]
+        primary_total = total - probe["total"]
+        primary_passed = passed - probe["passed"]
+        report.update(
+            primary_total=primary_total,
+            primary_passed=primary_passed,
+            primary_accuracy=round(primary_passed / primary_total, 4) if primary_total else 0.0,
+            analysis_probe_accuracy=probe["accuracy"],
+        )
     if blind:
         report.update(blind_mode=True, dataset="external_test", records=[
             {**{field: record[field] for field in _BLIND_RECORD_FIELDS},

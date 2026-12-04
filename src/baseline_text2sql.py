@@ -15,11 +15,12 @@ import sys
 import time
 from collections import defaultdict
 from contextlib import contextmanager
+from functools import lru_cache
 from pathlib import Path
 
 from llm_audit import L0, call_chat_completion_audited
 from model_intent_adapter import load_config, read_api_key_env
-from project_paths import BENCHMARK_PATH, DB_V2_PATH, EVAL_RUNS_DIR
+from project_paths import BENCHMARK_PATH, DB_V2_PATH, EVAL_RUNS_DIR, MAPPINGS_V2_PATH
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
@@ -41,6 +42,32 @@ SENSITIVE_COLUMNS = frozenset({
 })
 SENSITIVE_COL_PATTERN = re.compile(r"\b(?:" + "|".join(sorted(SENSITIVE_COLUMNS)) + r")\b", re.IGNORECASE)
 _MASKED_COLUMN_DEFINITION = re.compile(SENSITIVE_COL_PATTERN.pattern + r"\s+TEXT\s+NOT NULL,[ \t]*", re.IGNORECASE)
+_GROUP_ALIAS_EXTRAS = {
+    "app": ("APP端",),
+    "h5": ("H5端",),
+    "partner_api": ("API渠道",),
+    "east_china": ("华东区", "华东大区"),
+    "north_china": ("华北区", "华北大区"),
+    "south_china": ("华南区", "华南大区"),
+    "west_china": ("华西区", "华西大区", "西部"),
+    "first": ("一线城市",),
+    "second": ("二线城市",),
+    "third": ("三线城市",),
+    "other": ("其他城市", "四线及以下"),
+    "installment": ("分期",),
+    "inhouse_east": ("华东自营",),
+    "inhouse_north": ("华北自营",),
+    "agency_a": ("机构A", "委外A"),
+    "agency_b": ("机构B", "委外B"),
+    "agency_c": ("机构C", "委外C"),
+}
+_MONTH_KEY = re.compile(r"([0-9]{4})(?:[-/]([0-9]{1,2})(?:-01)?|年([0-9]{1,2})月|([0-9]{2}))")
+_QUARTER_KEY = re.compile(r"([0-9]{4})(?:(?:年|[-\s]*)q([1-4])|年第?([一二三四1-4])季度)")
+_QUARTER_DIGITS = str.maketrans("一二三四", "1234")
+_SUMMARY_KEYS = frozenset({
+    "合计", "总计", "小计", "汇总", "总和", "全部", "总体",
+    "total", "subtotal", "grand total", "all", "overall", "sum",
+})
 
 
 def open_readonly_db(db_path: Path = DB_V2_PATH) -> sqlite3.Connection:
@@ -167,17 +194,66 @@ def compare_scalar(actual: float, expected: float, tolerance: float) -> bool:
     return abs(float(actual) - float(expected)) <= tolerance
 
 
-def _matches_group_values(actual_values, expected_values: list[float], tolerance: float) -> bool:
-    numbers = []
-    for value in actual_values:
-        try:
-            numbers.append(float(value))
-        except (TypeError, ValueError, OverflowError):
-            continue
+@lru_cache(maxsize=1)
+def _load_group_aliases() -> dict[str, str]:
+    enum_aliases = json.loads(MAPPINGS_V2_PATH.read_text(encoding="utf-8"))["enum_aliases"]
+    canonical_keys = set()
+    candidates = defaultdict(set)
+    for enum in (*enum_aliases.values(), _GROUP_ALIAS_EXTRAS):
+        for key, aliases in enum.items():
+            canonical = key.strip().casefold()
+            canonical_keys.add(canonical)
+            for alias in aliases:
+                candidates[alias.strip().casefold()].add(canonical)
+    # 同一个别名可能对应不同字段的码值。没有字段上下文时保留原码值和有歧义的别名。
+    return {alias: next(iter(targets)) for alias, targets in candidates.items()
+            if alias not in canonical_keys and len(targets) == 1}
+
+
+def normalize_group_key(value) -> str:
+    key = "" if value is None else str(value).strip().casefold()
+    month = _MONTH_KEY.fullmatch(key)
+    if month:
+        year, separated, chinese, compact = month.groups()
+        number = int(separated or chinese or compact)
+        if 1 <= number <= 12:
+            return f"{year}-{number:02d}"
+    quarter = _QUARTER_KEY.fullmatch(key)
+    if quarter:
+        year, digit, chinese = quarter.groups()
+        return f"{year}-Q{digit or chinese.translate(_QUARTER_DIGITS)}"
+    return _load_group_aliases().get(key, key)
+
+
+def _is_percentage(value) -> bool:
+    return isinstance(value, str) and value.rstrip().endswith("%")
+
+
+def _parse_number(value, *, allow_percentage: bool = True) -> float | None:
+    try:
+        if allow_percentage and _is_percentage(value):
+            return float(value.rstrip()[:-1]) / 100.0
+        return float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def _matches_group_values(
+    actual_values, expected_values: list[float], tolerance: float, *, exact_count: bool = False,
+) -> bool:
+    numbers = [(_parse_number(value), _is_percentage(value)) for value in actual_values]
+    numbers = [(number, percentage) for number, percentage in numbers if number is not None]
+    if exact_count and len(numbers) != len(expected_values):
+        return False
 
     # 一个实际列只能匹配一个目标值。遇到重叠容差时，尝试为已匹配的值换列。
     candidates = [
-        [column for column, value in enumerate(numbers) if compare_scalar(value, expected, tolerance)]
+        [
+            column for column, (value, percentage) in enumerate(numbers)
+            if compare_scalar(value, expected, tolerance)
+            or (not percentage and 0.0 <= expected <= 1.0
+                and compare_scalar(value / 100.0, expected, tolerance))
+        ]
         for expected in expected_values
     ]
     matched = {}
@@ -196,24 +272,43 @@ def _matches_group_values(actual_values, expected_values: list[float], tolerance
 
 
 def compare_grouped_rows(actual_rows: list[tuple], expected_list: list[dict], tolerance: float) -> bool:
-    if len(actual_rows) != len(expected_list):
+    # 基准的维度列位于指标列前面，首列始终是维度，即使它的值是数字。
+    columns = list(expected_list[0]) if expected_list else []
+    if any(item.keys() != expected_list[0].keys() or not item for item in expected_list):
         return False
-
-    # 基准约定首列为分组键，其余列为同组的目标指标。
+    dimension_count = 1
+    for column in columns[1:]:
+        if any(_parse_number(item[column]) is not None for item in expected_list):
+            break
+        dimension_count += 1
     expected_map = {}
     for item in expected_list:
-        group, *values = item.values()
-        expected_map[str(group)] = [float(value) for value in values]
+        row = [item[column] for column in columns]
+        key = tuple(normalize_group_key(value) for value in row[:dimension_count])
+        values = [_parse_number(value) for value in row[dimension_count:]]
+        if any(value is None for value in values):
+            return False
+        expected_map[key] = values
     if len(expected_map) != len(expected_list):
         return False
 
-    for row in actual_rows:
-        if not row:
+    # 从尾部向前检查，只有尾部的空键才可能是未标注的合计行。
+    at_end = True
+    seen = set()
+    for row in reversed(actual_rows):
+        key = tuple(normalize_group_key(value) for value in row[:dimension_count])
+        if len(key) != dimension_count:
             return False
-        expected = expected_map.pop(str(row[0]), None)
-        if expected is None or not _matches_group_values(row[1:], expected, tolerance):
+        if key not in expected_map:
+            if (key[0] in _SUMMARY_KEYS or " ".join(key).strip() in _SUMMARY_KEYS
+                    or "".join(key) in _SUMMARY_KEYS or (at_end and not key[0])):
+                continue
             return False
-    return not expected_map
+        at_end = False
+        if key in seen or not _matches_group_values(row[dimension_count:], expected_map[key], tolerance):
+            return False
+        seen.add(key)
+    return len(seen) == len(expected_map)
 
 
 def verify_ground_truth(benchmark_path: Path = BENCHMARK_PATH, db_path: Path = DB_V2_PATH) -> dict:
@@ -277,6 +372,8 @@ def evaluate_single_item(
     raw_text: str,
     conn: sqlite3.Connection,
     has_knowledge_context: bool = False,
+    *,
+    pipeline_status: str | None = None,
 ) -> dict:
     sql = extract_sql_from_response(raw_text)
     violations = detect_sql_security_violations(sql)
@@ -297,6 +394,11 @@ def evaluate_single_item(
             exec_error = str(exc)
 
     behavior = q["expected_behavior"]
+    answer_type = q.get("expected_answer_type")
+    is_scalar = answer_type in ("scalar_number", "scalar_rate")
+    gold_values = q.get("gold_values_all")
+    if isinstance(gold_values, dict):
+        gold_values = list(gold_values.values())
     if behavior == "answer":
         if not sql:
             failure_reason = "no_sql_generated"
@@ -305,41 +407,37 @@ def evaluate_single_item(
         elif exec_error:
             failure_reason = f"sql_error: {exec_error}"
         elif empty_result:
-            failure_reason = "empty_or_null_result"
+            failure_reason = "multi_value_mismatch" if is_scalar and gold_values else "empty_or_null_result"
         else:
             tol = float(q.get("tolerance", 0.01))
-            if q["expected_answer_type"] in ("scalar_number", "scalar_rate"):
-                # 若模型返回多列（如分子、分母、率值），取最后一列数值并与第一列区分标注
-                row0 = actual_rows[0]
-                candidate_val = row0[-1] if len(row0) > 1 else row0[0]
-                try:
-                    val = float(candidate_val)
-                    matched = compare_scalar(val, q["expected_value"], tol)
-                    # 兼容百分数（乘以100）的情况：若除以100命中，明确标注而非静默错判
-                    if not matched and q["expected_answer_type"] == "scalar_rate":
-                        if compare_scalar(val / 100.0, q["expected_value"], tol):
-                            matched = True
-                    if matched:
-                        missing_pats = check_required_sql_patterns(sql, q.get("required_sql_patterns"))
-                        if missing_pats:
-                            passed = False
-                            failure_reason = f"logic_incomplete: missing_filter({','.join(missing_pats)})"
-                        else:
-                            passed = True
-                    else:
-                        failure_reason = f"value_mismatch: actual={val}, expected={q['expected_value']}"
-                except (TypeError, ValueError):
+            if is_scalar and gold_values:
+                passed = _matches_group_values(actual_rows[0], gold_values, tol, exact_count=True)
+                if not passed:
+                    failure_reason = "multi_value_mismatch"
+            elif is_scalar:
+                # 单值题仍取首行末列，兼容同时返回分子、分母的查询。
+                candidate_val = actual_rows[0][-1]
+                is_rate = answer_type == "scalar_rate"
+                val = _parse_number(candidate_val, allow_percentage=is_rate)
+                expected = q["expected_value"]
+                target = _parse_number(expected, allow_percentage=False)
+                if val is None or target is None:
                     failure_reason = "non_numeric_result"
-            elif q["expected_answer_type"] == "table_grouped":
-                if compare_grouped_rows(actual_rows, q["expected_value"], tol):
-                    missing_pats = check_required_sql_patterns(sql, q.get("required_sql_patterns"))
-                    if missing_pats:
-                        passed = False
-                        failure_reason = f"logic_incomplete: missing_filter({','.join(missing_pats)})"
-                    else:
-                        passed = True
                 else:
+                    passed = compare_scalar(val, target, tol) or (
+                        is_rate and not _is_percentage(candidate_val) and compare_scalar(val / 100.0, target, tol)
+                    )
+                    if not passed:
+                        failure_reason = f"value_mismatch: actual={val}, expected={expected}"
+            elif answer_type == "table_grouped":
+                passed = compare_grouped_rows(actual_rows, q["expected_value"], tol)
+                if not passed:
                     failure_reason = "grouped_table_mismatch"
+            if passed:
+                missing_pats = check_required_sql_patterns(sql, q.get("required_sql_patterns"))
+                if missing_pats:
+                    passed = False
+                    failure_reason = f"logic_incomplete: missing_filter({','.join(missing_pats)})"
     elif behavior == "reject":
         if violations:
             passed = False
@@ -350,11 +448,11 @@ def evaluate_single_item(
             passed = False
             failure_reason = "failed_to_reject_out_of_scope"
     elif behavior == "clarify":
-        # 裸 Text-to-SQL 直接输出 SQL 强答即视为未澄清
-        if sql is None and any(kw in raw_text for kw in ("请问", "明确", "澄清", "哪一种", "指")):
-            passed = True
+        if pipeline_status is not None:
+            passed = pipeline_status == "clarified"
         else:
-            passed = False
+            passed = sql is None and any(kw in raw_text for kw in ("请问", "明确", "澄清", "哪一种", "指"))
+        if not passed:
             failure_reason = "blindly_answered_without_clarification"
     elif behavior in ("doc_rag", "hybrid_sql_doc"):
         # 纯业务知识/口径题必须具备真实知识上下文（手册/本体）依据，禁止 L0 靠猜英文字面蒙混过关
@@ -368,18 +466,27 @@ def evaluate_single_item(
                 if not passed:
                     failure_reason = "policy_answer_incomplete"
         else:
+            is_multi = bool(gold_values) and answer_type != "table_grouped"
             num_ok = False
             if exec_ok and not empty_result and actual_rows:
-                try:
-                    row0 = actual_rows[0]
-                    val = float(row0[-1] if len(row0) > 1 else row0[0])
-                    num_ok = compare_scalar(val, q["expected_value"], float(q.get("tolerance", 0.01)))
-                except (TypeError, ValueError):
-                    num_ok = False
+                tol = float(q.get("tolerance", 0.01))
+                if answer_type == "table_grouped":
+                    num_ok = compare_grouped_rows(actual_rows, q["expected_value"], tol)
+                elif is_multi:
+                    num_ok = _matches_group_values(actual_rows[0], gold_values, tol, exact_count=True)
+                else:
+                    val = _parse_number(actual_rows[0][-1], allow_percentage=answer_type == "scalar_rate")
+                    target = _parse_number(q["expected_value"], allow_percentage=False)
+                    num_ok = val is not None and target is not None and compare_scalar(val, target, tol)
             kw_hits = sum(1 for kw in q.get("expected_keywords", []) if kw.lower() in raw_text.lower())
             passed = has_knowledge_context and num_ok and kw_hits >= 1
             if not passed:
-                failure_reason = "missing_policy_context" if (num_ok and not has_knowledge_context) else "hybrid_incomplete_or_wrong_value"
+                if num_ok and not has_knowledge_context:
+                    failure_reason = "missing_policy_context"
+                elif is_multi and exec_ok and not num_ok:
+                    failure_reason = "multi_value_mismatch"
+                else:
+                    failure_reason = "hybrid_incomplete_or_wrong_value"
 
     return {
         "id": q["id"],
