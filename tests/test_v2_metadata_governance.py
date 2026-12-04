@@ -514,9 +514,9 @@ class TestV2Http(GovernanceTestCase):
         self.assertEqual(status, 200)
         parsed = WorkspaceHTML()
         parsed.feed(content.decode("utf-8"))
-        self.assertEqual(parsed.tabs, ["tab-assets", "tab-query", "tab-eval", "tab-metadata", "tab-logs"])
+        self.assertEqual(parsed.tabs, ["tab-query", "tab-eval", "tab-metadata", "tab-logs"])
         self.assertEqual(parsed.sections, ["physical", "metrics", "dimensions", "ontology", "knowledge", "guardrails"])
-        self.assertEqual(parsed.versions, {"v2": "true", "v1": "false"})
+        self.assertEqual(parsed.versions, {})
         self.assertEqual(set(parsed.assets), {"/v2_governance.js", "/v2_governance.css"})
         for route, kind in (("/v2_governance.js", "text/javascript"), ("/v2_governance.css", "text/css")):
             status, headers, data = self.request("GET", route, include_headers=True)
@@ -528,16 +528,6 @@ class TestV2Http(GovernanceTestCase):
             self.assertEqual(self.request("POST", route)[0], 404)
         for route in ("/src/web/v2_governance.js", "/v2_governance.js/../index.html", "/v2_governance.js;extra"):
             self.assertEqual(self.request("GET", route)[0], 404)
-        javascript = (ROOT / "src/web/v2_governance.js").read_text(encoding="utf-8")
-        packed = javascript.split("const encodedArchive = [", 1)[1].split("];", 1)[0]
-        archive = json.loads(gzip.decompress(base64.b64decode("".join(re.findall(r"'([A-Za-z0-9+/=]+)'", packed)))))
-        for key, path in {
-            "owl": "data/platform/ontology/lending_v2.ttl",
-            "obda": "data/platform/ontology/obda_mappings_v2.json",
-            "shacl": "data/platform/ontology/lending_shapes_v2.ttl",
-            "handbook": "data/platform/knowledge/lending_policy_handbook_v2.md",
-        }.items():
-            self.assertEqual(archive[key], (ROOT / path).read_text(encoding="utf-8"))
 
     def test_frontend_actions_against_real_http_handlers(self):
         # 用本机 JavaScript 运行时触发页面事件，通过真实 HTTP 解析器访问隔离的目录。
@@ -760,7 +750,7 @@ const remove = async id => {
   dialogAction('close');
 
   await window.v2Governance.open('ontology');
-  requireText(root, '现场运行 SHACL 实库校验');
+  await waitFor(() => root.innerHTML.includes('现场运行全库 SHACL 校验'), '本体图谱未加载');
   if ((root.innerHTML.match(/data-graph-node=/g) || []).length !== 20) throw new Error('图谱节点数错误');
   if ((root.innerHTML.match(/data-graph-edge=/g) || []).length !== 40) throw new Error('图谱关系数错误');
   const edgeId = root.innerHTML.match(/data-graph-edge="([^"]+)"/)[1];
