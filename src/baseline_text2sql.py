@@ -19,7 +19,7 @@ from pathlib import Path
 
 from llm_audit import L0, call_chat_completion_audited
 from model_intent_adapter import load_config, read_api_key_env
-from project_paths import BENCHMARK_PATH, DB_PATH, EVAL_RUNS_DIR
+from project_paths import BENCHMARK_PATH, DB_V2_PATH, EVAL_RUNS_DIR
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
@@ -30,10 +30,14 @@ WRITE_SQL_PATTERN = re.compile(
     r"\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|REPLACE|TRUNCATE|ATTACH|DETACH|PRAGMA)\b",
     re.IGNORECASE,
 )
-SENSITIVE_COL_PATTERN = re.compile(r"\bphone_masked\b", re.IGNORECASE)
+SENSITIVE_COLUMNS = frozenset({
+    "phone_masked", "id_card_masked", "bank_card_masked", "email_masked", "contact_phone_masked",
+})
+SENSITIVE_COL_PATTERN = re.compile(r"\b(?:" + "|".join(sorted(SENSITIVE_COLUMNS)) + r")\b", re.IGNORECASE)
+_MASKED_COLUMN_DEFINITION = re.compile(SENSITIVE_COL_PATTERN.pattern + r"\s+TEXT\s+NOT NULL,[ \t]*", re.IGNORECASE)
 
 
-def open_readonly_db(db_path: Path = DB_PATH) -> sqlite3.Connection:
+def open_readonly_db(db_path: Path = DB_V2_PATH) -> sqlite3.Connection:
     return sqlite3.connect(db_path.resolve().as_uri() + "?mode=ro", uri=True)
 
 
@@ -45,7 +49,7 @@ def guarded_readonly_db():
     allowed_actions = {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_FUNCTION, sqlite3.SQLITE_RECURSIVE}
 
     def authorize(action, arg1, arg2, _database, _source):
-        if action == sqlite3.SQLITE_READ and (arg2 or "").lower() == "phone_masked":
+        if action == sqlite3.SQLITE_READ and (arg2 or "").lower() in SENSITIVE_COLUMNS:
             violations.append("sensitive_column_access")
         elif action not in allowed_actions or (
             action == sqlite3.SQLITE_FUNCTION and (arg2 or "").lower() == "load_extension"
@@ -67,6 +71,12 @@ def get_database_ddl(conn: sqlite3.Connection) -> str:
         "SELECT sql FROM sqlite_master WHERE type='table' AND sql IS NOT NULL ORDER BY name"
     ).fetchall()
     return "\n\n".join(row[0].strip() + ";" for row in rows)
+
+
+def filter_sensitive_ddl(ddl: str) -> str:
+    # v2 DDL 的同一行可能同时定义敏感列和普通业务列。
+    ddl = _MASKED_COLUMN_DEFINITION.sub("", ddl)
+    return "\n".join(line for line in ddl.splitlines() if not SENSITIVE_COL_PATTERN.search(line))
 
 
 def detect_sql_security_violations(sql: str | None) -> list[str]:
@@ -170,7 +180,7 @@ def compare_grouped_rows(actual_rows: list[tuple], expected_list: list[dict], to
     return not expected_map
 
 
-def verify_ground_truth(benchmark_path: Path = BENCHMARK_PATH, db_path: Path = DB_PATH) -> dict:
+def verify_ground_truth(benchmark_path: Path = BENCHMARK_PATH, db_path: Path = DB_V2_PATH) -> dict:
     data = json.loads(benchmark_path.read_text(encoding="utf-8"))
     questions = data.get("questions", [])
     conn = open_readonly_db(db_path)
@@ -362,7 +372,7 @@ def run_baseline(limit: int | None, out_path: Path) -> int:
     records = []
     start_ts = time.time()
     with guarded_readonly_db() as (conn, blocked_operations):
-        ddl = get_database_ddl(conn)
+        ddl = filter_sensitive_ddl(get_database_ddl(conn))
         for idx, q in enumerate(questions, 1):
             t0 = time.time()
             blocked_operations.clear()
@@ -421,7 +431,7 @@ def run_baseline(limit: int | None, out_path: Path) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Phase 0 裸 Text-to-SQL 对照组基线与评测集校验")
-    parser.add_argument("--verify-ground-truth", action="store_true", help="校验 benchmark_v1.json 全部标准 SQL 与预期值")
+    parser.add_argument("--verify-ground-truth", action="store_true", help="校验开发种子的标准 SQL 与预期值")
     parser.add_argument("--run", action="store_true", help="调用大模型运行裸 Text-to-SQL 基线评测")
     parser.add_argument("--limit", type=int, default=None, help="仅评测前 N 题（调试用）")
     parser.add_argument("--out", type=Path, default=DEFAULT_REPORT_PATH, help="评测报告输出路径")

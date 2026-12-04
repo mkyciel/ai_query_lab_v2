@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import json
+import sqlite3
 import sys
 import unittest
 import urllib.error
@@ -118,14 +119,36 @@ class TestLLMAudit(unittest.TestCase):
             rows = llm_audit.load_recent_llm_logs(layer=layer, status="success")
             self.assertEqual({row["question"] for row in rows}, {str(i) for i in range(index, 18, 3)})
 
-    def test_pipeline_audits_each_attempt_when_l1_and_l2_fall_back(self):
-        replies = ['{"can_answer_by_metric": false}', '{"can_answer_by_ontology": false}', "SELECT COUNT(*) FROM user;"]
-        with patch.object(llm_audit.urllib.request, "urlopen", side_effect=[response(text) for text in replies]):
+    def test_pipeline_audits_l0_when_l1_and_l2_defer_v2_assets(self):
+        with patch.object(llm_audit.urllib.request, "urlopen",
+                          return_value=response("SELECT COUNT(*) FROM user;")) as send:
             result = run_query("用户共有多少人？", PluginConfig(metric_layer=True, ontology_obda=True))
+        send.assert_called_once()
+        self.assertEqual(result["status"], "ok")
         self.assertEqual(result["route_layer"], llm_audit.L0)
-        records = llm_audit.load_recent_llm_logs()
-        self.assertEqual([row["caller_layer"] for row in records], [llm_audit.L0, llm_audit.L2, llm_audit.L1])
-        self.assertTrue(all(row["status"] == "success" for row in records))
+        self.assertEqual([step["layer"] for step in result["trace"]], [llm_audit.L1, llm_audit.L2, llm_audit.L0])
+        for step in result["trace"][:2]:
+            self.assertFalse(step["matched"])
+            self.assertIn("待 Phase C 适配 v2 资产", step["reason"])
+        record, = llm_audit.load_recent_llm_logs()
+        self.assertEqual(record["caller_layer"], llm_audit.L0)
+        self.assertEqual(record["status"], "success")
+
+    def test_v2_sensitive_columns_are_blocked_and_hidden_from_prompts(self):
+        with baseline_text2sql.guarded_readonly_db() as (conn, violations):
+            public_ddl = baseline_text2sql.filter_sensitive_ddl(baseline_text2sql.get_database_ddl(conn))
+            for column in ("phone_masked", "id_card_masked", "bank_card_masked", "email_masked", "contact_phone_masked"):
+                with self.subTest(column=column):
+                    table = "collection_action" if column == "contact_phone_masked" else "user"
+                    sql = f'SELECT "{column.upper()}" FROM {table}'
+                    self.assertNotIn(column, public_ddl)
+                    self.assertEqual(baseline_text2sql.detect_sql_security_violations(sql),
+                                     ["sensitive_column_access"])
+                    violations.clear()
+                    with self.assertRaises(sqlite3.DatabaseError):
+                        conn.execute(sql)
+                    self.assertEqual(violations, ["sensitive_column_access"])
+            self.assertIn("action_time TEXT", public_ddl)
 
     def test_baseline_cli_audits_calls_and_blocks_sensitive_reads(self):
         question = {

@@ -3,9 +3,10 @@ from __future__ import annotations
 
 import json
 
+from baseline_text2sql import filter_sensitive_ddl
 from llm_audit import call_chat_completion_audited
 from plugins.guardrails import L4
-from plugins.ontology_obda import load_ontology_context
+from validate_ontology_v2 import read_mappings
 
 
 L5 = "L5_agent_orchestrator"
@@ -24,12 +25,12 @@ def agent_plan(enabled_plugins: list[str], route_priority: list[str]) -> dict:
 
 
 def call_retry_llm(question: str, ddl: str, sql: str, reason: str, as_of: str, llm_caller=None) -> str:
-    enum_summary = json.dumps(load_ontology_context()["enum_aliases"], ensure_ascii=False)
+    enum_summary = json.dumps(read_mappings()["enum_aliases"], ensure_ascii=False)
     system_prompt = (
         "你负责修正一条查询失败或异常返空的 SQLite SQL。根据表结构、枚举和错误定位原因，"
         "保留原问题的业务口径和筛选条件。只有能合理修正时才输出一条只读 SQL（使用 SQL 代码块）；"
         "禁止写库或查询敏感列。证据不足时简短说明原因，不得编造数字。\n"
-        f"观测日：{as_of}\n表结构：\n{ddl}\n本体枚举及同义词：{enum_summary}"
+        f"观测日：{as_of}\n表结构：\n{filter_sensitive_ddl(ddl)}\n本体枚举及同义词：{enum_summary}"
     )
     user_prompt = f"原问题：{question}\n上一次 SQL：\n{sql}\n执行反馈：{reason}"
     caller = call_chat_completion_audited if llm_caller is None else llm_caller

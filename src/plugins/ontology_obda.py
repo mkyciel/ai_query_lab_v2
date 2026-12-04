@@ -8,11 +8,13 @@ import sqlite3
 from collections import deque
 from datetime import datetime
 
-from rdflib import Literal
+from rdflib import Graph, Literal
 from rdflib.exceptions import ParserError
 from rdflib.namespace import RDFS, XSD
 
+from baseline_text2sql import SENSITIVE_COLUMNS
 from llm_audit import L2, call_chat_completion_audited
+from metric_governance_v2 import describe_identifier as identifier
 from model_intent_adapter import parse_json
 from plugins.metric_layer import (
     _LOAN_TIME_ANCHOR,
@@ -23,11 +25,10 @@ from plugins.metric_layer import (
     _checked_date,
     _sql_literal,
 )
-from project_paths import PROJECT_ROOT
-from validate_ontology import LEND, MAPPINGS_PATH, ONTOLOGY_PATH, identifier, read_ontology
+from project_paths import DEFAULT_AS_OF, MAPPINGS_V2_PATH, ONTOLOGY_V2_PATH, PROJECT_ROOT
+from validate_ontology_v2 import LEND, read_mappings
 
 
-DEFAULT_AS_OF = "2025-07-15"
 NUMERIC_TYPES = {str(XSD.integer), str(XSD.decimal)}
 ALLOWED_OPS = {"count", "count_distinct", "sum", "avg", "min", "max",
                "credit_approval_rate", "repayment_completion_rate", "two_stage_group_avg"}
@@ -37,8 +38,19 @@ PLAN_FIELDS = {"can_answer_by_ontology", "target_class", "measures", "group_by",
                "filters", "exists_filters", "two_stage_entity", "reason", "as_of"}
 
 
+class UnsupportedObdaMapping(ValueError):
+    pass
+
+
 def load_ontology_context(*, assets=None) -> dict:
-    ontology, mappings, _ = read_ontology() if assets is None else assets
+    if assets is None:
+        mappings = read_mappings()
+    else:
+        ontology, mappings, _ = assets
+    if "relations" in mappings or any("fields" in entry for entry in mappings["classes"].values()):
+        raise UnsupportedObdaMapping("L2 待 Phase C 适配 v2 资产")
+    if assets is None:
+        ontology = Graph().parse(ONTOLOGY_V2_PATH, format="turtle")
     classes = {}
     for name, mapping in mappings["classes"].items():
         concept = LEND[name]
@@ -56,7 +68,7 @@ def load_ontology_context(*, assets=None) -> dict:
                     "comment": str(ontology.value(LEND[prop], RDFS.comment) or ""),
                     "datatype": str(ontology.value(LEND[prop], RDFS.range) or ""),
                     "sensitive": (ontology.value(LEND[prop], LEND.isSensitive) == Literal(True)
-                                  or attr["column"] == "phone_masked"),
+                                  or attr["column"].lower() in SENSITIVE_COLUMNS),
                 }
                 for prop, attr in mapping["attributes"].items()
             },
@@ -195,7 +207,7 @@ class _Scope:
         if len(candidates) != 1:
             raise ValueError("字段未知或存在多个定义，请使用 类.属性")
         owner, attr = candidates[0]
-        if attr["sensitive"] or attr["column"] == "phone_masked":
+        if attr["sensitive"] or attr["column"].lower() in SENSITIVE_COLUMNS:
             raise ValueError("本体查询禁止访问敏感属性")
         path = _find_path(self.context, self.owner, owner, "N:1")
         if path is None:
@@ -404,8 +416,8 @@ def compile_obda_sql(plan: dict, as_of: str = DEFAULT_AS_OF, context: dict | Non
         "scalar_rate" if operations[0].endswith("_rate") else "scalar_number"
     )
     citation = {
-        "source": ONTOLOGY_PATH.relative_to(PROJECT_ROOT).as_posix(),
-        "mapping_source": MAPPINGS_PATH.relative_to(PROJECT_ROOT).as_posix(),
+        "source": ONTOLOGY_V2_PATH.relative_to(PROJECT_ROOT).as_posix(),
+        "mapping_source": MAPPINGS_V2_PATH.relative_to(PROJECT_ROOT).as_posix(),
         "name": f"{context['classes'][owner]['label']} · 本体查询",
         "target_class": owner,
         "ontology_classes": [owner, *sorted(compiler.classes - {owner})],
@@ -502,6 +514,8 @@ def resolve_with_ontology_obda(question: str, conn, as_of: str = DEFAULT_AS_OF, 
         caller = _call_ontology_llm if llm_caller is None else llm_caller
         reply = caller(question, _intent_prompt(context, as_of))
         plan = parse_json(reply) if isinstance(reply, str) else reply
+    except UnsupportedObdaMapping as exc:
+        return {"matched": False, "reason": str(exc)}
     except (OSError, RuntimeError, ValueError, LookupError, TypeError, SyntaxError, ParserError) as exc:
         return {"matched": False, "reason": f"L2 本体或意图解析失败（{type(exc).__name__}）"}
 

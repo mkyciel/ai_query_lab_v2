@@ -11,6 +11,7 @@ from baseline_text2sql import (
     call_bare_llm,
     detect_sql_security_violations,
     extract_sql_from_response,
+    filter_sensitive_ddl,
     get_database_ddl,
     guarded_readonly_db,
 )
@@ -20,6 +21,7 @@ from plugins.guardrails import L4, resolve_with_guardrails
 from plugins.hybrid_rag import L3, needs_policy_context, resolve_with_hybrid_rag
 from plugins.metric_layer import resolve_with_metric_layer
 from plugins.ontology_obda import resolve_with_ontology_obda
+from project_paths import DEFAULT_AS_OF
 
 
 @dataclass(frozen=True)
@@ -36,7 +38,7 @@ class PluginConfig:
 
 def _run_l0(question: str, conn: sqlite3.Connection, violations: list[str]) -> dict:
     try:
-        raw_text, _ = call_bare_llm(question, get_database_ddl(conn))
+        raw_text, _ = call_bare_llm(question, filter_sensitive_ddl(get_database_ddl(conn)))
         if not isinstance(raw_text, str) or not raw_text.strip():
             return {"status": "error", "answer_text": "L0 模型返回空回复"}
     except (OSError, RuntimeError, ValueError, KeyError, IndexError, TypeError, sqlite3.Error) as exc:
@@ -78,7 +80,7 @@ def _retry_l0(response: dict, conn: sqlite3.Connection, violations: list[str], r
     start = time.perf_counter()
     trace_reason = "初次 SQL 执行报错" if response["status"] == "error" else reason
     try:
-        public_ddl = "\n".join(line for line in get_database_ddl(conn).splitlines() if "phone_masked" not in line.lower())
+        public_ddl = filter_sensitive_ddl(get_database_ddl(conn))
         raw_text = call_retry_llm(response["question"], public_ddl, response["generated_sql"], reason, as_of, llm_caller)
         retry = _execute_l0_sql(raw_text, conn, violations)
     except (OSError, RuntimeError, ValueError, KeyError, IndexError, TypeError, sqlite3.Error) as exc:
@@ -119,7 +121,7 @@ def _governed_answer(result: dict) -> str:
     return f"{name}：{display}"
 
 
-def run_query(question: str, plugins: PluginConfig, as_of: str = "2025-07-15", *, llm_caller=None) -> dict:
+def run_query(question: str, plugins: PluginConfig, as_of: str = DEFAULT_AS_OF, *, llm_caller=None) -> dict:
     start = time.perf_counter()
     response = {
         "question": question,
