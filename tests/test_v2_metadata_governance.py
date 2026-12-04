@@ -83,6 +83,10 @@ class TestV2Assets(unittest.TestCase):
         self.assertEqual(len(self.catalog["domains"]), 8)
         self.assertEqual(len(metrics), len(self.catalog["metrics"]))
         self.assertEqual(metrics.keys(), {metric["metric_id"] for metric in reference["metrics"]})
+        average = metrics["credit_avg_amt"]
+        self.assertIs(average["is_default"], True)
+        self.assertEqual(set(average["aliases"]), {"平均授信金额", "平均授信额度"})
+        self.assertIn("按笔平均", average["business_definition"])
         counts = Counter(metric["metric_type"] for metric in metrics.values())
         self.assertEqual(counts, {"atomic": 52, "composite": 43})
         for key, metric in metrics.items():
@@ -155,6 +159,21 @@ class TestV2Assets(unittest.TestCase):
         failures = {rule["id"]: rule["violation_count"] for rule in report["shacl"]["checks"] if not rule["passed"]}
         self.assertEqual(failures, {"DwdRepaySchedule_paid_date_AsOf": 1, "DwdUserInfo_gender_Enum": 1, "DwdLoanApplicationFunding": 1})
         self.assertFalse(next(node for node in graph["nodes"] if node["id"] == "DwdRepaySchedule")["shacl_passed"])
+
+    def test_shacl_detects_pending_applications_with_decision_or_booking_fields(self):
+        with closing(open_readonly_db(DB_V2_PATH)) as source, closing(sqlite3.connect(":memory:")) as conn:
+            source.backup(conn)
+            conn.execute("""
+                UPDATE dwd_credit_application SET limit_valid_to = '2027-01-15'
+                WHERE credit_apply_id = (SELECT MIN(credit_apply_id) FROM dwd_credit_application WHERE credit_status = 'pending')
+            """)
+            conn.execute("""
+                UPDATE dwd_loan_application SET booking_time = apply_time
+                WHERE loan_apply_id = (SELECT MIN(loan_apply_id) FROM dwd_loan_application WHERE decision_status = 'pending')
+            """)
+            report = validate_ontology_v2(conn)
+        failures = {rule["id"]: rule["violation_count"] for rule in report["shacl"]["checks"] if not rule["passed"]}
+        self.assertEqual(failures, {"DwdCreditApplicationDecision": 1, "DwdLoanApplicationDecision": 1})
 
     def test_validator_rejects_wrong_physical_mapping_and_snapshot_rule(self):
         mappings = copy.deepcopy(self.mappings)
@@ -776,7 +795,7 @@ const remove = async id => {
   action('zoom-in');
   if (!root.querySelector('#v2-ontology-svg').attrs.viewBox) throw new Error('缩放未更新 SVG viewBox');
   action('validate');
-  await waitFor(() => root.innerHTML.includes('校验完成 · 205 项规则 · 0 条违例'), 'SHACL 校验未刷新');
+  await waitFor(() => /校验完成 · \d+ 项规则 · 0 条违例/.test(root.innerHTML), 'SHACL 校验未刷新');
   pick('ui_registered_count');
   requireText(root.querySelector('#v2-metric-detail'), '界面注册数');
 

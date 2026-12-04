@@ -30,9 +30,9 @@ TABLE_ROWS = {
     "dim_mkt_campaign": (36, 36),
     "dwd_mkt_coupon_grant": (8500, 9500),
     "dws_mkt_channel_cost_daily": (2920, 2920),
-    "dwd_credit_application": (13500, 14500),
-    "dwd_credit_bureau_snapshot": (13500, 14500),
-    "dwd_loan_application": (11500, 12500),
+    "dwd_credit_application": (13500, 15000),
+    "dwd_credit_bureau_snapshot": (13500, 15000),
+    "dwd_loan_application": (11500, 13000),
     "dwd_repay_schedule": (70000, 85000),
     "dwd_repay_early_settlement": (1000, 1400),
     "dwd_repay_loan_extension": (500, 800),
@@ -54,6 +54,11 @@ METRIC_FIELDS = {
     "metric_id", "name", "domain", "unit", "answer_type", "department_owner",
     "conflict_group", "business_definition", "default_time_field", "primary_tables", "reference_sql",
 }
+METRIC_RATE_PAIRS = (
+    ("loan_audit_user_rate", "loan_audit_order_rate"),
+    ("credit_audit_user_rate", "credit_audit_order_rate"),
+    ("credit_audit_suc_order_rate", "credit_suc_order_rate"),
+)
 
 
 class VerificationError(ValueError):
@@ -89,7 +94,7 @@ def verify_schema(conn, database):
     column_count = sum(map(len, columns.values()))
     require(len(columns) == 20 and set(columns) == set(SCHEMA), "业务表结构与 20 张表契约不符")
     require(column_count == 368, f"字段数须为 368，实际 {column_count}")
-    require(15_000_000 <= database.stat().st_size <= 35_000_000, "SQLite 文件大小须为 15–35 MB")
+    require(15_000_000 <= database.stat().st_size <= 36_000_000, "SQLite 文件大小须为 15–36 MB")
     require(scalar(conn, "PRAGMA integrity_check") == "ok", "SQLite 完整性检查失败")
     require(conn.execute("PRAGMA foreign_key_check").fetchone() is None, "存在无效外键")
 
@@ -183,12 +188,12 @@ def verify_data_quality(conn):
     """) > 0, "活动渠道缺少大小写质量样本")
     late_rate = scalar(conn, """
         SELECT AVG(1.0 * (julianday(etl_load_time)
-            - julianday(COALESCE(disbursement_time, cancel_time, decision_time)) >= 1))
+            - julianday(COALESCE(disbursement_time, cancel_time, decision_time, apply_time)) >= 1))
         FROM dwd_loan_application
     """)
     extreme_lag = scalar(conn, """
         SELECT COUNT(*) FROM dwd_loan_application
-        WHERE julianday(etl_load_time) - julianday(COALESCE(disbursement_time, cancel_time, decision_time)) >= 4
+        WHERE julianday(etl_load_time) - julianday(COALESCE(disbursement_time, cancel_time, decision_time, apply_time)) >= 4
     """)
     require(.02 <= late_rate <= .04 and extreme_lag == 0, f"借款迟到比例或延迟范围异常 {late_rate:.2%}")
     return late_rate
@@ -219,6 +224,8 @@ def verify_detail(conn):
         WHERE c.user_id <> b.user_id OR b.snapshot_time > c.apply_time OR u.register_time > c.apply_time
            OR (c.credit_status = 'approved') <> (c.approved_amount > 0) OR c.approved_amount > c.apply_amount
            OR (c.credit_status = 'pending') <> (c.decision_time IS NULL)
+           OR (c.credit_status = 'pending' AND (c.approved_amount <> 0 OR c.reject_reason IS NOT NULL
+               OR c.limit_valid_to IS NOT NULL))
            OR b.hard_inquiry_cnt_3m > b.hard_inquiry_cnt_6m
     """)
     require(credit_errors == 0, f"授信和征信事实有 {credit_errors} 行不一致")
@@ -230,6 +237,11 @@ def verify_detail(conn):
            OR l.product_id <> p.product_id OR l.risk_grade <> p.risk_level
            OR date(l.apply_time) < p.effective_from OR date(l.apply_time) >= p.effective_to
            OR l.annual_interest_rate <> p.annual_interest_rate
+           OR l.decision_status <> CASE WHEN l.loan_status IN ('pending', 'rejected') THEN l.loan_status ELSE 'approved' END
+           OR (l.decision_status = 'pending') <> (l.decision_time IS NULL)
+           OR (l.decision_status = 'pending' AND (l.booked_amount <> 0 OR l.booking_time IS NOT NULL
+               OR l.booking_load_time IS NOT NULL OR l.service_fee <> 0 OR l.upfront_fee <> 0
+               OR l.disbursed_amount <> 0 OR l.actual_transfer_amt <> 0 OR l.is_first_loan <> 0))
            OR (l.loan_status = 'disbursed') <> (l.disbursement_time IS NOT NULL)
            OR (l.loan_status = 'disbursed') <> (l.disbursed_amount > 0)
            OR (l.loan_status = 'disbursed') <> (l.fund_arrival_time IS NOT NULL)
@@ -301,6 +313,32 @@ def verify_detail(conn):
     require(repayment_errors == 0, f"有 {repayment_errors} 期与 {as_of} 还款快照不一致")
     require(scalar(conn, "SELECT COUNT(DISTINCT repayment_status) FROM dwd_repay_schedule") == 5, "缺少指定还款状态")
     verify_servicing(conn, as_of)
+
+
+def verify_pending_applications(conn):
+    stats = {}
+    for label, table, status, upper in (
+        ("credit", "dwd_credit_application", "credit_status", .05),
+        ("loan", "dwd_loan_application", "decision_status", .055),
+    ):
+        monthly = conn.execute(f"""
+            SELECT substr(apply_time, 1, 7), COUNT(*), SUM({status} = 'pending')
+            FROM {table} GROUP BY 1 ORDER BY 1
+        """).fetchall()
+        pending = {month: count for month, _, count in monthly if count}
+        require(set(pending) == {"2026-11", "2026-12"}, f"{label} 待审批须集中在 2026 年 11 月和 12 月")
+        monthly_rates = {month: count / total for month, total, count in monthly if count}
+        require(monthly_rates["2026-12"] > monthly_rates["2026-11"], f"{label} 待审批比例须在期末上升")
+        ratio = sum(pending.values()) / sum(total for _, total, _ in monthly)
+        require(.035 <= ratio <= upper, f"{label} 全周期待审批占比异常 {ratio:.2%}")
+        stats[label] = {"ratio": ratio, "monthly_counts": pending, "monthly_rates": monthly_rates}
+
+    for table in ("dwd_repay_schedule", "dwd_repay_early_settlement", "dwd_repay_loan_extension", "dwd_coll_case"):
+        require(scalar(conn, f"""
+            SELECT COUNT(*) FROM {table} JOIN dwd_loan_application USING (loan_apply_id)
+            WHERE decision_status = 'pending'
+        """) == 0, f"{table} 存在待审批借款的贷后记录")
+    return stats
 
 
 def verify_servicing(conn, as_of):
@@ -418,8 +456,10 @@ def verify_daily_summary(conn):
         SELECT date(booking_time), channel, product_type, region, loan_status,
                booked_amount, actual_transfer_amt, service_fee, is_first_loan
         FROM dwd_loan_application
-        WHERE booking_load_time <= datetime(date(booking_time), '+1 day', '+6 hours')
-          AND (loan_status = 'disbursed' OR etl_load_time > datetime(date(booking_time), '+1 day', '+6 hours'))
+        WHERE booking_time IS NOT NULL
+          AND booking_load_time <= datetime(date(booking_time), '+1 day', '+6 hours')
+          AND (loan_status = 'disbursed' OR (loan_status = 'cancelled'
+               AND etl_load_time > datetime(date(booking_time), '+1 day', '+6 hours')))
     """):
         day, channel, product, region, status, amount, net, fee, first = row
         values = entry(day, channel, product, region)
@@ -530,37 +570,37 @@ EXPECTED_METRIC_VALUES = {
     "mkt_coupon_redeem_rate": 0.072667,
     "mkt_campaign_loan_suc_user_cnt": 769.0,
     "credit_to_loan_user_rate": 0.938693,
-    "credit_apply_user_cnt": 5134,
+    "credit_apply_user_cnt": 5267,
     "credit_audit_user_cnt": 5131,
     "credit_suc_user_cnt": 4926,
-    "credit_audit_user_rate": 0.999416,
+    "credit_audit_user_rate": 0.974179,
     "credit_audit_suc_user_rate": 0.960047,
-    "credit_suc_user_rate": 0.959486,
-    "credit_apply_order_cnt": 14040.0,
+    "credit_suc_user_rate": 0.935257,
+    "credit_apply_order_cnt": 14692.0,
     "credit_audit_order_cnt": 14035,
     "credit_suc_order_cnt": 11562,
-    "credit_audit_order_rate": 0.999644,
+    "credit_audit_order_rate": 0.955282,
     "credit_audit_suc_order_rate": 0.823798,
-    "credit_suc_order_rate": 0.823504,
+    "credit_suc_order_rate": 0.786959,
     "credit_suc_amt": 163337200.0,
     "credit_avg_amt": 14127.07,
     "credit_to_loan_order_rate": 0.776855,
-    "credit_high_risk_apply_rate": 0.412963,
-    "credit_high_risk_curr_rate": 0.457764,
-    "loan_apply_user_cnt": 4755,
+    "credit_high_risk_apply_rate": 0.415124,
+    "credit_high_risk_curr_rate": 0.458413,
+    "loan_apply_user_cnt": 4777,
     "loan_audit_user_cnt": 4755,
     "loan_audit_suc_user_cnt": 4710,
     "loan_suc_user_cnt": 4624,
-    "loan_audit_user_rate": 1.0,
+    "loan_audit_user_rate": 0.995395,
     "loan_audit_suc_user_rate": 0.990536,
-    "loan_suc_user_rate": 0.97245,
-    "loan_apply_order_cnt": 12000.0,
+    "loan_suc_user_rate": 0.967972,
+    "loan_apply_order_cnt": 12606.0,
     "loan_audit_order_cnt": 12000,
     "loan_audit_suc_order_cnt": 11505,
     "loan_suc_order_cnt": 10680.0,
-    "loan_audit_order_rate": 1.0,
+    "loan_audit_order_rate": 0.951928,
     "loan_audit_suc_order_rate": 0.95875,
-    "loan_suc_order_rate": 0.89,
+    "loan_suc_order_rate": 0.847216,
     "loan_suc_amt": 67129300.0,
     "loan_net_arrival_amt": 66564330.77,
     "loan_avg_amt": 6285.51,
@@ -655,6 +695,9 @@ def verify_metrics(conn, catalog_path=METRIC_REFERENCE_V2_PATH):
         require(abs(float(value) - expected) <= tolerance, f"{label} 结果 {value} 与基准值 {expected} 偏离")
         values[label] = value
     require(set(conflicts) == CONFLICT_GROUPS and min(conflicts.values()) >= 2, "冲突分组缺少双口径")
+    for first, second in METRIC_RATE_PAIRS:
+        gap = abs(values[first] - values[second])
+        require(gap > .01, f"{first} 与 {second} 只相差 {gap:.2%}，须超过 1 个百分点")
     return values
 
 
@@ -837,6 +880,7 @@ def verify_database(database=DB_V2_PATH, catalog=METRIC_REFERENCE_V2_PATH, repro
         verify_histories(conn)
         late_rate = verify_data_quality(conn)
         verify_detail(conn)
+        pending = verify_pending_applications(conn)
         gaps = verify_daily_summary(conn)
         vintage_count = verify_vintage(conn)
         metrics = verify_metrics(conn, catalog)
@@ -844,7 +888,12 @@ def verify_database(database=DB_V2_PATH, catalog=METRIC_REFERENCE_V2_PATH, repro
     reproduced = verify_reproducibility(database) if reproducibility else None
     return {"tables": len(counts), "fields": fields, "table_rows": counts, "bytes": database.stat().st_size,
             "late_rate": late_rate, "daily_summary": gaps, "vintage_groups": vintage_count,
-            "metrics": len(metrics), "regime_measures": regimes, "reproduced_tables": reproduced}
+            "metrics": len(metrics), "regime_measures": regimes, "reproduced_tables": reproduced,
+            "pending_applications": pending,
+            "metric_rate_comparisons": [
+                {first: metrics[first], second: metrics[second], "gap": abs(metrics[first] - metrics[second])}
+                for first, second in METRIC_RATE_PAIRS
+            ]}
 
 
 def main(argv=None):

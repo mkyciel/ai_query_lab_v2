@@ -21,6 +21,7 @@ from project_paths import DB_V2_PATH
 SEED = 20261203
 START_DATE = date(2025, 1, 1)
 END_DATE = date(2026, 12, 31)
+PENDING_START = END_DATE.replace(month=11, day=1)
 AS_OF = date(2027, 1, 15)
 OPEN_END = date(9999, 12, 31)
 CHANNELS = ("app", "h5", "mini_program", "partner_api")
@@ -133,7 +134,7 @@ SCHEMA = {
         credit_status TEXT NOT NULL, risk_grade TEXT NOT NULL, reject_reason TEXT, decision_time TEXT,
         region TEXT NOT NULL, source_channel_old TEXT, submit_ts TEXT, credit_amt_legacy REAL,
         credit_limit_v1 REAL, approve_time_legacy TEXT, etl_load_time TEXT NOT NULL,
-        decision_mode TEXT NOT NULL, limit_valid_to TEXT NOT NULL
+        decision_mode TEXT NOT NULL, limit_valid_to TEXT
     """,
     "dwd_loan_application": """
         loan_apply_id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES dwd_user_info,
@@ -142,7 +143,7 @@ SCHEMA = {
         campaign_id TEXT REFERENCES dim_mkt_campaign, pricing_id INTEGER NOT NULL REFERENCES dim_loan_pricing_tier,
         apply_time TEXT NOT NULL, loan_amount REAL NOT NULL, term_months INTEGER NOT NULL,
         annual_interest_rate REAL NOT NULL, loan_status TEXT NOT NULL, decision_status TEXT NOT NULL,
-        decision_time TEXT NOT NULL, disbursement_time TEXT, disbursed_amount REAL NOT NULL, service_fee REAL NOT NULL,
+        decision_time TEXT, disbursement_time TEXT, disbursed_amount REAL NOT NULL, service_fee REAL NOT NULL,
         upfront_fee REAL NOT NULL, principal_amt_v2 REAL NOT NULL, actual_transfer_amt REAL NOT NULL,
         fund_arrival_time TEXT, loan_amt REAL, source_channel_old TEXT, apr_pct_legacy REAL,
         risk_grade TEXT NOT NULL, orig_risk_grade_old TEXT, region TEXT NOT NULL, etl_load_time TEXT NOT NULL,
@@ -489,7 +490,7 @@ def generate_campaigns(rng, tables):
     return by_day_channel
 
 
-def generate_credit(rng, tables, user, apply_day, risk, city, products, campaigns, entry_route=None):
+def generate_credit(rng, tables, user, apply_day, risk, city, products, campaigns, entry_route=None, *, pending=False):
     user_id = user["user_id"]
     application_id = len(tables["dwd_credit_application"]) + 1
     channel = user["channel"] if rng.random() < .64 else rng.choice(CHANNELS)
@@ -536,7 +537,9 @@ def generate_credit(rng, tables, user, apply_day, risk, city, products, campaign
     ))
     approval = .87 if acquisition else (.93, .87, .81, .70)[severity]
     outcome = rng.random()
-    if blacklist_hit or fraud_hit:
+    if pending:
+        status = "pending"
+    elif blacklist_hit or fraud_hit:
         status = "rejected"
     elif outcome < approval:
         status = "approved"
@@ -565,7 +568,8 @@ def generate_credit(rng, tables, user, apply_day, risk, city, products, campaign
         credit_limit_v1=round(approved * .93, -2) if legacy_credit else None,
         approve_time_legacy=timestamp(decision_time + timedelta(minutes=12)) if legacy_credit and status == "approved" else None,
         etl_load_time=load_time(rng, application_time if status == "pending" else decision_time, .012),
-        decision_mode=weighted(rng, ("auto", "manual"), (88, 12)), limit_valid_to=(apply_day + timedelta(days=100)).isoformat(),
+        decision_mode=weighted(rng, ("auto", "manual"), (88, 12)),
+        limit_valid_to=None if status == "pending" else (apply_day + timedelta(days=100)).isoformat(),
     )
     tables["dwd_credit_application"].append(row)
     if user["first_credit_time"] is None or user["first_credit_time"] > row["apply_time"]:
@@ -579,7 +583,7 @@ def action_channel(rng, channel):
     return rng.choice([other for other in CHANNELS if other != channel])
 
 
-def generate_loan(rng, tables, credit, loan_day, city, products, prices, remaining, campaign_ends, direct=False):
+def generate_loan(rng, tables, credit, loan_day, city, products, prices, remaining, campaign_ends, direct=False, *, pending=False):
     user_id = credit["user_id"]
     product_id = credit["product_id"]
     product = products[product_id]
@@ -596,7 +600,9 @@ def generate_loan(rng, tables, credit, loan_day, city, products, prices, remaini
     )
     approval = decision_regime["approval_probability"] if adjusted else .958
     cancellation = decision_regime["cancellation_probability"] if adjusted else .044
-    if rng.random() >= approval:
+    if pending:
+        status = "pending"
+    elif rng.random() >= approval:
         status = "rejected"
     else:
         status = "cancelled" if rng.random() < cancellation else "approved" if rng.random() < .027 else "disbursed"
@@ -610,7 +616,7 @@ def generate_loan(rng, tables, credit, loan_day, city, products, prices, remaini
     upfront = round(fee * product["upfront_fee_share"], 2)
     net = round(funded_amount - upfront, 2)
     arrival_time = business_time + timedelta(minutes=rng.randint(0, 48 * 60)) if funded else None
-    etl = load_time(rng, business_time, .0078 if funded else .255)
+    etl = load_time(rng, apply_time) if status == "pending" else load_time(rng, business_time, .0078 if funded else .255)
     booked = funded or (status == "cancelled" and rng.random() < .10)
     booking_time = (business_time if funded else decision_time) if booked else None
     campaign_id = credit["campaign_id"]
@@ -621,7 +627,8 @@ def generate_loan(rng, tables, credit, loan_day, city, products, prices, remaini
         channel=channel, product_type=product["product_type"], product_id=product_id, campaign_id=campaign_id,
         pricing_id=price["pricing_id"], apply_time=timestamp(apply_time), loan_amount=amount, term_months=term,
         annual_interest_rate=price["annual_interest_rate"], loan_status=status,
-        decision_status="rejected" if status == "rejected" else "approved", decision_time=timestamp(decision_time),
+        decision_status=status if status in ("pending", "rejected") else "approved",
+        decision_time=None if status == "pending" else timestamp(decision_time),
         disbursement_time=timestamp(business_time) if funded else None, disbursed_amount=funded_amount, service_fee=fee,
         upfront_fee=upfront, principal_amt_v2=net, actual_transfer_amt=net,
         fund_arrival_time=timestamp(arrival_time) if funded else None,
@@ -634,6 +641,25 @@ def generate_loan(rng, tables, credit, loan_day, city, products, prices, remaini
     )
     tables["dwd_loan_application"].append(row)
     return row
+
+
+def pending_application_days(rng, applications):
+    first = PENDING_START.isoformat()
+    duration = (END_DATE - PENDING_START).days
+    for row in applications:
+        apply_date = row["apply_time"][:10]
+        if apply_date >= first:
+            day = date.fromisoformat(apply_date)
+            progress = (day - PENDING_START).days / duration
+            if rng.random() < .25 + .60 * progress:
+                yield day
+
+
+def credit_applicant(rng, users, registrations, apply_day):
+    active_count = bisect_right(registrations, apply_day)
+    recent_start = bisect_right(registrations, apply_day - timedelta(days=75))
+    low = recent_start if recent_start < active_count and rng.random() < .39 else 0
+    return users[rng.randrange(low, active_count)]
 
 
 def generate_applications(rng, tables, registrations, risk, city, products, prices, campaigns):
@@ -674,11 +700,8 @@ def generate_applications(rng, tables, registrations, risk, city, products, pric
         month_credits = []
         for _ in range(585 - len(dedicated_credits)):
             apply_day = random_day(rng, start, end)
-            active_count = bisect_right(registrations, apply_day)
-            recent_start = bisect_right(registrations, apply_day - timedelta(days=75))
-            low = recent_start if recent_start < active_count and rng.random() < .39 else 0
-            user_index = rng.randrange(low, active_count)
-            month_credits.append(generate_credit(rng, tables, users[user_index], apply_day, risk, city, products, campaigns))
+            user = credit_applicant(rng, users, registrations, apply_day)
+            month_credits.append(generate_credit(rng, tables, user, apply_day, risk, city, products, campaigns))
 
         def draw(credit, direct=False):
             credit_id = credit["credit_apply_id"]
@@ -719,6 +742,26 @@ def generate_applications(rng, tables, registrations, risk, city, products, pric
                 reusable.pop()
             else:
                 draw(credit)
+
+    # The unresolved queue is additional end-period traffic. Its random draws do not affect historical servicing.
+    pending_rng = random.Random(f"{SEED}:pending")
+    for day in list(pending_application_days(pending_rng, tables["dwd_credit_application"])):
+        user = credit_applicant(pending_rng, users, registrations, day)
+        generate_credit(pending_rng, tables, user, day, risk, city, products, campaigns, pending=True)
+
+    pending_loans_by_day = Counter(pending_application_days(pending_rng, tables["dwd_loan_application"]))
+    credits_with_balance = [
+        row for row in tables["dwd_credit_application"]
+        if available_limits.get(row["credit_apply_id"], 0) >= products[row["product_id"]]["min_amount"]
+    ]
+    for day, count in sorted(pending_loans_by_day.items()):
+        apply_date = day.isoformat()
+        eligible = [row for row in credits_with_balance
+                    if row["decision_time"][:10] <= apply_date <= row["limit_valid_to"]]
+        for _ in range(count):
+            credit = pending_rng.choice(eligible)
+            generate_loan(pending_rng, tables, credit, day, city, products, prices,
+                          available_limits[credit["credit_apply_id"]], campaign_ends, pending=True)
 
     for user_id, loans in funded_by_user.items():
         first = min(loans, key=lambda row: (row["disbursement_time"], row["loan_apply_id"]))
@@ -1119,8 +1162,10 @@ DAILY_SUMMARY_SQL = """
                CASE WHEN loan_status = 'disbursed' THEN actual_transfer_amt ELSE booked_amount END,
                service_fee, is_first_loan
         FROM dwd_loan_application
-        WHERE booking_load_time <= datetime(date(booking_time), '+1 day', '+6 hours')
-          AND (loan_status = 'disbursed' OR etl_load_time > datetime(date(booking_time), '+1 day', '+6 hours'))
+        WHERE booking_time IS NOT NULL
+          AND booking_load_time <= datetime(date(booking_time), '+1 day', '+6 hours')
+          AND (loan_status = 'disbursed' OR (loan_status = 'cancelled'
+               AND etl_load_time > datetime(date(booking_time), '+1 day', '+6 hours')))
     )
     SELECT stat_date, channel, product_type, region,
            SUM(credit_cnt), SUM(credit_approved_cnt), ROUND(SUM(credit_apply_amt), 2), ROUND(SUM(credit_approved_amt), 2),

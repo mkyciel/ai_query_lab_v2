@@ -345,7 +345,7 @@ SCD2 城市维度。每行是一段连续有效的用户城市级别及地区版
 | `approve_time_legacy` | TEXT | 是 | — | 旧授信审批时间戳 | 时间戳 | 已废弃 |
 | `etl_load_time` | TEXT | 否 | — | 授信记录入仓时间 | 时间戳 | 现用 |
 | `decision_mode` | TEXT | 否 | — | 审批方式 | auto 自动、manual 人工 | 现用 |
-| `limit_valid_to` | TEXT | 否 | — | 批准额度的使用截止日期 | 日期 | 现用 |
+| `limit_valid_to` | TEXT | 是 | — | 额度的使用截止日期，待审时为空 | 日期 | 现用 |
 
 ### `dwd_loan_application`
 
@@ -365,9 +365,9 @@ SCD2 城市维度。每行是一段连续有效的用户城市级别及地区版
 | `loan_amount` | REAL | 否 | — | 实际申请的合同借款本金 | 元 | 现用 |
 | `term_months` | INTEGER | 否 | — | 合同约定借款期限 | 月 | 现用 |
 | `annual_interest_rate` | REAL | 否 | — | 合同采用的年利率 | 小数比例 | 现用 |
-| `loan_status` | TEXT | 否 | — | 借款业务进度 | disbursed 已放款、approved 已批待放、rejected 拒绝、cancelled 取消 | 现用 |
-| `decision_status` | TEXT | 否 | — | 借款审批结论 | approved 通过、rejected 拒绝 | 现用 |
-| `decision_time` | TEXT | 否 | — | 作出借款审批结论的时间 | 时间戳 | 现用 |
+| `loan_status` | TEXT | 否 | — | 借款业务进度 | disbursed 已放款、approved 已批待放、rejected 拒绝、cancelled 取消、pending 待审 | 现用 |
+| `decision_status` | TEXT | 否 | — | 借款审批状态 | approved 通过、rejected 拒绝、pending 待审 | 现用 |
+| `decision_time` | TEXT | 是 | — | 作出借款审批结论的时间，待审时为空 | 时间戳 | 现用 |
 | `disbursement_time` | TEXT | 是 | — | 成功放款的业务时间 | 时间戳 | 现用 |
 | `disbursed_amount` | REAL | 否 | — | 成功放款的合同本金，未放款为零 | 元 | 现用 |
 | `service_fee` | REAL | 否 | — | 本笔放款对应的服务费总额 | 元 | 现用 |
@@ -686,6 +686,6 @@ lower(trim(channel_code))
 
 ### DWD 与 DWS 汇总差异
 
-`dws_loan_summary_daily` 反映 T+1 跑批截止时可用的放款登记和状态。迟到的放款可能未进入当日汇总，迟到的取消也可能使日报保留暂记金额。整体放款笔数和金额相对明细差约 0.5%–0.6%。逐日或细分组的差异可能不同。
+`dws_loan_summary_daily` 反映 T+1 跑批截止时可用的放款登记和状态。待审批借款只计入借款申请量。迟到的放款可能未进入当日汇总，迟到的取消也可能使日报保留暂记金额。整体放款笔数和金额相对明细差约 0.5%–0.6%。逐日或细分组的差异可能不同。
 
 重算实际放款、核对具体交易、做用户去重或按到账月分析时，使用 `dwd_loan_application` 明细。复原当时发布的经营日报、按日报已有维度做同源对比时，使用 DWS，并标注日报口径。对账时先统一日期、状态、产品与动作渠道，再比较两边。

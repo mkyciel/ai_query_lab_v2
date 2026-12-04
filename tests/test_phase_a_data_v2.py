@@ -53,6 +53,13 @@ class TestPhaseADataV2(unittest.TestCase):
     def test_transaction_and_observation_consistency(self):
         verifier.verify_detail(self.connection)
 
+    def test_pending_applications_concentrate_at_period_end(self):
+        self.assertEqual(set(verifier.verify_pending_applications(self.connection)), {"credit", "loan"})
+        corrupted = self.memory_copy()
+        corrupted.execute("UPDATE dwd_loan_application SET decision_status = 'pending' WHERE loan_apply_id = 1")
+        with self.assertRaisesRegex(verifier.VerificationError, "待审批须集中"):
+            verifier.verify_pending_applications(corrupted)
+
     def test_daily_summary_is_explained_by_batch_cutoff(self):
         gaps = verifier.verify_daily_summary(self.connection)
         self.assertGreaterEqual(gaps["count_gap"], .004)

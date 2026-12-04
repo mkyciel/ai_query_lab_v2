@@ -187,7 +187,7 @@ SELECT COUNT(DISTINCT user_id) AS val FROM "dwd_loan_application" WHERE (loan_st
 
 按申请时间统计有授信申请的去重用户。
 
-负责部门为 授信风控。实库参考值为 **5,134 人**。
+负责部门为 授信风控。实库参考值为 **5,267 人**。
 默认时间字段为 `dwd_credit_application.apply_time`。
 
 参考 SQL
@@ -226,7 +226,7 @@ SELECT COUNT(DISTINCT user_id) AS val FROM "dwd_credit_application" WHERE (credi
 
 按授信申请时间统计所有进件，含待审批进件。
 
-负责部门为 授信风控。实库参考值为 **14,040 笔**。
+负责部门为 授信风控。实库参考值为 **14,692 笔**。
 默认时间字段为 `dwd_credit_application.apply_time`。
 
 参考 SQL
@@ -281,7 +281,7 @@ SELECT SUM(approved_amount) AS val FROM "dwd_credit_application" WHERE (credit_s
 
 按申请时间统计有借款申请的去重用户。
 
-负责部门为 资产风控。实库参考值为 **4,755 人**。
+负责部门为 资产风控。实库参考值为 **4,777 人**。
 默认时间字段为 `dwd_loan_application.apply_time`。
 
 参考 SQL
@@ -333,7 +333,7 @@ SELECT COUNT(DISTINCT user_id) AS val FROM "dwd_loan_application" WHERE (loan_st
 
 按借款申请时间统计全部支用申请，含获批、拒绝和取消。
 
-负责部门为 信贷经营。实库参考值为 **12,000 笔**。
+负责部门为 信贷经营。实库参考值为 **12,606 笔**。
 默认时间字段为 `dwd_loan_application.apply_time`。
 
 参考 SQL
@@ -863,7 +863,7 @@ WHERE c.credit_status = 'approved'
 
 衡量提交授信申请后完成审核的比例。分子和分母分别按用户去重。
 
-负责部门为 授信风控。实库参考值为 **99.94%**。
+负责部门为 授信风控。实库参考值为 **97.42%**。
 业务别名为 授信审核率。
 默认时间字段为 `dwd_credit_application.apply_time`。
 计算公式为 授信审批用户数 ÷ 申请授信用户数。
@@ -907,7 +907,7 @@ SELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val
 
 衡量从提交申请到获批的完整流程转化。分子和分母分别按用户去重。
 
-负责部门为 授信风控。实库参考值为 **95.95%**。
+负责部门为 授信风控。实库参考值为 **93.53%**。
 业务别名为 授信通过率。
 默认时间字段为 `dwd_credit_application.apply_time`。
 计算公式为 授信通过用户数 ÷ 申请授信用户数。
@@ -929,7 +929,7 @@ SELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val
 
 衡量提交授信申请后完成审核的比例。分子和分母均按申请单计数。
 
-负责部门为 授信风控。实库参考值为 **99.96%**。
+负责部门为 授信风控。实库参考值为 **95.53%**。
 业务别名为 授信审核率。
 默认时间字段为 `dwd_credit_application.apply_time`。
 计算公式为 已审批授信笔数 ÷ 授信申请量。
@@ -973,7 +973,7 @@ SELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val
 
 衡量从提交申请到获批的完整流程转化。分子和分母均按申请单计数。
 
-负责部门为 授信风控。实库参考值为 **82.35%**。
+负责部门为 授信风控。实库参考值为 **78.70%**。
 业务别名为 授信通过率。
 默认时间字段为 `dwd_credit_application.apply_time`。
 计算公式为 获批授信笔数 ÷ 授信申请量。
@@ -993,10 +993,10 @@ SELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val
 
 #### 授信件均（`credit_avg_amt`）
 
-以授信审批时间归属，获批金额合计除以获批授信笔数，四舍五入到分。
+以授信审批时间归属，获批金额合计除以获批授信笔数，四舍五入到分。问“平均授信额度”或“平均授信金额”时，默认按授信件均（按笔平均）直接回答，无需澄清。
 
 负责部门为 授信风控。实库参考值为 **14,127.07 元/笔**。
-业务别名为 平均授信金额。
+业务别名为 平均授信金额、平均授信额度。
 默认时间字段为 `dwd_credit_application.decision_time`。
 计算公式为 `ROUND(1.0 * {credit_suc_amt} / NULLIF({credit_suc_order_cnt}, 0), 2)`。
 关联原子指标为 授信通过金额（`credit_suc_amt`）、获批授信笔数（`credit_suc_order_cnt`）。
@@ -1038,7 +1038,7 @@ FROM dwd_credit_application c WHERE c.credit_status = 'approved'
 
 以进件日落入的用户风险拉链区间为准，统计 C/D 等级进件占全部进件的比例。
 
-负责部门为 授信风控。实库参考值为 **41.30%**。
+负责部门为 授信风控。实库参考值为 **41.51%**。
 业务别名为 授信进件高风险占比。
 默认时间字段为 `dwd_credit_application.apply_time`。
 按业务口径对齐记录后计算，具体条件见参考 SQL。
@@ -1058,7 +1058,7 @@ JOIN dwd_user_risk_level_hist h ON h.user_id = c.user_id
 
 用观测日用户最新风险等级回标所有授信进件，统计当前 C/D 等级对应的进件比例。
 
-负责部门为 客户运营。实库参考值为 **45.78%**。
+负责部门为 客户运营。实库参考值为 **45.84%**。
 业务别名为 授信进件高风险占比。
 默认时间字段为 `dwd_credit_application.apply_time`。
 按业务口径对齐记录后计算，具体条件见参考 SQL。
@@ -1078,7 +1078,7 @@ FROM dwd_credit_application c JOIN dwd_user_info u ON c.user_id = u.user_id
 
 衡量提交借款申请后完成审核的比例。分子和分母分别按用户去重。
 
-负责部门为 资产风控。实库参考值为 **100.00%**。
+负责部门为 资产风控。实库参考值为 **99.54%**。
 业务别名为 借款审核率。
 默认时间字段为 `dwd_loan_application.apply_time`。
 计算公式为 借款审批用户数 ÷ 申请借款用户数。
@@ -1122,7 +1122,7 @@ SELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val
 
 衡量借款申请到实际放款的完整流程转化。分子和分母分别按用户去重。
 
-负责部门为 资产风控。实库参考值为 **97.25%**。
+负责部门为 资产风控。实库参考值为 **96.80%**。
 业务别名为 借款通过率、放款通过率。
 默认时间字段为 `dwd_loan_application.apply_time`。
 计算公式为 放款成功用户数 ÷ 申请借款用户数。
@@ -1144,7 +1144,7 @@ SELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val
 
 衡量提交借款申请后完成审核的比例。分子和分母均按申请单计数。
 
-负责部门为 资产风控。实库参考值为 **100.00%**。
+负责部门为 资产风控。实库参考值为 **95.19%**。
 业务别名为 借款审核率。
 默认时间字段为 `dwd_loan_application.apply_time`。
 计算公式为 借款审批订单数 ÷ 借款申请量。
@@ -1188,7 +1188,7 @@ SELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val
 
 衡量借款申请到实际放款的完整流程转化。分子和分母均按申请单计数。
 
-负责部门为 信贷经营。实库参考值为 **89.00%**。
+负责部门为 信贷经营。实库参考值为 **84.72%**。
 业务别名为 放款通过率、借款通过率。
 默认时间字段为 `dwd_loan_application.apply_time`。
 计算公式为 成功放款笔数 ÷ 借款申请量。

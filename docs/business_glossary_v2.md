@@ -53,6 +53,7 @@
 | --- | --- |
 | 渠道（channel） | 注册入口看 `dwd_user_info.channel`，授信进件看 `dwd_credit_application.channel`，借款和放款看 `dwd_loan_application.channel`。按获客归因看 `dws_mkt_channel_cost_daily.channel`，催收渠道看 `dwd_coll_action.contact_channel`。 |
 | 风险等级（risk_level / risk_grade） | 用户最新等级看 `dwd_user_info.risk_level`。业务时点的等级看 `dwd_user_risk_level_hist.risk_level`。授信审批及贷款定价评级分别看各自明细的 `risk_grade`。 |
+| 高风险 | 未特别说明时，“高风险”统一指风险等级 C、D 两档。 |
 | 金额（amount） | 先明确申请额、获批额、合同放款额、实际净到账、应还或实还。催收还要区分本金和含息费总额。 |
 | 时间（time） | 按动作分别取注册、申请、决策、放款、到账、应还、实际还款或入催时间。入仓时间（ETL）用于数据可见性和跑批核对。 |
 | SCD2 | 拉链维度按生效区间保留版本。历史口径取 `valid_from <= 业务日期 < valid_to`，当前口径取 `is_current = 1`。适用于风险与城市分层。 |
