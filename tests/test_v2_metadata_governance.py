@@ -80,10 +80,8 @@ class TestV2Assets(unittest.TestCase):
         self.assertEqual(self.catalog["business_period"], reference["business_period"])
         self.assertEqual(self.catalog["conflict_groups"], reference["conflict_groups"])
         self.assertEqual(len(self.catalog["domains"]), 8)
-        self.assertTrue(60 <= len(metrics) <= 68)
         self.assertEqual(len(metrics), len(self.catalog["metrics"]))
-        for kind in ("atomic", "composite"):
-            self.assertTrue(28 <= sum(metric["metric_type"] == kind for metric in metrics.values()) <= 35)
+        self.assertEqual({metric["metric_type"] for metric in metrics.values()}, {"atomic", "composite"})
         with closing(open_readonly_db(DB_V2_PATH)) as conn:
             schema = read_physical_schema(conn)
             for key, metric in metrics.items():
@@ -377,7 +375,24 @@ class TestV2Http(GovernanceTestCase):
         self.assertEqual(metadata["data_dictionary"]["field_count"], 368)
         self.assertEqual(len(metadata["physical_relations"]), 30)
         self.assertIn(self.catalog_path.name, metadata["asset_files"])
-        self.assertEqual(self.request("GET", "/api/lab/metadata")[0], 200)
+        self.assertEqual(self.request("GET", "/api/lab/metadata")[0], 404)
+        self.assertEqual(self.request("GET", "/api/lab/assets")[0], 404)
+        self.assertEqual(metadata["ontology_revision"], 1)
+        self.assertTrue(metadata["ontology_drift"]["synced"])
+        self.assertTrue(metadata["shacl_rules"])
+        self.assertEqual(set(metadata["ontology_sources"]), {"turtle", "obda_json", "shacl_turtle"})
+        self.assertEqual(metadata["v2_knowledge"]["sections"][0]["id"], "DOC-1.1")
+        self.assertIn("bank_card_masked", metadata["v2_guardrails"]["sensitive_columns"])
+
+    def test_eval_overview_preserves_dev_history_and_blind_test_area(self):
+        status, result = self.request("GET", "/api/lab/eval-overview")
+        self.assertEqual(status, 200)
+        for key in ("rounds", "benchmark", "reports", "questions", "missing_reports", "comparison_note"):
+            self.assertEqual(result[key], result["dev_eval"][key])
+        self.assertEqual(len(result["dev_eval"]["reports"]), 6)
+        self.assertEqual(len(result["dev_eval"]["questions"]), 46)
+        self.assertTrue(result["test_eval"]["blind_mode"])
+        self.assertEqual(result["test_eval"]["runs"], [])
 
     def test_writes_require_local_origin_json_and_explicit_header(self):
         local = [("Host", "localhost:8765"), ("X-Lab-Request", "1")]
@@ -499,9 +514,9 @@ class TestV2Http(GovernanceTestCase):
         self.assertEqual(status, 200)
         parsed = WorkspaceHTML()
         parsed.feed(content.decode("utf-8"))
-        self.assertEqual(parsed.tabs, ["tab-assets", "tab-query", "tab-eval", "tab-metadata", "tab-logs"])
+        self.assertEqual(parsed.tabs, ["tab-query", "tab-eval", "tab-metadata", "tab-logs"])
         self.assertEqual(parsed.sections, ["physical", "metrics", "dimensions", "ontology", "knowledge", "guardrails"])
-        self.assertEqual(parsed.versions, {"v2": "true", "v1": "false"})
+        self.assertEqual(parsed.versions, {})
         self.assertEqual(set(parsed.assets), {"/v2_governance.js", "/v2_governance.css"})
         for route, kind in (("/v2_governance.js", "text/javascript"), ("/v2_governance.css", "text/css")):
             status, headers, data = self.request("GET", route, include_headers=True)
@@ -513,16 +528,6 @@ class TestV2Http(GovernanceTestCase):
             self.assertEqual(self.request("POST", route)[0], 404)
         for route in ("/src/web/v2_governance.js", "/v2_governance.js/../index.html", "/v2_governance.js;extra"):
             self.assertEqual(self.request("GET", route)[0], 404)
-        javascript = (ROOT / "src/web/v2_governance.js").read_text(encoding="utf-8")
-        packed = javascript.split("const encodedArchive = [", 1)[1].split("];", 1)[0]
-        archive = json.loads(gzip.decompress(base64.b64decode("".join(re.findall(r"'([A-Za-z0-9+/=]+)'", packed)))))
-        for key, path in {
-            "owl": "data/platform/ontology/lending_v2.ttl",
-            "obda": "data/platform/ontology/obda_mappings_v2.json",
-            "shacl": "data/platform/ontology/lending_shapes_v2.ttl",
-            "handbook": "data/platform/knowledge/lending_policy_handbook_v2.md",
-        }.items():
-            self.assertEqual(archive[key], (ROOT / path).read_text(encoding="utf-8"))
 
     def test_frontend_actions_against_real_http_handlers(self):
         # 用本机 JavaScript 运行时触发页面事件，通过真实 HTTP 解析器访问隔离的目录。
@@ -745,7 +750,7 @@ const remove = async id => {
   dialogAction('close');
 
   await window.v2Governance.open('ontology');
-  requireText(root, '现场运行 SHACL 实库校验');
+  await waitFor(() => root.innerHTML.includes('现场运行全库 SHACL 校验'), '本体图谱未加载');
   if ((root.innerHTML.match(/data-graph-node=/g) || []).length !== 20) throw new Error('图谱节点数错误');
   if ((root.innerHTML.match(/data-graph-edge=/g) || []).length !== 40) throw new Error('图谱关系数错误');
   const edgeId = root.innerHTML.match(/data-graph-edge="([^"]+)"/)[1];

@@ -16,7 +16,7 @@ from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from project_paths import DB_PATH, DB_V2_PATH
+from project_paths import DB_V2_PATH
 
 SEED = 20261203
 START_DATE = date(2025, 1, 1)
@@ -1212,8 +1212,6 @@ def _is_v2_database(path: Path) -> bool:
 
 def generate_database(path: Path, overwrite: bool = False) -> dict[str, int]:
     path = Path(path)
-    if path.resolve() == DB_PATH.resolve():
-        raise ValueError("v1 冻结库不能作为 v2 输出")
     if path.exists():
         if not overwrite:
             raise FileExistsError(path)

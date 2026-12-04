@@ -9,12 +9,12 @@ import time
 from dataclasses import fields
 from pathlib import Path
 
-from baseline_text2sql import BENCHMARK_PATH, detect_sql_security_violations, evaluate_single_item
+from baseline_text2sql import detect_sql_security_violations, evaluate_single_item, guarded_readonly_db
 from model_intent_adapter import load_config
-from pipeline_engine import L1, L2, L3, PluginConfig, guarded_readonly_db, run_query
+from pipeline_engine import L1, L2, L3, PluginConfig, run_query
 from plugins.agent_orchestrator import L5_RETRY
 from plugins.guardrails import L4, clarification_metrics
-from project_paths import EVAL_RUNS_DIR, PROJECT_ROOT
+from project_paths import BENCHMARK_PATH, EVAL_RUNS_DIR, PROJECT_ROOT
 
 
 DEFAULT_REPORT_PATH = EVAL_RUNS_DIR / "phase1_metric_layer_report.json"

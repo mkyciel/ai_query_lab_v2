@@ -8,77 +8,32 @@ import sqlite3
 import sys
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import closing
 from dataclasses import fields
 from datetime import date, datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from rdflib import BNode, Graph, URIRef
 from rdflib.exceptions import ParserError
-from rdflib.namespace import RDF, SH
 
-from baseline_text2sql import open_readonly_db
 from llm_audit import L0, LAYERS, LOG_STATUSES, load_recent_llm_logs
 from metric_governance_v2 import DependencyError, GovernanceError, METRIC_ID, MetricGovernance, compute_lineage
 from model_intent_adapter import config_status
-from pipeline_engine import PluginConfig, run_query
-from plugins.agent_orchestrator import L5_RETRY
-from plugins.guardrails import GUARDRAIL_RULES_PATH, load_guardrail_rules
-from plugins.hybrid_rag import HANDBOOK_PATH, L3, knowledge_catalog
-from plugins.metric_layer import load_registry
-from plugins.ontology_obda import load_ontology_context
-from project_paths import BENCHMARK_PATH, DB_PATH, EVAL_HISTORY_PATH, EVAL_RUNS_DIR, METRIC_REGISTRY_PATH, PROJECT_ROOT, WEB_DIR
-from project_paths import MAPPINGS_V2_PATH, ONTOLOGY_V2_PATH, SHAPES_V2_PATH
-from validate_ontology import LEND, MAPPINGS_PATH, ONTOLOGY_PATH, SHAPES_PATH, local_name, read_ontology, validate_all
-from validate_ontology_v2 import build_ontology_graph_v2, latest_validation, read_mappings
-
+from ontology_governance_v2 import OntologyGovernance
+from project_paths import (
+    DB_V2_PATH, EVAL_DIR, EVAL_HISTORY_PATH, EVAL_RUNS_DIR, GUARDRAILS_DIR, KNOWLEDGE_DIR,
+    MAPPINGS_V2_PATH, ONTOLOGY_V2_PATH, PROJECT_ROOT, SHAPES_V2_PATH, WEB_DIR,
+)
 
 MAX_BODY_BYTES = 65536
 V2_API = "/api/lab/v2"
 METRICS_V2 = f"{V2_API}/metrics"
 V2_GOVERNANCE = MetricGovernance()
-SENSITIVE_PLACEHOLDER = "[敏感列-防火墙受控]"
-TABLE_NAMES = {
-    "user": "用户", "credit_application": "授信申请",
-    "loan_application": "借款申请", "repayment_plan": "还款计划",
-}
-# SQLite DDL 不含业务注释；以下说明对应 docs/data_spec.md 的字段口径。
-COLUMN_COMMENTS = {
-    "user_id": "用户唯一标识", "register_time": "用户注册时间",
-    "gender": "性别：male 男、female 女、unknown 未知", "age": "年龄（岁）",
-    "city_level": "城市等级：first 一线、second 二线、third 三线、other 其他",
-    "region": "大区：east_china 华东、north_china 华北、south_china 华南、west_china 华西",
-    "risk_level": "注册初始风险分层：A、B、C、D",
-    "phone_masked": "模拟脱敏手机号；敏感列，受 SQL 防火墙控制",
-    "credit_apply_id": "授信申请唯一标识（借款表中为关联授信）",
-    "product_type": "产品：cash_loan 现金贷、installment 分期消费、credit_line 循环额度",
-    "apply_time": "申请时间", "apply_amount": "申请授信额度（元）",
-    "approved_amount": "审批通过额度（元）；拒绝时为 0",
-    "credit_status": "授信状态：approved 通过、rejected 拒绝、pending 待审批",
-    "risk_grade": "审批风险等级：A、B、C、D", "reject_reason": "拒绝原因；通过时为空",
-    "decision_time": "审批决策时间", "loan_apply_id": "借款申请唯一标识（还款表中为关联借款）",
-    "loan_amount": "申请借款金额（元）", "term_months": "借款期限（月）：3、6、9、12",
-    "annual_interest_rate": "年化利率；例如 0.18 表示 18%",
-    "loan_status": "借款状态：approved 通过、rejected 拒绝、cancelled 取消、disbursed 已放款",
-    "disbursement_time": "实际放款时间；未放款时为空",
-    "disbursed_amount": "实际放款本金（元）；不含服务费，未放款为 0",
-    "service_fee": "放款服务费（元）；仅已放款时有值", "repayment_id": "还款计划唯一标识",
-    "installment_no": "还款期数，从 1 开始", "due_date": "应还日期",
-    "principal_due": "应还本金（元）", "interest_due": "应还利息（元）",
-    "total_due": "应还总额（元）", "paid_date": "实际还款日期；未还为空",
-    "paid_principal": "已还本金（元）", "paid_interest": "已还利息（元）",
-    "repayment_status": "还款状态：paid 已还、unpaid 未还、overdue 逾期",
-    "overdue_days": "逾期天数；未逾期为 0",
-}
-DIMENSION_NAMES = {
-    "region": "用户大区", "city_level": "城市等级", "register_channel": "用户注册渠道",
-    "risk_level": "注册风险分层", "product_type": "产品类型", "channel": "当前动作渠道",
-    "action_channel": "借贷动作渠道", "credit_channel": "授信动作渠道", "risk_grade": "授信风险等级",
-    "loan_channel": "借款动作渠道", "risk": "风险等级", "gender": "性别", "credit_status": "授信状态",
-    "loan_status": "借款状态", "repayment_status": "还款状态", "term_months": "借款期限（月）",
-}
+ONTOLOGY_V2 = f"{V2_API}/ontology"
+V2_ONTOLOGY = OntologyGovernance()
+HANDBOOK_V2_PATH = KNOWLEDGE_DIR / "lending_policy_handbook_v2.md"
+GUARDRAIL_RULES_PATH = GUARDRAILS_DIR / "guardrail_rules.json"
+LOG_LAYER_ALIASES = {"L3": "L3_hybrid_rag", "L5": "L5_agent_retry"}
 PLUGIN_SLOTS = [
     {"id": "metric_layer", "layer": "L1", "name": "指标语义层", "status": "ready",
      "description": "锁定指标口径、枚举与时间角色，解决同名渠道混淆和分母算错。"},
@@ -97,162 +52,10 @@ def load_json(path: Path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def _physical_schema(conn: sqlite3.Connection, *, include_samples: bool = False) -> dict:
-    tables, relations = [], []
-    conn.row_factory = sqlite3.Row
-    for table, name in TABLE_NAMES.items():
-        columns = []
-        for column in conn.execute(f'PRAGMA table_info("{table}")'):
-            comment = COLUMN_COMMENTS.get(column["name"], "业务字段")
-            if column["name"] == "channel":
-                comment = {"user": "用户注册渠道：organic 自然流量、app 应用、partner 合作方、telemarketing 电销",
-                           "credit_application": "授信动作渠道：app 应用、h5 网页、mini_program 小程序、partner_api 合作方接口",
-                           "loan_application": "借款动作渠道：app 应用、h5 网页、mini_program 小程序、partner_api 合作方接口"}[table]
-            columns.append({"name": column["name"], "type": column["type"], "comment": comment,
-                            "sensitive": column["name"] == "phone_masked", "primary_key": bool(column["pk"]),
-                            "nullable": not bool(column["notnull"] or column["pk"]), "default": column["dflt_value"]})
-        ddl = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone()[0]
-        item = {"table_name": table, "name": name, "ddl": ddl,
-                "row_count": conn.execute(f'SELECT COUNT(*) FROM "{table}"').fetchone()[0],
-                "columns": columns}
-        if include_samples:
-            # 敏感字段使用占位符，SQLite 查询本身不读取字段值。
-            projection = ", ".join("? AS phone_masked" if c["sensitive"] else f'"{c["name"]}"' for c in columns)
-            params = [SENSITIVE_PLACEHOLDER] if any(c["sensitive"] for c in columns) else []
-            rows = conn.execute(f'SELECT {projection} FROM "{table}" ORDER BY rowid LIMIT 5', params)
-            item["sample_rows"] = [dict(row) for row in rows]
-        tables.append(item)
-        for fk in conn.execute(f'PRAGMA foreign_key_list("{table}")'):
-            relations.append({"from_table": fk["table"], "from_column": fk["to"],
-                              "to_table": table, "to_column": fk["from"], "cardinality": "1:N"})
-    return {"tables": tables, "relations": relations}
-
-
-def _metric_catalog(registry: dict) -> list[dict]:
-    return [
-        {**metric, "allowed_dimensions": {
-            key: {"column": column, "name": DIMENSION_NAMES.get(key, key),
-                  "enums": registry["enums"].get(registry["dimension_enums"].get(key, key), {})}
-            for key, column in metric["allowed_dimensions"].items()
-        }}
-        for metric in registry["metrics"]
-    ]
-
-
-def _dimension_catalog(registry: dict, ontology: dict) -> dict:
-    dimensions = {}
-    for metric in registry["metrics"]:
-        for name, column in metric["allowed_dimensions"].items():
-            entry = dimensions.setdefault(name, {"name": DIMENSION_NAMES.get(name, name),
-                                                 "enum": registry["dimension_enums"].get(name, name),
-                                                 "metric_columns": {}, "ontology_fields": []})
-            entry["metric_columns"][metric["metric_id"]] = column
-    for class_name, item in ontology["classes"].items():
-        for name, attribute in item["attributes"].items():
-            if "enum" not in attribute:
-                continue
-            entry = dimensions.setdefault(name, {"name": DIMENSION_NAMES.get(name, attribute["label"]),
-                                                 "enum": attribute["enum"], "metric_columns": {}, "ontology_fields": []})
-            entry["ontology_fields"].append(f"{class_name}.{name}")
-    return dict(sorted(dimensions.items()))
-
-
-def _enum_catalog(registry: dict, ontology: dict) -> dict:
-    enums = {}
-    for dictionary in (registry["enums"], ontology["enum_aliases"]):
-        for name, values in dictionary.items():
-            entry = enums.setdefault(name, {"name": DIMENSION_NAMES.get(name, name), "values": {}})
-            for value, aliases in values.items():
-                labels = entry["values"].setdefault(value, [])
-                labels[:] = list(dict.fromkeys([*labels, *aliases]))
-    return dict(sorted(enums.items()))
-
-
-def _shacl_rules(source: str) -> list[dict]:
-    shapes = Graph().parse(data=source, format="turtle")
-
-    def describe(term):
-        if term == RDF.nil or (term, RDF.first, None) in shapes:
-            return [describe(value) for value in shapes.items(term)]
-        if isinstance(term, BNode):
-            return constraints(term)
-        if isinstance(term, URIRef):
-            return shapes.namespace_manager.normalizeUri(term)
-        return str(term)
-
-    def constraints(node, *, only=None) -> dict:
-        return {shapes.namespace_manager.normalizeUri(predicate): describe(value)
-                for predicate, value in shapes.predicate_objects(node)
-                if predicate not in (RDF.type, SH.message) and (only is None or predicate == only)}
-
-    rules = []
-    for shape in sorted(shapes.subjects(RDF.type, SH.NodeShape)):
-        target = local_name(shapes.value(shape, SH.targetClass))
-        rules_by_type = [
-            (node, kind, None)
-            for predicate, kind in ((SH.property, "property"), (SH.sparql, "sparql"))
-            for node in sorted(shapes.objects(shape, predicate))
-        ]
-        if (shape, SH["or"], None) in shapes:
-            rules_by_type.append((shape, "node", SH["or"]))
-        for node, kind, only in rules_by_type:
-            rules.append({"id": local_name(node), "target_class": target, "kind": kind,
-                          "message": str(shapes.value(node, SH.message) or ""),
-                          "constraints": constraints(node, only=only)})
-    return rules
-
-
-def lab_assets() -> dict:
-    with closing(sqlite3.connect(DB_PATH.as_uri() + "?mode=ro", uri=True)) as conn:
-        schema = _physical_schema(conn, include_samples=True)
-        ontology_assets = read_ontology()
-        shapes = SHAPES_PATH.read_text(encoding="utf-8")
-        ontology = {
-            **load_ontology_context(assets=ontology_assets),
-            "turtle_source": ontology_assets[2],
-            "shapes_source": shapes,
-            "validation": validate_all(conn, assets=ontology_assets, shapes_source=shapes),
-        }
-    status = config_status()
-    model_status = {key: status.get(key) for key in ("provider", "model", "api_key_ready", "is_mock", "configured_file")}
-    return {"l0_schema": schema, "l1_metrics": _metric_catalog(load_registry()), "l2_ontology": ontology,
-            "l3_knowledge": knowledge_catalog(), "l4_guardrails": load_guardrail_rules(),
-            "plugin_slots": PLUGIN_SLOTS, "model_status": model_status}
-
-
-def lab_metadata() -> dict:
-    with closing(sqlite3.connect(DB_PATH.as_uri() + "?mode=ro", uri=True)) as conn:
-        schema = _physical_schema(conn)
-    registry = load_registry()
-    ontology_assets = read_ontology()
-    ontology = load_ontology_context(assets=ontology_assets)
-    shapes = SHAPES_PATH.read_text(encoding="utf-8")
-    files = {
-        "database": DB_PATH, "metric_registry": METRIC_REGISTRY_PATH, "ontology": ONTOLOGY_PATH,
-        "obda_mappings": MAPPINGS_PATH, "shacl": SHAPES_PATH, "knowledge_handbook": HANDBOOK_PATH,
-        "guardrail_rules": GUARDRAIL_RULES_PATH,
-    }
-    return {
-        "read_only": True,
-        "physical_schema": schema,
-        "metrics": _metric_catalog(registry),
-        "dimensions": _dimension_catalog(registry, ontology),
-        "enums": _enum_catalog(registry, ontology),
-        "ontology": {**ontology, "turtle_source": ontology_assets[2], "obda_mappings": ontology_assets[1],
-                     "shacl": {"rules": _shacl_rules(shapes), "source": shapes}},
-        "l3_knowledge": knowledge_catalog(),
-        "l4_guardrails": load_guardrail_rules(),
-        "files": {
-            name: {"path": path.relative_to(PROJECT_ROOT).as_posix(),
-                   "updated_at": datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat()}
-            for name, path in files.items()
-        },
-    }
-
-
 def lab_eval_overview() -> dict:
     history = load_json(EVAL_HISTORY_PATH)
-    benchmark = load_json(BENCHMARK_PATH)
+    seed = EVAL_DIR / "dev_benchmark_seed.json"
+    benchmark = load_json(seed if seed.exists() else EVAL_DIR / "benchmark_v1.json")
     reports, missing = {}, []
     route_report_files = {
         "l2": "phase2_l1_l2_report.json", "l3": "phase3_l1_l2_l3_report.json", "l4": "phase4_full_report.json",
@@ -304,16 +107,45 @@ def lab_eval_overview() -> dict:
                 "overall_accuracy": report["overall_accuracy"], "by_category": report["by_category"],
                 **report_metrics, "delta_summary": summary, "changes_from_prev": changes, "core_summary": details,
             })
+    known_reports = {"baseline_text2sql_report.json", "baseline_text2sql_report_v2.json",
+                     "phase1_metric_layer_report.json", *route_report_files.values()}
+    # 只有开发集历史明确引用的报告，或以 dev_ 命名的开发集报告进入此区。
+    referenced = {Path(round_["report_file"]).name for round_ in rounds if round_.get("report_file")}
+    candidates = referenced | {path.name for path in EVAL_RUNS_DIR.glob("dev_*.json")}
+    for filename in sorted(candidates - known_reports):
+        path = EVAL_RUNS_DIR / filename
+        if path.suffix != ".json" or not path.resolve().is_relative_to(EVAL_RUNS_DIR.resolve()):
+            continue
+        if not path.exists():
+            missing.append(filename)
+            continue
+        report = load_json(path)
+        if report.get("blind_mode") or report.get("dataset") in ("test", "external_test"):
+            continue
+        reports[path.stem] = report
+        if filename not in referenced:
+            rounds.append({"round_id": report.get("round_id", path.stem),
+                           "report_file": path.relative_to(PROJECT_ROOT).as_posix(),
+                           **{field: report[field] for field in ("total", "passed", "overall_accuracy", "by_category")
+                              if field in report}})
     indexes = {key: {record["id"]: record for record in (report or {}).get("records", [])}
                for key, report in reports.items()}
     questions = [{**question, **{key: indexes[key].get(question["id"]) for key in ("l0", "l1", "l2", "l3", "l4")}}
                  for question in benchmark["questions"]]
-    return {"rounds": rounds, "benchmark": benchmark, "reports": reports,
-            "questions": questions, "missing_reports": missing,
-            "comparison_note": "历史 L0 为 45 题，当前基准与 L1 为 46 题；未出现在报告中的题目显示为未评测。各轮按原始分母展示，复判含评分与快照修订，不等同于纯插件增益。"}
+    dev_eval = {"rounds": rounds, "benchmark": benchmark, "reports": reports,
+                "questions": questions, "missing_reports": missing,
+                "comparison_note": "历史 L0 为 45 题，当前基准与 L1 为 46 题；未出现在报告中的题目显示为未评测。"
+                                   "各轮按原始分母展示，复判含评分与快照修订，不等同于纯插件增益。"}
+    return {**dev_eval, "dev_eval": dev_eval, "test_eval": {
+        "runs": [], "blind_mode": True,
+        "note": "外部测试集盲测结果区（仅展示汇总准确率、分类得分与错误归因分布，不保存或展示题目原文与标准 SQL）。"
+                "待 Phase B 评测框架接入后自动呈现。",
+    }}
 
 
-def parse_plugins(value) -> PluginConfig:
+def parse_plugins(value):
+    from pipeline_engine import PluginConfig
+
     names = {field.name for field in fields(PluginConfig)}
     if isinstance(value, list):
         if not all(isinstance(name, str) and name in names for name in value):
@@ -333,7 +165,7 @@ def validate_lab_question(payload: dict) -> tuple[str, str]:
     question = payload.get("question")
     if not isinstance(question, str) or not question.strip() or len(question) > 4000:
         raise ValueError("question 必须是 1–4000 字的非空文本。")
-    as_of = payload.get("as_of", "2025-07-15")
+    as_of = payload.get("as_of", "2027-01-15")
     if not isinstance(as_of, str) or len(as_of) != 10:
         raise ValueError("as_of 必须为 YYYY-MM-DD 日期。")
     try:
@@ -356,13 +188,33 @@ def lab_metrics_v2(catalog, mappings):
             "lineage": lineage, "physical_tables": tables}
 
 
-def lab_metadata_v2(catalog, mappings, graph, validation):
+def _knowledge_v2():
+    source = HANDBOOK_V2_PATH.read_text(encoding="utf-8")
+    introduction, *blocks = re.split(r"(?m)^## ", source)
+    sections = []
+    keywords = re.compile(r"(?m)^- 检索关键词[：:]([^\n]*)$")
+    for block in blocks:
+        heading, _, body = block.partition("\n")
+        match = re.fullmatch(r"\[([^\]]+)\]\s+(.+)", heading.strip())
+        section_id, title = match.groups() if match else (heading.strip(), heading.strip())
+        match_keywords = keywords.search(body)
+        sections.append({"id": section_id, "doc_id": section_id, "title": title,
+                         "heading": heading.strip(), "content": keywords.sub("", body).strip(),
+                         "keywords": re.split(r"\s*[、，,]\s*", match_keywords[1].strip()) if match_keywords else []})
+    return {"title": source.splitlines()[0].removeprefix("# "), "intro": introduction.strip(),
+            "source": HANDBOOK_V2_PATH.relative_to(PROJECT_ROOT).as_posix(), "markdown": source,
+            "sections": sections, "chapters": sections, "chunk_count": len(sections)}
+
+
+def lab_metadata_v2(catalog, workspace):
+    graph, validation = workspace["graph"], workspace["validation"]
+    mappings = json.loads(workspace["sources"]["obda_json"])
     metrics = lab_metrics_v2(catalog, mappings)
-    tables = [{**table, "row_count": validation["row_counts"][table["table_name"]]}
+    tables = [{**table, "row_count": validation["row_counts"].get(table["table_name"], 0)}
               for table in metrics.pop("physical_tables")]
     dictionary_path = PROJECT_ROOT / "docs" / "data_dictionary_v2.md"
-    paths = (V2_GOVERNANCE.db_path, V2_GOVERNANCE.catalog_path, MAPPINGS_V2_PATH, ONTOLOGY_V2_PATH,
-             SHAPES_V2_PATH, dictionary_path)
+    paths = (DB_V2_PATH, V2_GOVERNANCE.catalog_path, MAPPINGS_V2_PATH, ONTOLOGY_V2_PATH,
+             SHAPES_V2_PATH, dictionary_path, HANDBOOK_V2_PATH, GUARDRAIL_RULES_PATH)
     if V2_GOVERNANCE.export_path.exists():
         paths += (V2_GOVERNANCE.export_path,)
     assets = {path.name: {"filename": path.name,
@@ -374,11 +226,18 @@ def lab_metadata_v2(catalog, mappings, graph, validation):
                                   for status in ("active", "deprecated", "sensitive")},
                   "tables": [{"table_name": node["table"], "name": node["name"],
                               "description": node["description"]} for node in graph["nodes"]]}
+    guardrails = load_json(GUARDRAIL_RULES_PATH)
+    guardrails["sensitive_columns"] = sorted({field["column"] for table in tables for field in table["columns"]
+                                               if field["status"] == "sensitive"})
+    guardrails["data_period"] = {key: catalog["business_period"][f"{key}_date"][:7] for key in ("start", "end")}
     return {"ok": True, "business_period": catalog["business_period"], "physical_tables": tables,
             "physical_relations": [edge["foreign_key"] for edge in graph["edges"]
-                                   if edge["relation_kind"] == "foreign_key_1n" and edge["cardinality"] == "1:N"],
+                                   if edge["is_physical_fk"] and edge["cardinality"] == "1:N"],
             "metric_catalog": metrics, "ontology_graph": graph, "validation": validation,
-            "data_dictionary": dictionary, "asset_files": assets}
+            "data_dictionary": dictionary, "asset_files": assets,
+            "ontology_revision": workspace["revision"], "ontology_drift": workspace["drift"],
+            "shacl_rules": workspace["shacl_rules"], "ontology_sources": workspace["sources"],
+            "v2_knowledge": _knowledge_v2(), "v2_guardrails": guardrails}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -398,8 +257,7 @@ class Handler(BaseHTTPRequestHandler):
         if self._is_v2_path():
             return self._dispatch_v2("GET")
         parsed = urlparse(self.path)
-        readers = {"/api/lab/assets": lab_assets, "/api/lab/eval-overview": lab_eval_overview,
-                   "/api/lab/metadata": lab_metadata, "/api/model-status": config_status}
+        readers = {"/api/lab/eval-overview": lab_eval_overview, "/api/model-status": config_status}
         if parsed.path in readers:
             try:
                 return self.send_json(readers[parsed.path]())
@@ -408,11 +266,11 @@ class Handler(BaseHTTPRequestHandler):
         if parsed.path == "/api/lab/llm-logs":
             params = parse_qs(parsed.query)
             layer = params.get("layer", [None])[0]
-            layer = {"L3": L3, "L5": L5_RETRY}.get(layer, layer)
+            layer = LOG_LAYER_ALIASES.get(layer, layer)
             status = params.get("status", [None])[0]
             try:
                 limit = int(params.get("limit", ["100"])[0])
-                if not 0 <= limit <= sys.maxsize or layer not in (None, "L0", "L1", "L2", *LAYERS, L3, L5_RETRY) or status not in (None, *LOG_STATUSES):
+                if not 0 <= limit <= sys.maxsize or layer not in (None, "L0", "L1", "L2", *LAYERS, *LOG_LAYER_ALIASES.values()) or status not in (None, *LOG_STATUSES):
                     raise ValueError
             except ValueError:
                 return self.send_json({"ok": False, "message": "请检查 limit、调用层级与状态筛选。"}, 400)
@@ -473,10 +331,14 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 left_plugins = parse_plugins(payload.get("left_plugins", {}))
                 right_plugins = parse_plugins(payload.get("right_plugins", {"metric_layer": True}))
+        except ImportError:
+            return self.send_json({"ok": False, "message": "v2 问数引擎尚未就绪。"}, 503)
         except (ValueError, UnicodeDecodeError, RecursionError):
             return self.send_json({"ok": False, "stage": "input", "message": "请求无效：请检查 JSON、请求长度、非空 question、插件开关及日期。", "steps": []}, 400)
 
         try:
+            from pipeline_engine import run_query
+
             if path.endswith("/query"):
                 result = run_query(question, plugins, as_of)
             else:
@@ -502,7 +364,7 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.partition("?")[0]
         return path == V2_API or path.startswith(V2_API + "/")
 
-    def _v2_local_request(self):
+    def _check_v2_write_request(self):
         hosts = self.headers.get_all("Host", [])
         if len(hosts) != 1 or not re.fullmatch(r"(?:127\.0\.0\.1|localhost)(?::[0-9]{1,5})?", hosts[0], re.I):
             return False
@@ -571,30 +433,59 @@ class Handler(BaseHTTPRequestHandler):
             raise GovernanceError("请求体必须是 JSON 对象。")
         return payload
 
+    def _dispatch_ontology(self, method, path):
+        service = V2_ONTOLOGY
+        if method == "GET" and path == "":
+            return self.send_json(service.get_ontology_workspace(V2_GOVERNANCE.read()))
+        if method == "POST" and path in ("/discover", "/validate"):
+            if self._v2_body(optional=True):
+                raise GovernanceError("此接口无需参数。")
+            if path == "/discover":
+                return self.send_json(service.discover_schema_drift())
+            workspace = service.get_ontology_workspace(V2_GOVERNANCE.read(), refresh=True)
+            return self.send_json({**workspace["validation"], "ontology_graph": workspace["graph"]})
+        if method == "POST" and path == "/rules/preview":
+            return self.send_json(service.preview_rule(self._v2_body()))
+        if method == "POST" and path in ("/relations", "/rules"):
+            payload = self._v2_body()
+            expected = payload.pop("expected_revision", None)
+            create = service.create_relation if path == "/relations" else service.create_rule
+            return self.send_json(create(payload, expected), 201)
+        endpoints = {
+            ("PUT", "classes"): service.update_class,
+            ("PUT", "relations"): service.update_relation,
+            ("DELETE", "relations"): service.delete_relation,
+            ("PUT", "rules"): service.update_rule,
+            ("DELETE", "rules"): service.delete_rule,
+        }
+        resource, _, identifier = path[1:].partition("/")
+        handler = endpoints.get((method, resource))
+        if handler and re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]{0,127}", identifier):
+            payload = self._v2_body()
+            expected = payload.pop("expected_revision", None)
+            if method == "PUT":
+                return self.send_json(handler(identifier, payload, expected))
+            if payload:
+                raise GovernanceError("删除请求只接受 expected_revision。")
+            return self.send_json(handler(identifier, expected))
+        return self.send_json({"ok": False, "message": "本体治理接口路径不存在。"}, 404)
+
     def _dispatch_v2(self, method):
         path, _, query = self.path.partition("?")
         try:
-            if method in ("POST", "PUT", "DELETE") and not self._v2_local_request():
+            if method in ("POST", "PUT", "DELETE") and not self._check_v2_write_request():
                 return self.send_json({"ok": False, "message": "此操作要求本机同源和 X-Lab-Request 请求头。"}, 403)
             if path == f"{METRICS_V2}/export" and method in ("GET", "POST"):
                 if query or method == "POST" and self._v2_body(optional=True):
                     raise GovernanceError("导出接口无需参数。")
                 return self.send_json(V2_GOVERNANCE.export(write=method == "POST"))
             if method == "GET" and path == METRICS_V2:
-                return self.send_json(lab_metrics_v2(V2_GOVERNANCE.read(), read_mappings()))
-            validate = method == "POST" and path == f"{V2_API}/ontology/validate"
-            metadata = method == "GET" and path == f"{V2_API}/metadata"
-            if validate or metadata:
-                if validate and self._v2_body(optional=True):
-                    raise GovernanceError("本体校验请求无需提供参数。")
+                return self.send_json(lab_metrics_v2(V2_GOVERNANCE.read(), V2_ONTOLOGY.read_mappings()))
+            if method == "GET" and path == f"{V2_API}/metadata":
                 catalog = V2_GOVERNANCE.read()
-                mappings = read_mappings()
-                with closing(open_readonly_db(V2_GOVERNANCE.db_path)) as conn:
-                    validation = latest_validation(conn, db_path=V2_GOVERNANCE.db_path, refresh=validate)
-                    graph = build_ontology_graph_v2(conn, catalog, validation=validation, mappings=mappings)
-                if metadata:
-                    return self.send_json(lab_metadata_v2(catalog, mappings, graph, validation))
-                return self.send_json({**validation, "ontology_graph": graph})
+                return self.send_json(lab_metadata_v2(catalog, V2_ONTOLOGY.get_ontology_workspace(catalog)))
+            if path == ONTOLOGY_V2 or path.startswith(ONTOLOGY_V2 + "/"):
+                return self._dispatch_ontology(method, path[len(ONTOLOGY_V2):])
             if method == "POST" and path == f"{METRICS_V2}/preview":
                 return self.send_json(V2_GOVERNANCE.preview(self._v2_body()))
             if method == "POST" and path == METRICS_V2:
