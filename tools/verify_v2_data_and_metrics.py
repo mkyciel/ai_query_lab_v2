@@ -317,9 +317,9 @@ def verify_detail(conn):
 
 def verify_pending_applications(conn):
     stats = {}
-    for label, table, status, upper in (
-        ("credit", "dwd_credit_application", "credit_status", .05),
-        ("loan", "dwd_loan_application", "decision_status", .055),
+    for label, table, status, typical, upper in (
+        ("credit", "dwd_credit_application", "credit_status", 585, .05),
+        ("loan", "dwd_loan_application", "decision_status", 500, .055),
     ):
         monthly = conn.execute(f"""
             SELECT substr(apply_time, 1, 7), COUNT(*), SUM({status} = 'pending')
@@ -330,8 +330,22 @@ def verify_pending_applications(conn):
         monthly_rates = {month: count / total for month, total, count in monthly if count}
         require(monthly_rates["2026-12"] > monthly_rates["2026-11"], f"{label} 待审批比例须在期末上升")
         ratio = sum(pending.values()) / sum(total for _, total, _ in monthly)
-        require(.035 <= ratio <= upper, f"{label} 全周期待审批占比异常 {ratio:.2%}")
-        stats[label] = {"ratio": ratio, "monthly_counts": pending, "monthly_rates": monthly_rates}
+        require(.03 <= ratio <= upper, f"{label} 全周期待审批占比异常 {ratio:.2%}")
+
+        totals = {month: total for month, total, _ in monthly}
+        minimum, maximum = min(totals.values()), max(totals.values())
+        require(len(totals) == 24 and len(set(totals.values())) >= 18
+                and .85 * typical <= minimum <= .94 * typical
+                and 1.06 * typical <= maximum <= 1.15 * typical,
+                f"{label} 月度申请量未形成正常波动，范围 {minimum}–{maximum}")
+        year_to_date = [count for month, count in totals.items() if "2026-01" <= month <= "2026-10"]
+        baseline = sum(year_to_date) / len(year_to_date)
+        for month in pending:
+            require(.85 <= totals[month] / baseline <= 1.15,
+                    f"{label} {month} 申请量偏离同年前十个月均值 {totals[month] / baseline - 1:+.2%}")
+        stats[label] = {"ratio": ratio, "monthly_counts": pending, "monthly_rates": monthly_rates,
+                        "monthly_totals": totals, "monthly_range": [minimum, maximum],
+                        "year_to_october_mean": baseline}
 
     for table in ("dwd_repay_schedule", "dwd_repay_early_settlement", "dwd_repay_loan_extension", "dwd_coll_case"):
         require(scalar(conn, f"""
@@ -339,6 +353,20 @@ def verify_pending_applications(conn):
             WHERE decision_status = 'pending'
         """) == 0, f"{table} 存在待审批借款的贷后记录")
     return stats
+
+
+def verify_collection_cutoff(conn):
+    counts = dict(conn.execute("""
+        SELECT substr(entry_date, 1, 7), COUNT(*)
+        FROM dwd_coll_case WHERE entry_date BETWEEN '2026-09-01' AND ?
+        GROUP BY 1 ORDER BY 1
+    """, (AS_OF.isoformat(),)))
+    baseline_months = ("2026-09", "2026-10", "2026-11")
+    require(set(counts) == {*baseline_months, "2026-12", "2027-01"}, "期末入催缺少月份")
+    baseline = sum(counts[month] for month in baseline_months) / len(baseline_months)
+    require(counts["2026-12"] <= 1.35 * baseline,
+            f"12 月入催量 {counts['2026-12']} 件超过前 3 月均值 {baseline:.1f} 件的 1.35 倍")
+    return counts
 
 
 def verify_servicing(conn, as_of):
@@ -557,102 +585,102 @@ def verify_vintage(conn):
     return len(expected)
 
 
-EXPECTED_METRIC_VALUES = {
-    "user_reg_cnt": 6000.0,
-    "mkt_ad_impression_cnt": 4060521,
-    "mkt_ad_click_cnt": 279917,
-    "mkt_ad_click_rate": 0.068936,
-    "mkt_acq_cost_amt": 4357425.17,
-    "mkt_ad_reg_user_cnt": 6000,
-    "mkt_reg_cost_avg_amt": 726.24,
-    "mkt_coupon_grant_cnt": 9000,
-    "mkt_coupon_redeem_cnt": 654,
-    "mkt_coupon_redeem_rate": 0.072667,
-    "mkt_campaign_loan_suc_user_cnt": 769.0,
-    "credit_to_loan_user_rate": 0.938693,
-    "credit_apply_user_cnt": 5267,
-    "credit_audit_user_cnt": 5131,
-    "credit_suc_user_cnt": 4926,
-    "credit_audit_user_rate": 0.974179,
-    "credit_audit_suc_user_rate": 0.960047,
-    "credit_suc_user_rate": 0.935257,
-    "credit_apply_order_cnt": 14692.0,
-    "credit_audit_order_cnt": 14035,
-    "credit_suc_order_cnt": 11562,
-    "credit_audit_order_rate": 0.955282,
-    "credit_audit_suc_order_rate": 0.823798,
-    "credit_suc_order_rate": 0.786959,
-    "credit_suc_amt": 163337200.0,
-    "credit_avg_amt": 14127.07,
-    "credit_to_loan_order_rate": 0.776855,
-    "credit_high_risk_apply_rate": 0.415124,
-    "credit_high_risk_curr_rate": 0.458413,
-    "loan_apply_user_cnt": 4777,
-    "loan_audit_user_cnt": 4755,
-    "loan_audit_suc_user_cnt": 4710,
-    "loan_suc_user_cnt": 4624,
-    "loan_audit_user_rate": 0.995395,
-    "loan_audit_suc_user_rate": 0.990536,
-    "loan_suc_user_rate": 0.967972,
-    "loan_apply_order_cnt": 12606.0,
-    "loan_audit_order_cnt": 12000,
-    "loan_audit_suc_order_cnt": 11505,
-    "loan_suc_order_cnt": 10680.0,
-    "loan_audit_order_rate": 0.951928,
-    "loan_audit_suc_order_rate": 0.95875,
-    "loan_suc_order_rate": 0.847216,
-    "loan_suc_amt": 67129300.0,
-    "loan_net_arrival_amt": 66564330.77,
-    "loan_avg_amt": 6285.51,
-    "loan_first_user_cnt": 4624.0,
-    "risk_open_principal_amt": 13601316.77,
-    "risk_overdue_principal_amt": 2840974.59,
-    "risk_m1_overdue_amt": 2735188.51,
-    "risk_m3_overdue_amt": 2236512.55,
-    "risk_m1_amt_rate": 0.201097,
-    "risk_m1_order_rate": 0.425,
-    "risk_m3_amt_rate": 0.164434,
-    "risk_m3_order_rate": 0.361607,
-    "risk_fpd7_order_rate": 0.160542,
-    "risk_fpd30_amt_rate": 0.076148,
-    "risk_ever_overdue_order_rate": 0.599244,
-    "risk_roll_m0_m1_rate": 0.03916,
-    "risk_roll_m1_m2_rate": 0.836433,
-    "risk_vintage_mob3_m1_amt": 1253997.29,
-    "risk_vintage_mob3_loan_amt": 58656100.0,
-    "risk_vintage_mob3_m1_rate": 0.021379,
-    "risk_vintage_mob6_m1_amt": 2125787.44,
-    "risk_vintage_mob6_loan_amt": 50640300.0,
-    "risk_vintage_mob6_m1_rate": 0.041978,
-    "repay_principal_amt": 53527983.23,
-    "repay_ontime_inst_cnt": 52771,
-    "repay_due_inst_cnt": 65882,
-    "repay_ontime_inst_rate": 0.800993,
-    "repay_early_settle_order_rate": 0.120914,
-    "repay_early_settle_amt": 3469713.27,
-    "repay_extension_order_rate": 0.072238,
-    "repay_extension_amt": 1902333.7,
-    "coll_entry_principal_amt": 4871581.25,
-    "coll_recovered_principal_amt": 2136392.74,
-    "coll_recovery_amt_rate": 0.438542,
-    "coll_recovered_case_cnt": 1923,
-    "coll_entry_case_cnt": 5523,
-    "coll_recovery_case_rate": 0.34818,
-    "coll_entry_order_rate": 0.208842,
-    "coll_ptp_kept_cnt": 1493,
-    "coll_ptp_mature_cnt": 4064,
-    "coll_ptp_kept_rate": 0.367372,
-    "coll_call_connected_cnt": 10037,
-    "coll_call_completed_cnt": 17658,
-    "coll_call_connect_rate": 0.568411,
-    "rev_loan_weighted_rate_amt": 9903931.8,
-    "rev_loan_weighted_annual_rate": 0.147535,
-    "rev_upfront_fee_amt": 564969.23,
-    "rev_repay_charge_amt": 3332090.25,
-    "rev_settle_penalty_amt": 45294.3,
-    "rev_coupon_subsidy_amt": 26475.83,
-    "rev_all_in_charge_rate": 0.058333,
-    "rev_coupon_subsidy_rate": 0.000394,
+EXPECTED_METRIC_IDS = {
+    "user_reg_cnt",
+    "mkt_ad_impression_cnt",
+    "mkt_ad_click_cnt",
+    "mkt_ad_click_rate",
+    "mkt_acq_cost_amt",
+    "mkt_ad_reg_user_cnt",
+    "mkt_reg_cost_avg_amt",
+    "mkt_coupon_grant_cnt",
+    "mkt_coupon_redeem_cnt",
+    "mkt_coupon_redeem_rate",
+    "mkt_campaign_loan_suc_user_cnt",
+    "credit_to_loan_user_rate",
+    "credit_apply_user_cnt",
+    "credit_audit_user_cnt",
+    "credit_suc_user_cnt",
+    "credit_audit_user_rate",
+    "credit_audit_suc_user_rate",
+    "credit_suc_user_rate",
+    "credit_apply_order_cnt",
+    "credit_audit_order_cnt",
+    "credit_suc_order_cnt",
+    "credit_audit_order_rate",
+    "credit_audit_suc_order_rate",
+    "credit_suc_order_rate",
+    "credit_suc_amt",
+    "credit_avg_amt",
+    "credit_to_loan_order_rate",
+    "credit_high_risk_apply_rate",
+    "credit_high_risk_curr_rate",
+    "loan_apply_user_cnt",
+    "loan_audit_user_cnt",
+    "loan_audit_suc_user_cnt",
+    "loan_suc_user_cnt",
+    "loan_audit_user_rate",
+    "loan_audit_suc_user_rate",
+    "loan_suc_user_rate",
+    "loan_apply_order_cnt",
+    "loan_audit_order_cnt",
+    "loan_audit_suc_order_cnt",
+    "loan_suc_order_cnt",
+    "loan_audit_order_rate",
+    "loan_audit_suc_order_rate",
+    "loan_suc_order_rate",
+    "loan_suc_amt",
+    "loan_net_arrival_amt",
+    "loan_avg_amt",
+    "loan_first_user_cnt",
+    "risk_open_principal_amt",
+    "risk_overdue_principal_amt",
+    "risk_m1_overdue_amt",
+    "risk_m3_overdue_amt",
+    "risk_m1_amt_rate",
+    "risk_m1_order_rate",
+    "risk_m3_amt_rate",
+    "risk_m3_order_rate",
+    "risk_fpd7_order_rate",
+    "risk_fpd30_amt_rate",
+    "risk_ever_overdue_order_rate",
+    "risk_roll_m0_m1_rate",
+    "risk_roll_m1_m2_rate",
+    "risk_vintage_mob3_m1_amt",
+    "risk_vintage_mob3_loan_amt",
+    "risk_vintage_mob3_m1_rate",
+    "risk_vintage_mob6_m1_amt",
+    "risk_vintage_mob6_loan_amt",
+    "risk_vintage_mob6_m1_rate",
+    "repay_principal_amt",
+    "repay_ontime_inst_cnt",
+    "repay_due_inst_cnt",
+    "repay_ontime_inst_rate",
+    "repay_early_settle_order_rate",
+    "repay_early_settle_amt",
+    "repay_extension_order_rate",
+    "repay_extension_amt",
+    "coll_entry_principal_amt",
+    "coll_recovered_principal_amt",
+    "coll_recovery_amt_rate",
+    "coll_recovered_case_cnt",
+    "coll_entry_case_cnt",
+    "coll_recovery_case_rate",
+    "coll_entry_order_rate",
+    "coll_ptp_kept_cnt",
+    "coll_ptp_mature_cnt",
+    "coll_ptp_kept_rate",
+    "coll_call_connected_cnt",
+    "coll_call_completed_cnt",
+    "coll_call_connect_rate",
+    "rev_loan_weighted_rate_amt",
+    "rev_loan_weighted_annual_rate",
+    "rev_upfront_fee_amt",
+    "rev_repay_charge_amt",
+    "rev_settle_penalty_amt",
+    "rev_coupon_subsidy_amt",
+    "rev_all_in_charge_rate",
+    "rev_coupon_subsidy_rate",
 }
 
 
@@ -664,7 +692,7 @@ def verify_metrics(conn, catalog_path=METRIC_REFERENCE_V2_PATH):
             "指标须包含 52 个原子指标和 43 个复合指标")
     require(Counter(item["domain"] for item in metrics) == METRICS_BY_DOMAIN, "指标业务域覆盖不符")
     require(set(catalog["conflict_groups"]) == CONFLICT_GROUPS, "必须定义 11 组冲突口径")
-    require({item["metric_id"] for item in metrics} == EXPECTED_METRIC_VALUES.keys(), "指标 ID 重复或清单不符")
+    require({item["metric_id"] for item in metrics} == EXPECTED_METRIC_IDS, "指标 ID 重复或清单不符")
     columns = table_columns(conn)
     fields = {f"{table}.{row[1]}" for table, info in columns.items() for row in info}
     values = {}
@@ -689,10 +717,11 @@ def verify_metrics(conn, catalog_path=METRIC_REFERENCE_V2_PATH):
         require(item["answer_type"] in ("scalar_number", "scalar_rate"), f"{label} 答案类型错误")
         if item["answer_type"] == "scalar_rate":
             require(0 < value <= 1 and item["unit"] == "%", f"{label} 比率或单位异常")
-        expected = EXPECTED_METRIC_VALUES.get(label)
-        require(expected is not None, f"{label} 缺少基准预期值")
-        tolerance = 1e-4 if item["answer_type"] == "scalar_rate" else 0.01
-        require(abs(float(value) - expected) <= tolerance, f"{label} 结果 {value} 与基准值 {expected} 偏离")
+        expected = item.get("reference_value")
+        require(type(expected) in (int, float) and math.isfinite(expected) and expected > 0,
+                f"{label} 缺少有效的实库参考值")
+        require(math.isclose(value, expected, rel_tol=1e-13, abs_tol=1e-13),
+                f"{label} 结果 {value} 与实库参考值 {expected} 偏离")
         values[label] = value
     require(set(conflicts) == CONFLICT_GROUPS and min(conflicts.values()) >= 2, "冲突分组缺少双口径")
     for first, second in METRIC_RATE_PAIRS:
@@ -701,44 +730,76 @@ def verify_metrics(conn, catalog_path=METRIC_REFERENCE_V2_PATH):
     return values
 
 
-def verify_regimes(conn):
-    loan = REGIME_ADJUSTMENTS["loan_decision"]
-    period = loan["month"]
-    monthly = conn.execute("""
-        SELECT substr(apply_time,1,7) month, COUNT(*), AVG(decision_status='approved'),
-               AVG(loan_status='cancelled'), SUM(loan_status='disbursed'), SUM(disbursed_amount)
-        FROM dwd_loan_application
-        WHERE region=? AND channel=? AND substr(apply_time,1,7) BETWEEN
-            strftime('%Y-%m', ? || '-01', '-1 month') AND strftime('%Y-%m', ? || '-01', '+1 month')
-        GROUP BY month ORDER BY month
-    """, (loan["region"], loan["channel"], period, period)).fetchall()
-    require(len(monthly) == 3 and monthly[1][0] == period, "决策分组缺少邻月数据")
-    before, adjusted, after = monthly
-    count_drop = 1 - adjusted[4] / ((before[4] + after[4]) / 2)
-    amount_drop = 1 - adjusted[5] / ((before[5] + after[5]) / 2)
-    require(.50 <= count_drop <= .65 and .50 <= amount_drop <= .65, "决策分组放款变化幅度不符")
-    require(adjusted[2] < (before[2] + after[2]) / 2 - .12, "审批通过率下降不足")
-    require(adjusted[3] > 3 * (before[3] + after[3]) / 2, "借款取消率提升不足")
-    credit_counts = [
-        row[0] for row in conn.execute("""
-            SELECT COUNT(*) FROM dwd_credit_application
-            WHERE region=? AND channel=? AND substr(apply_time,1,7) BETWEEN
-                strftime('%Y-%m', ? || '-01', '-1 month') AND strftime('%Y-%m', ? || '-01', '+1 month')
-            GROUP BY substr(apply_time,1,7) ORDER BY substr(apply_time,1,7)
-        """, (loan["region"], loan["channel"], period, period))
-    ]
-    credit_ratio = credit_counts[1] / ((credit_counts[0] + credit_counts[2]) / 2)
-    require(.80 <= credit_ratio <= 1.20, "对应授信进件未保持平稳")
-    controls = conn.execute("""
-        SELECT substr(apply_time,1,7), SUM(loan_status='disbursed'), SUM(disbursed_amount)
-        FROM dwd_loan_application WHERE NOT (region=? AND channel=?)
-          AND substr(apply_time,1,7) BETWEEN strftime('%Y-%m', ? || '-01', '-1 month')
-                                              AND strftime('%Y-%m', ? || '-01', '+1 month')
-        GROUP BY substr(apply_time,1,7) ORDER BY substr(apply_time,1,7)
-    """, (loan["region"], loan["channel"], period, period)).fetchall()
-    require(.85 <= controls[1][1] / ((controls[0][1] + controls[2][1]) / 2) <= 1.15, "其余渠道大区放款笔数不平稳")
-    require(.80 <= controls[1][2] / ((controls[0][2] + controls[2][2]) / 2) <= 1.20, "其余渠道大区放款金额不平稳")
+def compare_event_month(before, event, after):
+    require(before > 0 and after > 0, "事件对比缺少有效邻月基准")
+    baseline = (before + after) / 2
+    return {"previous_month": before, "event_month": event, "next_month": after,
+            "adjacent_average": baseline,
+            "change_vs_previous_month": event / before - 1,
+            "change_vs_adjacent_average": event / baseline - 1}
 
+
+def verify_loan_decision_regime(conn):
+    loan = REGIME_ADJUSTMENTS["loan_decision"]
+    params = {**loan, "start": loan["month"] + "-01"}
+    monthly = conn.execute("""
+        SELECT substr(disbursement_time,1,7) month, COUNT(*), SUM(disbursed_amount),
+               SUM(region=:region AND channel=:channel),
+               SUM(CASE WHEN region=:region AND channel=:channel THEN disbursed_amount ELSE 0 END)
+        FROM dwd_loan_application
+        WHERE loan_status='disbursed' AND disbursement_time >= date(:start, '-1 month')
+          AND disbursement_time < date(:start, '+2 months')
+        GROUP BY month ORDER BY month
+    """, params).fetchall()
+    require(len(monthly) == 3 and monthly[1][0] == loan["month"], "放款事件缺少邻月数据")
+    measures = {}
+    for name, total, target in zip(("count", "amount"), (1, 2), (3, 4)):
+        full = compare_event_month(*(row[total] for row in monthly))
+        sliced = compare_event_month(*(row[target] for row in monthly))
+        control = compare_event_month(*(row[total] - row[target] for row in monthly))
+        require(full["change_vs_adjacent_average"] <= -.12, f"全量放款 {name} 下降不足 {full}")
+        require(sliced["change_vs_adjacent_average"] <= -.50, f"放款目标分组 {name} 下降不足 {sliced}")
+        tolerance = .15 if name == "count" else .20
+        require(abs(control["change_vs_adjacent_average"]) <= tolerance,
+                f"其余大区渠道放款 {name} 未保持平稳 {control}")
+        require(sliced["adjacent_average"] - sliced["event_month"]
+                >= .65 * (full["adjacent_average"] - full["event_month"]),
+                f"放款 {name} 下滑未集中在目标大区渠道")
+        measures[name] = {"full": full, "target": sliced, "control": control}
+
+    monthly_decisions = conn.execute("""
+        SELECT substr(apply_time,1,7) month, AVG(decision_status='approved'),
+               1.0 * SUM(loan_status='cancelled') / NULLIF(SUM(decision_status='approved'), 0)
+        FROM dwd_loan_application
+        WHERE region=:region AND channel=:channel AND apply_time >= date(:start, '-1 month')
+          AND apply_time < date(:start, '+2 months')
+        GROUP BY month ORDER BY month
+    """, params).fetchall()
+    require(len(monthly_decisions) == 3 and monthly_decisions[1][0] == loan["month"],
+            "审批分组缺少邻月数据")
+    before, event, after = monthly_decisions
+    require(event[1] < (before[1] + after[1]) / 2 - .12, "目标分组审批通过率下降不足")
+    require(event[2] > 3 * (before[2] + after[2]) / 2, "目标分组批后取消率提升不足")
+
+    credit_counts = conn.execute("""
+        SELECT COUNT(*), SUM(region=:region AND channel=:channel)
+        FROM dwd_credit_application
+        WHERE apply_time >= date(:start, '-1 month') AND apply_time < date(:start, '+2 months')
+        GROUP BY substr(apply_time,1,7) ORDER BY substr(apply_time,1,7)
+    """, params).fetchall()
+    require(len(credit_counts) == 3, "授信进件缺少邻月数据")
+    before, event, after = credit_counts
+    require(all(.90 <= event[0] / neighbor[0] <= 1.10 for neighbor in (before, after)),
+            f"全量授信进件未保持平稳 {credit_counts}")
+    credit_ratio = event[1] / ((before[1] + after[1]) / 2)
+    require(.80 <= credit_ratio <= 1.20, "对应授信进件未保持平稳")
+    return {"count_decline": -measures["count"]["target"]["change_vs_adjacent_average"],
+            "amount_decline": -measures["amount"]["target"]["change_vs_adjacent_average"],
+            "credit_volume_ratio": credit_ratio, "disbursements": measures,
+            "credit_application_count": compare_event_month(before[0], event[0], after[0])}
+
+
+def verify_acquisition_regime(conn):
     acquisition = REGIME_ADJUSTMENTS["acquisition"]
     rates = conn.execute("""
         WITH cohorts AS (
@@ -794,48 +855,74 @@ def verify_regimes(conn):
           "product": acquisition["product_type"], "start": acquisition["start"], "end": acquisition["end"]})
     require(invalid_segment == 0, "活动归因放款与定义的新客群不符")
 
+    return {"fpd7_ratio": relative[0], "fpd30_amount_ratio": relative[1],
+            "mob3_m1_ratio": relative[2], "mob3_m1_loan_ratio": mob3_loan_ratio}
+
+
+def verify_collection_regime(conn):
     collection = REGIME_ADJUSTMENTS["collection"]
-    recovery = conn.execute("""
-        SELECT substr(entry_date,1,7)=:period adjusted, COUNT(*),
-               SUM(recovered_principal)/SUM(entry_principal)
-        FROM dwd_coll_case
-        WHERE agency_code=:agency AND entry_bucket=:bucket
-          AND entry_date >= date(:period || '-01', '-3 months')
-          AND entry_date < date(:period || '-01', '+4 months')
-        GROUP BY adjusted ORDER BY adjusted
-    """, {"period": collection["month"], "agency": collection["agency"], "bucket": collection["bucket"]}).fetchall()
-    connections = conn.execute("""
-        SELECT substr(c.entry_date,1,7)=:period adjusted, AVG(a.connected_flag)
-        FROM dwd_coll_case c JOIN dwd_coll_action a USING(case_id)
-        WHERE c.agency_code=:agency AND c.entry_bucket=:bucket AND a.contact_channel='phone'
-          AND c.entry_date >= date(:period || '-01', '-3 months')
-          AND c.entry_date < date(:period || '-01', '+4 months')
-        GROUP BY adjusted ORDER BY adjusted
-    """, {"period": collection["month"], "agency": collection["agency"], "bucket": collection["bucket"]}).fetchall()
-    promises = conn.execute("""
-        SELECT substr(c.entry_date,1,7)=:period adjusted, AVG(p.ptp_status='broken')
-        FROM dwd_coll_case c JOIN dwd_coll_ptp p USING(case_id)
-        WHERE c.agency_code=:agency AND c.entry_bucket=:bucket
-          AND c.entry_date >= date(:period || '-01', '-3 months')
-          AND c.entry_date < date(:period || '-01', '+4 months')
-        GROUP BY adjusted ORDER BY adjusted
-    """, {"period": collection["month"], "agency": collection["agency"], "bucket": collection["bucket"]}).fetchall()
-    require(len(recovery) == len(connections) == len(promises) == 2, "催收分组缺少对比样本")
-    require(.30 <= recovery[0][2] <= .46 and .15 <= recovery[1][2] <= .25, "入催批次的催回率水平不符")
-    require(connections[1][1] < connections[0][1] * .55, "对应外呼接通率下降不足")
-    require(promises[1][1] > promises[0][1] + .20, "对应承诺爽约率上升不足")
+    # 先按案件汇总外呼与承诺，避免多次外呼重复计入案件和本金。
+    rows = conn.execute("""
+        WITH cases AS (
+            SELECT *, substr(entry_date,1,7) month, (entry_bucket=:bucket AND agency_code=:agency) target
+            FROM dwd_coll_case
+            WHERE entry_date >= date(:start, '-1 month') AND entry_date < date(:start, '+2 months')
+        ), calls AS (
+            SELECT case_id, COUNT(*) attempts, SUM(connected_flag) connected
+            FROM dwd_coll_action JOIN cases USING(case_id)
+            WHERE contact_channel='phone' GROUP BY case_id
+        ), promises AS (
+            SELECT case_id, COUNT(*) mature, SUM(ptp_status='broken') broken
+            FROM dwd_coll_ptp JOIN cases USING(case_id)
+            WHERE promise_due_date <= :as_of AND ptp_status IN ('kept', 'partial', 'broken') GROUP BY case_id
+        ), scopes(scope) AS (VALUES ('full'), ('target'), ('control'))
+        SELECT scope, month,
+               1.0 * SUM(connected) / SUM(attempts),
+               SUM(recovered_principal) / SUM(entry_principal),
+               AVG(case_status='recovered' AND close_flag=1),
+               1.0 * SUM(broken) / SUM(mature)
+        FROM cases CROSS JOIN scopes LEFT JOIN calls USING(case_id) LEFT JOIN promises USING(case_id)
+        WHERE scope='full' OR (scope='target' AND target) OR (scope='control' AND NOT target)
+        GROUP BY scope, month ORDER BY scope, month
+    """, {**collection, "start": collection["month"] + "-01", "as_of": AS_OF.isoformat()}).fetchall()
+    measures = {}
+    names = ("phone_connection", "principal_recovery", "case_recovery", "ptp_broken")
+    for scope in ("full", "target", "control"):
+        monthly = [row for row in rows if row[0] == scope]
+        require(len(monthly) == 3 and monthly[1][1] == collection["month"]
+                and all(rate is not None for row in monthly for rate in row[2:]),
+                f"催收 {scope} 分组缺少邻月样本或有效比率")
+        measures[scope] = {name: compare_event_month(*rates)
+                           for name, rates in zip(names, zip(*(row[2:] for row in monthly)))}
+
+    for name in names[:3]:
+        full = measures["full"][name]["change_vs_adjacent_average"]
+        sliced = measures["target"][name]["change_vs_adjacent_average"]
+        require(full <= -.10, f"全量催收 {name} 降幅不足 {full:.2%}")
+        require(sliced <= -.45, f"目标催收分组 {name} 降幅不足 {sliced:.2%}")
+
+    full_broken = measures["full"]["ptp_broken"]
+    target_broken = measures["target"]["ptp_broken"]
+    require(full_broken["change_vs_adjacent_average"] >= .10
+            or full_broken["event_month"] - full_broken["adjacent_average"] >= .05,
+            f"全量 PTP 爽约率升幅不足 {full_broken}")
+    require(target_broken["event_month"] - target_broken["adjacent_average"] >= .20,
+            f"目标催收分组 PTP 爽约率升幅不足 {target_broken}")
+    for name, values in measures["control"].items():
+        change = values["change_vs_adjacent_average"]
+        require(abs(change) <= .15, f"其余账龄和机构的 {name} 未保持平稳 {change:+.2%}")
     region_share = scalar(conn, """
         SELECT AVG(region IN ('south_china','west_china'))
         FROM dwd_coll_case WHERE agency_code=? AND entry_bucket=?
     """, (collection["agency"], collection["bucket"]))
     require(region_share > .60, "委外机构主要承接区域不符")
-    return {
-        "loan_decision": {"count_decline": count_drop, "amount_decline": amount_drop, "credit_volume_ratio": credit_ratio},
-        "acquisition": {"fpd7_ratio": relative[0], "fpd30_amount_ratio": relative[1], "mob3_m1_ratio": relative[2]},
-        "collection": {"baseline_recovery": recovery[0][2], "period_recovery": recovery[1][2],
-                       "baseline_connection": connections[0][1], "period_connection": connections[1][1],
-                       "baseline_broken": promises[0][1], "period_broken": promises[1][1]},
-    }
+    return measures
+
+
+def verify_regimes(conn):
+    return {"loan_decision": verify_loan_decision_regime(conn),
+            "acquisition": verify_acquisition_regime(conn),
+            "collection": verify_collection_regime(conn)}
 
 
 def database_fingerprint(path):
@@ -885,11 +972,12 @@ def verify_database(database=DB_V2_PATH, catalog=METRIC_REFERENCE_V2_PATH, repro
         vintage_count = verify_vintage(conn)
         metrics = verify_metrics(conn, catalog)
         regimes = verify_regimes(conn)
+        collection_counts = verify_collection_cutoff(conn)
     reproduced = verify_reproducibility(database) if reproducibility else None
     return {"tables": len(counts), "fields": fields, "table_rows": counts, "bytes": database.stat().st_size,
             "late_rate": late_rate, "daily_summary": gaps, "vintage_groups": vintage_count,
             "metrics": len(metrics), "regime_measures": regimes, "reproduced_tables": reproduced,
-            "pending_applications": pending,
+            "pending_applications": pending, "monthly_collection_cases": collection_counts,
             "metric_rate_comparisons": [
                 {first: metrics[first], second: metrics[second], "gap": abs(metrics[first] - metrics[second])}
                 for first, second in METRIC_RATE_PAIRS

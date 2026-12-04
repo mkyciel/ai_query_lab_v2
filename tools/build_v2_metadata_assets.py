@@ -332,7 +332,8 @@ def build_catalog(conn, schema, reference):
         key = source["metric_id"]
         if key.startswith("v2_") or not re.fullmatch(r"[a-z][a-z0-9_]*_(?:cnt|amt|rate)", key):
             raise ValueError(f"种子指标 ID 不符合命名规范：{key}")
-        metric = {name: value for name, value in source.items() if name not in ("reference_sql", "is_default")}
+        metric = {name: value for name, value in source.items()
+                  if name not in ("reference_sql", "reference_value", "is_default")}
         if source["metric_type"] == "atomic" and source["aggregation"] not in {"COUNT", "COUNT_DISTINCT", "SUM"}:
             raise ValueError(f"{key} 原子指标必须使用 COUNT、COUNT_DISTINCT 或 SUM。")
         if source.get("compose_mode") == "custom_sql":
@@ -351,6 +352,7 @@ def build_catalog(conn, schema, reference):
         current = metric["last_preview_value"]
         if not math.isclose(current, expected, rel_tol=1e-13, abs_tol=1e-13):
             raise ValueError(f"{metric['metric_id']} 实库试算 {current} 与参考值 {expected} 不一致。")
+        source["reference_value"] = expected
     return catalog
 
 
@@ -369,6 +371,7 @@ def main():
                         if not check["passed"]]
             raise ValueError(f"本体实库校验失败或超过 3 秒：{failures}，{report['latency_ms']} 毫秒")
     write_catalog(METRIC_CATALOG_V2_PATH, catalog)
+    write_catalog(METRIC_REFERENCE_V2_PATH, reference)
     write_asset(METRIC_EXPORT_V2_PATH, export_catalog_markdown(catalog))
     write_asset(ONTOLOGY_V2_PATH, ontology)
     write_asset(MAPPINGS_V2_PATH, json.dumps(mappings, ensure_ascii=False, indent=2) + "\n")

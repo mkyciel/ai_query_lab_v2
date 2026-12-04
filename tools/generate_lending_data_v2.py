@@ -25,6 +25,7 @@ PENDING_START = END_DATE.replace(month=11, day=1)
 AS_OF = date(2027, 1, 15)
 OPEN_END = date(9999, 12, 31)
 CHANNELS = ("app", "h5", "mini_program", "partner_api")
+CHANNEL_WEIGHTS = (26, 19, 12, 43)
 REGIONS = ("east_china", "north_china", "south_china", "west_china")
 RISK_LEVELS = ("A", "B", "C", "D")
 CITY_LEVELS = ("first", "second", "third", "other")
@@ -32,16 +33,17 @@ CITY_LEVELS = ("first", "second", "third", "other")
 REGIME_ADJUSTMENTS = {
     "loan_decision": {
         "month": "2025-10", "region": "east_china", "channel": "partner_api",
-        "approval_probability": 0.59, "cancellation_probability": 0.34,
+        "approval_probability": 0.52, "cancellation_probability": 0.49,
     },
     "acquisition": {
         "start": "2026-03-01", "end": "2026-04-30", "campaign": "CMP202603_SPRING_H5",
         "channel": "h5", "product_type": "installment", "city_levels": ("third", "other"),
-        "monthly_applications": 168, "delinquency_multiplier": 2.50,
+        "monthly_applications": 168, "delinquency_multiplier": 2.68, "first_delinquency_multiplier": 2.24,
     },
     "collection": {
         "month": "2026-08", "bucket": "M2", "agency": "agency_b",
-        "connection_probability": 0.21,
+        "connection_probability": 0.12,
+        "recovery_multiplier": 0.78,
     },
 }
 
@@ -367,7 +369,7 @@ def generate_users(rng, tables):
         gender = weighted(rng, ("male", "female", "unknown"), (48, 48, 4))
         if rng.random() < .015:
             gender = rng.choice(("Male", "女"))
-        channel = weighted(rng, CHANNELS, (38, 24, 18, 20))
+        channel = weighted(rng, CHANNELS, CHANNEL_WEIGHTS)
         risk_dates = history_dates(rng, register_day, .60, 2)
         initial_risk = weighted(rng, RISK_LEVELS, (22, 38, 29, 11))
         risk_level = initial_risk
@@ -395,7 +397,7 @@ def generate_users(rng, tables):
 
         city_dates = history_dates(rng, register_day, .325, 2)
         level = weighted(rng, CITY_LEVELS, (17, 30, 34, 19))
-        region = weighted(rng, REGIONS, (39, 18, 25, 18))
+        region = weighted(rng, REGIONS, (53, 15, 19, 13))
         city_rows = []
         for index, (start, end) in enumerate(zip(city_dates, city_dates[1:] + [OPEN_END])):
             reason = "initial"
@@ -493,7 +495,7 @@ def generate_campaigns(rng, tables):
 def generate_credit(rng, tables, user, apply_day, risk, city, products, campaigns, entry_route=None, *, pending=False):
     user_id = user["user_id"]
     application_id = len(tables["dwd_credit_application"]) + 1
-    channel = user["channel"] if rng.random() < .64 else rng.choice(CHANNELS)
+    channel = user["channel"] if rng.random() < .64 else weighted(rng, CHANNELS, CHANNEL_WEIGHTS)
     product_id = weighted(rng, tuple(products), PRODUCT_WEIGHTS)
     campaign_id = None
     if entry_route:
@@ -544,7 +546,7 @@ def generate_credit(rng, tables, user, apply_day, risk, city, products, campaign
     elif outcome < approval:
         status = "approved"
     else:
-        status = "pending" if outcome >= .98 and apply_day >= END_DATE - timedelta(days=7) else "rejected"
+        status = "rejected"
     product = products[product_id]
     limit_ceiling = min(product["max_amount"], (36000, 30000, 24000, 18500)[severity])
     requested = rng.randrange(max(product["min_amount"] * 3, limit_ceiling // 3 // 100 * 100), limit_ceiling + 1, 100)
@@ -580,7 +582,8 @@ def generate_credit(rng, tables, user, apply_day, risk, city, products, campaign
 def action_channel(rng, channel):
     if rng.random() < .68:
         return channel
-    return rng.choice([other for other in CHANNELS if other != channel])
+    weights = [0 if other == channel else weight for other, weight in zip(CHANNELS, CHANNEL_WEIGHTS)]
+    return weighted(rng, CHANNELS, weights)
 
 
 def generate_loan(rng, tables, credit, loan_day, city, products, prices, remaining, campaign_ends, direct=False, *, pending=False):
@@ -643,16 +646,30 @@ def generate_loan(rng, tables, credit, loan_day, city, products, prices, remaini
     return row
 
 
-def pending_application_days(rng, applications):
-    first = PENDING_START.isoformat()
-    duration = (END_DATE - PENDING_START).days
-    for row in applications:
-        apply_date = row["apply_time"][:10]
-        if apply_date >= first:
-            day = date.fromisoformat(apply_date)
-            progress = (day - PENDING_START).days / duration
-            if rng.random() < .25 + .60 * progress:
-                yield day
+def is_pending_application(rng, day):
+    if day < PENDING_START:
+        return False
+    # 在每月既定进件中标记待审，越接近期末待审概率越高。
+    progress = (day - PENDING_START).days / (END_DATE - PENDING_START).days
+    return rng.random() < .30 + .44 * progress
+
+
+def monthly_application_targets():
+    rng = random.Random(f"{SEED}:application_volumes")
+    seasonal = {1: -.025, 2: -.025, 11: .015, 12: .025}
+    targets = {}
+    for offset in range(24):
+        month = add_months(START_DATE, offset)
+        adjustment = seasonal.get(month.month, 0)
+        targets[month] = tuple(round(base * (1 + adjustment + rng.uniform(-.125, .125)))
+                               for base in (585, 500))
+    # 保持审批事件前后的进件规模接近，便于观察拒件及取消的影响。
+    event_month = date.fromisoformat(REGIME_ADJUSTMENTS["loan_decision"]["month"] + "-01")
+    previous_targets = targets[add_months(event_month, -1)]
+    next_targets = targets[add_months(event_month, 1)]
+    targets[event_month] = tuple(round((before + after) / 2 * rng.uniform(.98, 1.02))
+                                 for before, after in zip(previous_targets, next_targets))
+    return targets
 
 
 def credit_applicant(rng, users, registrations, apply_day):
@@ -667,9 +684,10 @@ def generate_applications(rng, tables, registrations, risk, city, products, pric
     users = tables["dwd_user_info"]
     active_credits, available_limits, funded_by_user = [], {}, defaultdict(list)
     campaign_ends = {row["campaign_id"]: row["end_date"] for row in tables["dim_mkt_campaign"]}
+    credit_queue_rng = random.Random(f"{SEED}:credit_queue")
+    loan_queue_rng = random.Random(f"{SEED}:loan_queue")
 
-    for offset in range(24):
-        start = add_months(START_DATE, offset)
+    for start, (credit_target, loan_target) in monthly_application_targets().items():
         end = month_end(start)
         active_credits = [row for row in active_credits if row["limit_valid_to"] >= start.isoformat()]
         month_first = len(tables["dwd_loan_application"])
@@ -693,15 +711,19 @@ def generate_applications(rng, tables, registrations, risk, city, products, pric
                 reserved_users.add(user_id)
                 dedicated_credits.append(generate_credit(
                     rng, tables, users[user_id - 1], apply_day, risk, city, products, campaigns, entry_route=route,
+                    pending=is_pending_application(credit_queue_rng, apply_day),
                 ))
                 if len(dedicated_credits) == route_end:
                     break
 
         month_credits = []
-        for _ in range(585 - len(dedicated_credits)):
+        for _ in range(credit_target - len(dedicated_credits)):
             apply_day = random_day(rng, start, end)
             user = credit_applicant(rng, users, registrations, apply_day)
-            month_credits.append(generate_credit(rng, tables, user, apply_day, risk, city, products, campaigns))
+            month_credits.append(generate_credit(
+                rng, tables, user, apply_day, risk, city, products, campaigns,
+                pending=is_pending_application(credit_queue_rng, apply_day),
+            ))
 
         def draw(credit, direct=False):
             credit_id = credit["credit_apply_id"]
@@ -713,7 +735,7 @@ def generate_applications(rng, tables, registrations, risk, city, products, pric
                 loan_day = start_day
             row = generate_loan(
                 rng, tables, credit, loan_day, city, products, prices,
-                available_limits[credit_id], campaign_ends, direct,
+                available_limits[credit_id], campaign_ends, direct, pending=is_pending_application(loan_queue_rng, loan_day),
             )
             if row["loan_status"] in ("disbursed", "approved"):
                 available_limits[credit_id] -= row["loan_amount"]
@@ -730,11 +752,11 @@ def generate_applications(rng, tables, registrations, risk, city, products, pric
         for credit in fresh:
             available_limits[credit["credit_apply_id"]] = credit["approved_amount"]
         active_credits.extend(fresh)
-        target_fresh = round((500 - (len(tables["dwd_loan_application"]) - month_first)) * .76)
+        target_fresh = round((loan_target - (len(tables["dwd_loan_application"]) - month_first)) * .76)
         for credit in fresh[:target_fresh]:
             draw(credit)
         reusable = [row for row in active_credits if row["user_id"] not in reserved_users]
-        while len(tables["dwd_loan_application"]) - month_first < 500:
+        while len(tables["dwd_loan_application"]) - month_first < loan_target:
             index = rng.randrange(len(reusable))
             credit = reusable[index]
             if available_limits[credit["credit_apply_id"]] < products[credit["product_id"]]["min_amount"]:
@@ -742,26 +764,6 @@ def generate_applications(rng, tables, registrations, risk, city, products, pric
                 reusable.pop()
             else:
                 draw(credit)
-
-    # The unresolved queue is additional end-period traffic. Its random draws do not affect historical servicing.
-    pending_rng = random.Random(f"{SEED}:pending")
-    for day in list(pending_application_days(pending_rng, tables["dwd_credit_application"])):
-        user = credit_applicant(pending_rng, users, registrations, day)
-        generate_credit(pending_rng, tables, user, day, risk, city, products, campaigns, pending=True)
-
-    pending_loans_by_day = Counter(pending_application_days(pending_rng, tables["dwd_loan_application"]))
-    credits_with_balance = [
-        row for row in tables["dwd_credit_application"]
-        if available_limits.get(row["credit_apply_id"], 0) >= products[row["product_id"]]["min_amount"]
-    ]
-    for day, count in sorted(pending_loans_by_day.items()):
-        apply_date = day.isoformat()
-        eligible = [row for row in credits_with_balance
-                    if row["decision_time"][:10] <= apply_date <= row["limit_valid_to"]]
-        for _ in range(count):
-            credit = pending_rng.choice(eligible)
-            generate_loan(pending_rng, tables, credit, day, city, products, prices,
-                          available_limits[credit["credit_apply_id"]], campaign_ends, pending=True)
 
     for user_id, loans in funded_by_user.items():
         first = min(loans, key=lambda row: (row["disbursement_time"], row["loan_apply_id"]))
@@ -842,11 +844,13 @@ def servicing_schedule(rng, tables, loan, price, schedule, principal, interest, 
 
 def delinquency_profile(rng, loan, due_dates, last_eligible_index):
     acquisition = REGIME_ADJUSTMENTS["acquisition"]
-    multiplier = acquisition["delinquency_multiplier"] if loan["campaign_id"] == acquisition["campaign"] else 1
+    acquired = loan["campaign_id"] == acquisition["campaign"]
+    multiplier = acquisition["delinquency_multiplier"] if acquired else 1
+    first_multiplier = acquisition["first_delinquency_multiplier"] if acquired else 1
     grade = RISK_LEVELS.index(loan["risk_grade"])
-    # Marginal rates are calibrated across the portfolio, with variation by grade.
+    # 按风险等级设定逾期概率，活动客群分别校准首期长逾期和全账期逾期。
     ever_probability = (.201, .223, .244, .270)[grade] * multiplier
-    first_long_probability = (.069, .077, .085, .094)[grade] * multiplier
+    first_long_probability = (.069, .077, .085, .094)[grade] * first_multiplier
     first_short_probability = .083 * multiplier
     draws = rng.random()
     long_indexes = []
@@ -867,14 +871,15 @@ def delinquency_profile(rng, loan, due_dates, last_eligible_index):
 
 
 def collection_payment(rng, tables, loan, repayment_id, due, principal, interest, fee, daily_penalty):
-    age = (AS_OF - due).days
-    valid_ages = [dpd for dpd in (31, 61, 91) if dpd <= age]
-    entry_dpd = weighted(rng, valid_ages, (36, 52, 12)[:len(valid_ages)])
+    entry_dpd = weighted(rng, (31, 61, 91), (36, 52, 12))
     entry = due + timedelta(days=entry_dpd)
+    if entry > AS_OF:
+        return None, 0, False
+    age = (AS_OF - due).days
     region = loan["region"]
     entry_bucket = bucket(entry_dpd) if entry_dpd < 91 else "M3+"
     if entry_bucket == "M2":
-        weights = (10, 8, 18, 48, 16) if region in ("south_china", "west_china") else (22, 17, 31, 13, 17)
+        weights = (6, 5, 8, 74, 7) if region in ("south_china", "west_china") else (22, 17, 26, 20, 15)
     else:
         weights = (21, 13, 22, 31, 13) if region in ("south_china", "west_china") else (31, 22, 18, 13, 16)
     agency = weighted(rng, ("inhouse_east", "inhouse_north", "agency_a", "agency_b", "agency_c"), weights)
@@ -911,7 +916,10 @@ def collection_payment(rng, tables, loan, repayment_id, due, principal, interest
     promise_date = date.fromisoformat(contact["action_time"][:10])
     promise_due = entry + timedelta(days=rng.randint(11, 23))
     recovered_date = max(entry + timedelta(days=9), promise_due - timedelta(days=rng.randint(0, 4)))
-    recovered = recovered_date <= AS_OF and rng.random() < .135 + .76 * contact_fraction
+    recovery_probability = .135 + .76 * contact_fraction
+    if adjusted:
+        recovery_probability *= regime["recovery_multiplier"]
+    recovered = recovered_date <= AS_OF and rng.random() < recovery_probability
     is_full = recovered and rng.random() < .64
     paid_principal = principal if is_full else round(principal * rng.uniform(.27, .64), 2) if recovered else 0
     penalty = round(principal * daily_penalty * (recovered_date - due).days, 2) if is_full else 0

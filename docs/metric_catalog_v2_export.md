@@ -94,7 +94,7 @@ SELECT COUNT(*) AS val FROM "dwd_user_info"
 
 按投放统计日加总广告曝光次数。
 
-负责部门为 增长运营。实库参考值为 **4,060,521 次**。
+负责部门为 增长运营。实库参考值为 **3,982,882 次**。
 默认时间字段为 `dws_mkt_channel_cost_daily.stat_date`。
 
 参考 SQL
@@ -107,7 +107,7 @@ SELECT SUM(impressions) AS val FROM "dws_mkt_channel_cost_daily"
 
 按投放统计日加总广告点击次数。
 
-负责部门为 增长运营。实库参考值为 **279,917 次**。
+负责部门为 增长运营。实库参考值为 **279,566 次**。
 默认时间字段为 `dws_mkt_channel_cost_daily.stat_date`。
 
 参考 SQL
@@ -120,7 +120,7 @@ SELECT SUM(clicks) AS val FROM "dws_mkt_channel_cost_daily"
 
 按注册归因渠道和统计日加总广告费与渠道费。
 
-负责部门为 增长运营。实库参考值为 **4,357,425.17 元**。
+负责部门为 增长运营。实库参考值为 **4,365,566.92 元**。
 默认时间字段为 `dws_mkt_channel_cost_daily.stat_date`。
 
 参考 SQL
@@ -159,7 +159,7 @@ SELECT COUNT(*) AS val FROM "dwd_mkt_coupon_grant"
 
 按发放时间归属，统计已核销的券数。
 
-负责部门为 增长运营。实库参考值为 **654 张**。
+负责部门为 增长运营。实库参考值为 **657 张**。
 默认时间字段为 `dwd_mkt_coupon_grant.grant_time`。
 
 参考 SQL
@@ -172,7 +172,7 @@ SELECT COUNT(*) AS val FROM "dwd_mkt_coupon_grant" WHERE (coupon_status = 'redee
 
 计成功放款且有活动归因的去重用户，同一用户跨活动仅计一次。
 
-负责部门为 增长运营。实库参考值为 **769 人**。
+负责部门为 增长运营。实库参考值为 **765 人**。
 默认时间字段为 `dwd_loan_application.disbursement_time`。
 
 参考 SQL
@@ -187,7 +187,7 @@ SELECT COUNT(DISTINCT user_id) AS val FROM "dwd_loan_application" WHERE (loan_st
 
 按申请时间统计有授信申请的去重用户。
 
-负责部门为 授信风控。实库参考值为 **5,267 人**。
+负责部门为 授信风控。实库参考值为 **5,200 人**。
 默认时间字段为 `dwd_credit_application.apply_time`。
 
 参考 SQL
@@ -200,7 +200,7 @@ SELECT COUNT(DISTINCT user_id) AS val FROM "dwd_credit_application"
 
 按申请时间统计至少一笔授信完成审批的去重用户。
 
-负责部门为 授信风控。实库参考值为 **5,131 人**。
+负责部门为 授信风控。实库参考值为 **5,040 人**。
 默认时间字段为 `dwd_credit_application.apply_time`。
 
 参考 SQL
@@ -213,7 +213,7 @@ SELECT COUNT(DISTINCT user_id) AS val FROM "dwd_credit_application" WHERE (credi
 
 按申请时间统计至少一笔授信获批的去重用户。
 
-负责部门为 授信风控。实库参考值为 **4,926 人**。
+负责部门为 授信风控。实库参考值为 **4,794 人**。
 默认时间字段为 `dwd_credit_application.apply_time`。
 
 参考 SQL
@@ -226,7 +226,7 @@ SELECT COUNT(DISTINCT user_id) AS val FROM "dwd_credit_application" WHERE (credi
 
 按授信申请时间统计所有进件，含待审批进件。
 
-负责部门为 授信风控。实库参考值为 **14,692 笔**。
+负责部门为 授信风控。实库参考值为 **14,062 笔**。
 默认时间字段为 `dwd_credit_application.apply_time`。
 
 参考 SQL
@@ -239,7 +239,7 @@ SELECT COUNT(*) AS val FROM "dwd_credit_application"
 
 按授信申请时间归属，统计已通过或拒绝的授信申请。
 
-负责部门为 授信风控。实库参考值为 **14,035 笔**。
+负责部门为 授信风控。实库参考值为 **13,474 笔**。
 默认时间字段为 `dwd_credit_application.apply_time`。
 
 参考 SQL
@@ -252,7 +252,7 @@ SELECT COUNT(*) AS val FROM "dwd_credit_application" WHERE (credit_status IN ('a
 
 按授信申请时间归属，统计审批通过的授信申请。
 
-负责部门为 授信风控。实库参考值为 **11,562 笔**。
+负责部门为 授信风控。实库参考值为 **11,049 笔**。
 默认时间字段为 `dwd_credit_application.apply_time`。
 
 参考 SQL
@@ -265,7 +265,7 @@ SELECT COUNT(*) AS val FROM "dwd_credit_application" WHERE (credit_status = 'app
 
 加总获批授信的最终批准额度。
 
-负责部门为 授信风控。实库参考值为 **163,337,200.00 元**。
+负责部门为 授信风控。实库参考值为 **155,333,900.00 元**。
 业务别名为 获批授信额度。
 默认时间字段为 `dwd_credit_application.decision_time`。
 
@@ -281,7 +281,7 @@ SELECT SUM(approved_amount) AS val FROM "dwd_credit_application" WHERE (credit_s
 
 按申请时间统计有借款申请的去重用户。
 
-负责部门为 资产风控。实库参考值为 **4,777 人**。
+负责部门为 资产风控。实库参考值为 **4,658 人**。
 默认时间字段为 `dwd_loan_application.apply_time`。
 
 参考 SQL
@@ -294,7 +294,7 @@ SELECT COUNT(DISTINCT user_id) AS val FROM "dwd_loan_application"
 
 按申请时间统计至少一笔借款完成审批的去重用户。
 
-负责部门为 资产风控。实库参考值为 **4,755 人**。
+负责部门为 资产风控。实库参考值为 **4,545 人**。
 默认时间字段为 `dwd_loan_application.apply_time`。
 
 参考 SQL
@@ -307,7 +307,7 @@ SELECT COUNT(DISTINCT user_id) AS val FROM "dwd_loan_application" WHERE (decisio
 
 按申请时间统计至少一笔借款审批通过的去重用户。
 
-负责部门为 资产风控。实库参考值为 **4,710 人**。
+负责部门为 资产风控。实库参考值为 **4,503 人**。
 默认时间字段为 `dwd_loan_application.apply_time`。
 
 参考 SQL
@@ -320,7 +320,7 @@ SELECT COUNT(DISTINCT user_id) AS val FROM "dwd_loan_application" WHERE (decisio
 
 按放款时间统计至少一笔实际放款成功的去重用户。
 
-负责部门为 资产风控。实库参考值为 **4,624 人**。
+负责部门为 资产风控。实库参考值为 **4,429 人**。
 默认时间字段为 `dwd_loan_application.disbursement_time`。
 
 参考 SQL
@@ -333,7 +333,7 @@ SELECT COUNT(DISTINCT user_id) AS val FROM "dwd_loan_application" WHERE (loan_st
 
 按借款申请时间统计全部支用申请，含获批、拒绝和取消。
 
-负责部门为 信贷经营。实库参考值为 **12,606 笔**。
+负责部门为 信贷经营。实库参考值为 **12,271 笔**。
 默认时间字段为 `dwd_loan_application.apply_time`。
 
 参考 SQL
@@ -346,7 +346,7 @@ SELECT COUNT(*) AS val FROM "dwd_loan_application"
 
 按申请时间统计已审批通过或拒绝的借款申请。
 
-负责部门为 资产风控。实库参考值为 **12,000 笔**。
+负责部门为 资产风控。实库参考值为 **11,740 笔**。
 默认时间字段为 `dwd_loan_application.apply_time`。
 
 参考 SQL
@@ -359,7 +359,7 @@ SELECT COUNT(*) AS val FROM "dwd_loan_application" WHERE (decision_status IN ('a
 
 按申请时间统计审批通过的借款申请。
 
-负责部门为 资产风控。实库参考值为 **11,505 笔**。
+负责部门为 资产风控。实库参考值为 **11,196 笔**。
 默认时间字段为 `dwd_loan_application.apply_time`。
 
 参考 SQL
@@ -372,7 +372,7 @@ SELECT COUNT(*) AS val FROM "dwd_loan_application" WHERE (decision_status = 'app
 
 按放款时间统计已成功放款的借款明细笔数。
 
-负责部门为 信贷经营。实库参考值为 **10,680 笔**。
+负责部门为 信贷经营。实库参考值为 **10,408 笔**。
 默认时间字段为 `dwd_loan_application.disbursement_time`。
 
 参考 SQL
@@ -385,7 +385,7 @@ SELECT COUNT(*) AS val FROM "dwd_loan_application" WHERE (loan_status = 'disburs
 
 以放款时间归属，加总成功放款合同本金，采用扣除前置费用前的金额。
 
-负责部门为 信贷经营。实库参考值为 **67,129,300.00 元**。
+负责部门为 信贷经营。实库参考值为 **64,752,500.00 元**。
 业务别名为 放款金额。
 默认时间字段为 `dwd_loan_application.disbursement_time`。
 
@@ -399,7 +399,7 @@ SELECT SUM(disbursed_amount) AS val FROM "dwd_loan_application" WHERE (loan_stat
 
 按资金到账时间归属，加总成功放款记录的实际转账金额。
 
-负责部门为 资金财务。实库参考值为 **66,564,330.77 元**。
+负责部门为 资金财务。实库参考值为 **64,201,354.55 元**。
 默认时间字段为 `dwd_loan_application.fund_arrival_time`。
 
 参考 SQL
@@ -412,7 +412,7 @@ SELECT SUM(actual_transfer_amt) AS val FROM "dwd_loan_application" WHERE (loan_s
 
 按用户首次实际放款时间归属，每个用户最多计一次。
 
-负责部门为 信贷经营。实库参考值为 **4,624 人**。
+负责部门为 信贷经营。实库参考值为 **4,429 人**。
 默认时间字段为 `dwd_loan_application.disbursement_time`。
 
 参考 SQL
@@ -427,7 +427,7 @@ SELECT COUNT(*) AS val FROM "dwd_loan_application" WHERE (loan_status = 'disburs
 
 在观测日按分期加总应还本金减实还本金。
 
-负责部门为 资金财务。实库参考值为 **13,601,316.77 元**。
+负责部门为 资金财务。实库参考值为 **10,862,649.17 元**。
 业务别名为 在贷未偿本金合计。
 默认时间字段为 `dwd_repay_schedule.due_date`。
 
@@ -441,7 +441,7 @@ SELECT SUM(principal_due - paid_principal) AS val FROM "dwd_repay_schedule"
 
 快照日应还日已过且尚未偿还的分期本金合计。
 
-负责部门为 资产风控。实库参考值为 **2,840,974.59 元**。
+负责部门为 资产风控。实库参考值为 **2,936,230.76 元**。
 默认时间字段为 `dwd_repay_schedule.due_date`。
 
 参考 SQL
@@ -454,7 +454,7 @@ SELECT SUM(principal_due - paid_principal) AS val FROM "dwd_repay_schedule" WHER
 
 在快照日加总逾期超过 30 天的分期未偿本金。
 
-负责部门为 资金财务。实库参考值为 **2,735,188.51 元**。
+负责部门为 资金财务。实库参考值为 **2,824,587.48 元**。
 默认时间字段为 `dwd_repay_schedule.due_date`。
 
 参考 SQL
@@ -467,7 +467,7 @@ SELECT SUM(CASE WHEN overdue_days > 30 THEN principal_due - paid_principal ELSE 
 
 在快照日加总逾期超过 90 天的分期未偿本金。
 
-负责部门为 资金财务。实库参考值为 **2,236,512.55 元**。
+负责部门为 资金财务。实库参考值为 **2,271,864.85 元**。
 默认时间字段为 `dwd_repay_schedule.due_date`。
 
 参考 SQL
@@ -482,7 +482,7 @@ SELECT SUM(CASE WHEN overdue_days > 90 THEN principal_due - paid_principal ELSE 
 
 按放款批次月归属，取账龄第 3 月，计入逾期超过 30 天的未偿本金。
 
-负责部门为 资产风控。实库参考值为 **1,253,997.29 元**。
+负责部门为 资产风控。实库参考值为 **1,296,016.28 元**。
 默认时间字段为 `dws_risk_vintage_monthly.cohort_month`。
 
 参考 SQL
@@ -495,7 +495,7 @@ SELECT SUM(m1_plus_principal) AS val FROM "dws_risk_vintage_monthly" WHERE (mob 
 
 按放款批次月归属，取账龄第 3 月，计入该批次原始放款本金。
 
-负责部门为 资产风控。实库参考值为 **58,656,100.00 元**。
+负责部门为 资产风控。实库参考值为 **59,325,100.00 元**。
 默认时间字段为 `dws_risk_vintage_monthly.cohort_month`。
 
 参考 SQL
@@ -508,7 +508,7 @@ SELECT SUM(disbursed_amt) AS val FROM "dws_risk_vintage_monthly" WHERE (mob = 3)
 
 按放款批次月归属，取账龄第 6 月，计入逾期超过 30 天的未偿本金。
 
-负责部门为 资产风控。实库参考值为 **2,125,787.44 元**。
+负责部门为 资产风控。实库参考值为 **2,183,509.44 元**。
 默认时间字段为 `dws_risk_vintage_monthly.cohort_month`。
 
 参考 SQL
@@ -521,7 +521,7 @@ SELECT SUM(m1_plus_principal) AS val FROM "dws_risk_vintage_monthly" WHERE (mob 
 
 按放款批次月归属，取账龄第 6 月，计入该批次原始放款本金。
 
-负责部门为 资产风控。实库参考值为 **50,640,300.00 元**。
+负责部门为 资产风控。实库参考值为 **51,268,400.00 元**。
 默认时间字段为 `dws_risk_vintage_monthly.cohort_month`。
 
 参考 SQL
@@ -536,7 +536,7 @@ SELECT SUM(disbursed_amt) AS val FROM "dws_risk_vintage_monthly" WHERE (mob = 6)
 
 截至快照日实际偿还的分期本金，含部分还款和由提前结清清偿的本金。
 
-负责部门为 贷后运营。实库参考值为 **53,527,983.23 元**。
+负责部门为 贷后运营。实库参考值为 **53,889,850.83 元**。
 默认时间字段为 `dwd_repay_schedule.paid_date`。
 
 参考 SQL
@@ -549,7 +549,7 @@ SELECT SUM(paid_principal) AS val FROM "dwd_repay_schedule"
 
 统计截至观测日已到期且最晚在到期日还清的分期。
 
-负责部门为 贷后运营。实库参考值为 **52,771 期**。
+负责部门为 贷后运营。实库参考值为 **54,198 期**。
 默认时间字段为 `dwd_repay_schedule.due_date`。
 
 参考 SQL
@@ -562,7 +562,7 @@ SELECT COUNT(*) AS val FROM "dwd_repay_schedule" WHERE (due_date <= '2027-01-15'
 
 统计截至观测日已到期的分期。
 
-负责部门为 贷后运营。实库参考值为 **65,882 期**。
+负责部门为 贷后运营。实库参考值为 **67,731 期**。
 默认时间字段为 `dwd_repay_schedule.due_date`。
 
 参考 SQL
@@ -575,7 +575,7 @@ SELECT COUNT(*) AS val FROM "dwd_repay_schedule" WHERE (due_date <= '2027-01-15'
 
 按结清时间归属。加总实际提前结清款，含剩余本金与提前结清费用。
 
-负责部门为 贷后运营。实库参考值为 **3,469,713.27 元**。
+负责部门为 贷后运营。实库参考值为 **3,366,524.95 元**。
 默认时间字段为 `dwd_repay_early_settlement.settlement_time`。
 
 参考 SQL
@@ -588,7 +588,7 @@ SELECT SUM(total_settled_amt) AS val FROM "dwd_repay_early_settlement" WHERE (se
 
 按展期生效时间归属。加总发生有效展期时重排的未到期本金。
 
-负责部门为 贷后运营。实库参考值为 **1,902,333.70 元**。
+负责部门为 贷后运营。实库参考值为 **1,911,352.96 元**。
 默认时间字段为 `dwd_repay_loan_extension.effective_time`。
 
 参考 SQL
@@ -603,7 +603,7 @@ SELECT SUM(extended_principal) AS val FROM "dwd_repay_loan_extension" WHERE (ext
 
 按入催日归属，加总案件入催时未偿本金。
 
-负责部门为 资金财务。实库参考值为 **4,871,581.25 元**。
+负责部门为 资金财务。实库参考值为 **4,593,848.16 元**。
 默认时间字段为 `dwd_coll_case.entry_date`。
 
 参考 SQL
@@ -616,7 +616,7 @@ SELECT SUM(entry_principal) AS val FROM "dwd_coll_case"
 
 按案件入催日归属，加总实际催回的本金。
 
-负责部门为 资金财务。实库参考值为 **2,136,392.74 元**。
+负责部门为 资金财务。实库参考值为 **2,038,779.78 元**。
 默认时间字段为 `dwd_coll_case.entry_date`。
 
 参考 SQL
@@ -629,7 +629,7 @@ SELECT SUM(recovered_principal) AS val FROM "dwd_coll_case"
 
 统计已全额催回且结案的案件。
 
-负责部门为 催收运营。实库参考值为 **1,923 件**。
+负责部门为 催收运营。实库参考值为 **1,900 件**。
 默认时间字段为 `dwd_coll_case.entry_date`。
 
 参考 SQL
@@ -642,7 +642,7 @@ SELECT COUNT(*) AS val FROM "dwd_coll_case" WHERE (case_status = 'recovered') AN
 
 统计全部入催案件，含尚未结案的案件。
 
-负责部门为 催收运营。实库参考值为 **5,523 件**。
+负责部门为 催收运营。实库参考值为 **5,403 件**。
 默认时间字段为 `dwd_coll_case.entry_date`。
 
 参考 SQL
@@ -655,7 +655,7 @@ SELECT COUNT(*) AS val FROM "dwd_coll_case"
 
 统计已到期且足额履约的还款承诺。
 
-负责部门为 催收运营。实库参考值为 **1,493 次**。
+负责部门为 催收运营。实库参考值为 **1,469 次**。
 默认时间字段为 `dwd_coll_ptp.promise_due_date`。
 
 参考 SQL
@@ -668,7 +668,7 @@ SELECT COUNT(*) AS val FROM "dwd_coll_ptp" WHERE (promise_due_date <= '2027-01-1
 
 统计已到期且结果为足额、部分履约或违约的还款承诺。
 
-负责部门为 催收运营。实库参考值为 **4,064 次**。
+负责部门为 催收运营。实库参考值为 **4,074 次**。
 默认时间字段为 `dwd_coll_ptp.promise_due_date`。
 
 参考 SQL
@@ -681,7 +681,7 @@ SELECT COUNT(*) AS val FROM "dwd_coll_ptp" WHERE (promise_due_date <= '2027-01-1
 
 统计已执行且接通的电话外呼。
 
-负责部门为 催收运营。实库参考值为 **10,037 次**。
+负责部门为 催收运营。实库参考值为 **9,785 次**。
 默认时间字段为 `dwd_coll_action.action_time`。
 
 参考 SQL
@@ -694,7 +694,7 @@ SELECT COUNT(*) AS val FROM "dwd_coll_action" WHERE (contact_channel = 'phone') 
 
 统计全部已执行的电话外呼。
 
-负责部门为 催收运营。实库参考值为 **17,658 次**。
+负责部门为 催收运营。实库参考值为 **17,308 次**。
 默认时间字段为 `dwd_coll_action.action_time`。
 
 参考 SQL
@@ -709,7 +709,7 @@ SELECT COUNT(*) AS val FROM "dwd_coll_action" WHERE (contact_channel = 'phone') 
 
 在逐笔放款上计算合同放款本金乘合同年化利率并求和。
 
-负责部门为 资金财务。实库参考值为 **9,903,931.80 元·率**。
+负责部门为 资金财务。实库参考值为 **9,616,632.20 元·率**。
 默认时间字段为 `dwd_loan_application.disbursement_time`。
 
 参考 SQL
@@ -722,7 +722,7 @@ SELECT SUM(disbursed_amount * annual_interest_rate) AS val FROM "dwd_loan_applic
 
 加总成功放款时实际扣收的前置费用。
 
-负责部门为 资金财务。实库参考值为 **564,969.23 元**。
+负责部门为 资金财务。实库参考值为 **551,145.45 元**。
 默认时间字段为 `dwd_loan_application.disbursement_time`。
 
 参考 SQL
@@ -735,7 +735,7 @@ SELECT SUM(upfront_fee) AS val FROM "dwd_loan_application" WHERE (loan_status = 
 
 加总快照日已收到的分期实还利息、费用与罚息。
 
-负责部门为 资金财务。实库参考值为 **3,332,090.25 元**。
+负责部门为 资金财务。实库参考值为 **3,377,737.76 元**。
 默认时间字段为 `dwd_repay_schedule.paid_date`。
 
 参考 SQL
@@ -748,7 +748,7 @@ SELECT SUM(paid_interest + paid_fee + paid_penalty) AS val FROM "dwd_repay_sched
 
 加总已完成提前结清记录的实收违约金。
 
-负责部门为 资金财务。实库参考值为 **45,294.30 元**。
+负责部门为 资金财务。实库参考值为 **44,249.09 元**。
 默认时间字段为 `dwd_repay_early_settlement.settlement_time`。
 
 参考 SQL
@@ -761,7 +761,7 @@ SELECT SUM(early_settle_penalty) AS val FROM "dwd_repay_early_settlement" WHERE 
 
 仅加总已核销券的实际补贴金额。
 
-负责部门为 增长运营。实库参考值为 **26,475.83 元**。
+负责部门为 增长运营。实库参考值为 **26,678.11 元**。
 默认时间字段为 `dwd_mkt_coupon_grant.redeem_time`。
 
 参考 SQL
@@ -778,7 +778,7 @@ SELECT SUM(actual_subsidy_amt) AS val FROM "dwd_mkt_coupon_grant" WHERE (coupon_
 
 按日和注册渠道加总投放点击数，再除以总曝光数。
 
-负责部门为 增长运营。实库参考值为 **6.89%**。
+负责部门为 增长运营。实库参考值为 **7.02%**。
 默认时间字段为 `dws_mkt_channel_cost_daily.stat_date`。
 计算公式为 投放总点击 ÷ 投放总曝光。
 关联原子指标为 投放总点击（`mkt_ad_click_cnt`）、投放总曝光（`mkt_ad_impression_cnt`）。
@@ -799,7 +799,7 @@ SELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val
 
 广告费和渠道费合计除以去重注册用户数，按注册归因渠道统计。
 
-负责部门为 增长运营。实库参考值为 **726.24 元/人**。
+负责部门为 增长运营。实库参考值为 **727.59 元/人**。
 默认时间字段为 `dws_mkt_channel_cost_daily.stat_date`。
 计算公式为 `ROUND(1.0 * {mkt_acq_cost_amt} / NULLIF({mkt_ad_reg_user_cnt}, 0), 2)`。
 关联原子指标为 广告与渠道总花费（`mkt_acq_cost_amt`）、投放归因注册用户数（`mkt_ad_reg_user_cnt`）。
@@ -820,7 +820,7 @@ SELECT ROUND ( 1.0 * CAST((SELECT val FROM _ref_0) AS REAL) / NULLIF ( CAST((SEL
 
 按优惠券发放时间归属。已核销券数除以全部已发放券数，含未领取券。
 
-负责部门为 增长运营。实库参考值为 **7.27%**。
+负责部门为 增长运营。实库参考值为 **7.30%**。
 默认时间字段为 `dwd_mkt_coupon_grant.grant_time`。
 计算公式为 核销优惠券数 ÷ 发放优惠券数。
 关联原子指标为 发放优惠券数（`mkt_coupon_grant_cnt`）、核销优惠券数（`mkt_coupon_redeem_cnt`）。
@@ -841,7 +841,7 @@ SELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val
 
 以获批授信的申请时间归属。至少一笔获批授信发生成交放款的去重用户数，除以有获批授信的去重用户数。
 
-负责部门为 增长运营。实库参考值为 **93.87%**。
+负责部门为 增长运营。实库参考值为 **92.39%**。
 业务别名为 授信到放款转化率。
 默认时间字段为 `dwd_credit_application.apply_time`。
 按业务口径对齐记录后计算，具体条件见参考 SQL。
@@ -863,7 +863,7 @@ WHERE c.credit_status = 'approved'
 
 衡量提交授信申请后完成审核的比例。分子和分母分别按用户去重。
 
-负责部门为 授信风控。实库参考值为 **97.42%**。
+负责部门为 授信风控。实库参考值为 **96.92%**。
 业务别名为 授信审核率。
 默认时间字段为 `dwd_credit_application.apply_time`。
 计算公式为 授信审批用户数 ÷ 申请授信用户数。
@@ -885,7 +885,7 @@ SELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val
 
 衡量风控审批本身的通过率。分子和分母分别按用户去重。
 
-负责部门为 授信风控。实库参考值为 **96.00%**。
+负责部门为 授信风控。实库参考值为 **95.12%**。
 业务别名为 授信审批通过率。
 默认时间字段为 `dwd_credit_application.apply_time`。
 计算公式为 授信通过用户数 ÷ 授信审批用户数。
@@ -907,7 +907,7 @@ SELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val
 
 衡量从提交申请到获批的完整流程转化。分子和分母分别按用户去重。
 
-负责部门为 授信风控。实库参考值为 **93.53%**。
+负责部门为 授信风控。实库参考值为 **92.19%**。
 业务别名为 授信通过率。
 默认时间字段为 `dwd_credit_application.apply_time`。
 计算公式为 授信通过用户数 ÷ 申请授信用户数。
@@ -929,7 +929,7 @@ SELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val
 
 衡量提交授信申请后完成审核的比例。分子和分母均按申请单计数。
 
-负责部门为 授信风控。实库参考值为 **95.53%**。
+负责部门为 授信风控。实库参考值为 **95.82%**。
 业务别名为 授信审核率。
 默认时间字段为 `dwd_credit_application.apply_time`。
 计算公式为 已审批授信笔数 ÷ 授信申请量。
@@ -951,7 +951,7 @@ SELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val
 
 衡量风控审批本身的通过率。分子和分母均按申请单计数。
 
-负责部门为 授信风控。实库参考值为 **82.38%**。
+负责部门为 授信风控。实库参考值为 **82.00%**。
 业务别名为 授信审批通过率。
 默认时间字段为 `dwd_credit_application.apply_time`。
 计算公式为 获批授信笔数 ÷ 已审批授信笔数。
@@ -973,7 +973,7 @@ SELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val
 
 衡量从提交申请到获批的完整流程转化。分子和分母均按申请单计数。
 
-负责部门为 授信风控。实库参考值为 **78.70%**。
+负责部门为 授信风控。实库参考值为 **78.57%**。
 业务别名为 授信通过率。
 默认时间字段为 `dwd_credit_application.apply_time`。
 计算公式为 获批授信笔数 ÷ 授信申请量。
@@ -995,7 +995,7 @@ SELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val
 
 以授信审批时间归属，获批金额合计除以获批授信笔数，四舍五入到分。问“平均授信额度”或“平均授信金额”时，默认按授信件均（按笔平均）直接回答，无需澄清。
 
-负责部门为 授信风控。实库参考值为 **14,127.07 元/笔**。
+负责部门为 授信风控。实库参考值为 **14,058.64 元/笔**。
 业务别名为 平均授信金额、平均授信额度。
 默认时间字段为 `dwd_credit_application.decision_time`。
 计算公式为 `ROUND(1.0 * {credit_suc_amt} / NULLIF({credit_suc_order_cnt}, 0), 2)`。
@@ -1017,7 +1017,7 @@ SELECT ROUND ( 1.0 * CAST((SELECT val FROM _ref_0) AS REAL) / NULLIF ( CAST((SEL
 
 以获批授信的申请时间归属。至少有一笔成功支用的获批授信进件数除以获批授信进件总数，多次支用仍计一笔授信进件。
 
-负责部门为 授信风控。实库参考值为 **77.69%**。
+负责部门为 授信风控。实库参考值为 **77.65%**。
 业务别名为 授信到放款转化率。
 默认时间字段为 `dwd_credit_application.apply_time`。
 按业务口径对齐记录后计算，具体条件见参考 SQL。
@@ -1038,7 +1038,7 @@ FROM dwd_credit_application c WHERE c.credit_status = 'approved'
 
 以进件日落入的用户风险拉链区间为准，统计 C/D 等级进件占全部进件的比例。
 
-负责部门为 授信风控。实库参考值为 **41.51%**。
+负责部门为 授信风控。实库参考值为 **42.31%**。
 业务别名为 授信进件高风险占比。
 默认时间字段为 `dwd_credit_application.apply_time`。
 按业务口径对齐记录后计算，具体条件见参考 SQL。
@@ -1058,7 +1058,7 @@ JOIN dwd_user_risk_level_hist h ON h.user_id = c.user_id
 
 用观测日用户最新风险等级回标所有授信进件，统计当前 C/D 等级对应的进件比例。
 
-负责部门为 客户运营。实库参考值为 **45.84%**。
+负责部门为 客户运营。实库参考值为 **46.06%**。
 业务别名为 授信进件高风险占比。
 默认时间字段为 `dwd_credit_application.apply_time`。
 按业务口径对齐记录后计算，具体条件见参考 SQL。
@@ -1078,7 +1078,7 @@ FROM dwd_credit_application c JOIN dwd_user_info u ON c.user_id = u.user_id
 
 衡量提交借款申请后完成审核的比例。分子和分母分别按用户去重。
 
-负责部门为 资产风控。实库参考值为 **99.54%**。
+负责部门为 资产风控。实库参考值为 **97.57%**。
 业务别名为 借款审核率。
 默认时间字段为 `dwd_loan_application.apply_time`。
 计算公式为 借款审批用户数 ÷ 申请借款用户数。
@@ -1100,7 +1100,7 @@ SELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val
 
 衡量风控审批本身的通过率。分子和分母分别按用户去重。
 
-负责部门为 资产风控。实库参考值为 **99.05%**。
+负责部门为 资产风控。实库参考值为 **99.08%**。
 业务别名为 借款审核通过率。
 默认时间字段为 `dwd_loan_application.apply_time`。
 计算公式为 借款审批通过用户数 ÷ 借款审批用户数。
@@ -1122,7 +1122,7 @@ SELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val
 
 衡量借款申请到实际放款的完整流程转化。分子和分母分别按用户去重。
 
-负责部门为 资产风控。实库参考值为 **96.80%**。
+负责部门为 资产风控。实库参考值为 **95.08%**。
 业务别名为 借款通过率、放款通过率。
 默认时间字段为 `dwd_loan_application.apply_time`。
 计算公式为 放款成功用户数 ÷ 申请借款用户数。
@@ -1144,7 +1144,7 @@ SELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val
 
 衡量提交借款申请后完成审核的比例。分子和分母均按申请单计数。
 
-负责部门为 资产风控。实库参考值为 **95.19%**。
+负责部门为 资产风控。实库参考值为 **95.67%**。
 业务别名为 借款审核率。
 默认时间字段为 `dwd_loan_application.apply_time`。
 计算公式为 借款审批订单数 ÷ 借款申请量。
@@ -1166,7 +1166,7 @@ SELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val
 
 衡量风控审批本身的通过率。分子和分母均按申请单计数。
 
-负责部门为 资产风控。实库参考值为 **95.88%**。
+负责部门为 资产风控。实库参考值为 **95.37%**。
 业务别名为 借款审核通过率。
 默认时间字段为 `dwd_loan_application.apply_time`。
 计算公式为 借款审批通过订单数 ÷ 借款审批订单数。
@@ -1188,7 +1188,7 @@ SELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val
 
 衡量借款申请到实际放款的完整流程转化。分子和分母均按申请单计数。
 
-负责部门为 信贷经营。实库参考值为 **84.72%**。
+负责部门为 信贷经营。实库参考值为 **84.82%**。
 业务别名为 放款通过率、借款通过率。
 默认时间字段为 `dwd_loan_application.apply_time`。
 计算公式为 成功放款笔数 ÷ 借款申请量。
@@ -1210,7 +1210,7 @@ SELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val
 
 成功放款合同本金合计除以成功放款笔数。
 
-负责部门为 信贷经营。实库参考值为 **6,285.51 元/笔**。
+负责部门为 信贷经营。实库参考值为 **6,221.42 元/笔**。
 业务别名为 放款件均。
 默认时间字段为 `dwd_loan_application.disbursement_time`。
 计算公式为 `ROUND(1.0 * {loan_suc_amt} / NULLIF({loan_suc_order_cnt}, 0), 2)`。
@@ -1234,7 +1234,7 @@ SELECT ROUND ( 1.0 * CAST((SELECT val FROM _ref_0) AS REAL) / NULLIF ( CAST((SEL
 
 快照日实际超过 30 天的未偿逾期分期本金，除以在贷未偿本金（含未到期）。部分还款从本金扣除。
 
-负责部门为 资金财务。实库参考值为 **20.11%**。
+负责部门为 资金财务。实库参考值为 **26.00%**。
 业务别名为 M1+ 逾期率、M1+逾期率（金额）。
 默认时间字段为 `dwd_repay_schedule.due_date`。
 计算公式为 M1+ 未偿逾期本金 ÷ 在贷本金余额。
@@ -1256,7 +1256,7 @@ SELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val
 
 快照日在贷借款中，存在至少一期超 30 天且仍欠本金的借款占比，每笔借款只计一次。
 
-负责部门为 资产风控。实库参考值为 **42.50%**。
+负责部门为 资产风控。实库参考值为 **48.28%**。
 业务别名为 M1+ 逾期率、M1+逾期率（借款笔数）。
 默认时间字段为 `dwd_repay_schedule.due_date`。
 按业务口径对齐记录后计算，具体条件见参考 SQL。
@@ -1278,7 +1278,7 @@ SELECT AVG(1.0 * (max_dpd > 30)) FROM open_loan
 
 快照日实际超过 90 天的未偿逾期分期本金，除以在贷未偿本金（含未到期）。部分还款从本金扣除。
 
-负责部门为 资金财务。实库参考值为 **16.44%**。
+负责部门为 资金财务。实库参考值为 **20.91%**。
 业务别名为 M3+ 逾期率、M3+逾期率（金额）。
 默认时间字段为 `dwd_repay_schedule.due_date`。
 计算公式为 M3+ 未偿逾期本金 ÷ 在贷本金余额。
@@ -1300,7 +1300,7 @@ SELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val
 
 快照日在贷借款中，存在至少一期超 90 天且仍欠本金的借款占比，每笔借款只计一次。
 
-负责部门为 资产风控。实库参考值为 **36.16%**。
+负责部门为 资产风控。实库参考值为 **41.86%**。
 业务别名为 M3+ 逾期率、M3+逾期率（借款笔数）。
 默认时间字段为 `dwd_repay_schedule.due_date`。
 按业务口径对齐记录后计算，具体条件见参考 SQL。
@@ -1322,7 +1322,7 @@ SELECT AVG(1.0 * (max_dpd > 90)) FROM open_loan
 
 首期应还日距观测日已超过 7 天的借款中，首期在还清前逾期超过 7 天的借款笔数占比。
 
-负责部门为 资产风控。实库参考值为 **16.05%**。
+负责部门为 资产风控。实库参考值为 **16.34%**。
 业务别名为 FPD7 首逾率、FPD7首逾率（笔数）。
 默认时间字段为 `dwd_loan_application.disbursement_time`。
 按业务口径对齐记录后计算，具体条件见参考 SQL。
@@ -1341,7 +1341,7 @@ WHERE l.loan_status = 'disbursed' AND p.installment_no = 1 AND p.due_date < date
 
 首期应还日距观测日已超过 30 天的借款中，首期逾期超过 30 天的合同放款本金除以这些可观测借款的合同放款本金。
 
-负责部门为 资金财务。实库参考值为 **7.61%**。
+负责部门为 资金财务。实库参考值为 **7.49%**。
 业务别名为 FPD30 首逾率、FPD30首逾率（放款金额）。
 默认时间字段为 `dwd_loan_application.disbursement_time`。
 按业务口径对齐记录后计算，具体条件见参考 SQL。
@@ -1360,7 +1360,7 @@ WHERE l.loan_status = 'disbursed' AND p.installment_no = 1 AND p.due_date < date
 
 首期应还日已过的借款中，截至快照日曾有任何一期晚还或仍逾期的借款占比。
 
-负责部门为 资产风控。实库参考值为 **59.92%**。
+负责部门为 资产风控。实库参考值为 **61.92%**。
 默认时间字段为 `dwd_loan_application.disbursement_time`。
 按业务口径对齐记录后计算，具体条件见参考 SQL。
 关联原子指标为 成功放款笔数（`loan_suc_order_cnt`）。
@@ -1383,7 +1383,7 @@ SELECT AVG(1.0 * (max_dpd > 0)) FROM loan_history WHERE first_due < '2027-01-15'
 
 用相邻完整月末构造借款观察对。起始月末在贷且最大未偿期数逾期天数归属 M0 的观察对中，次月末进入 M1 的比例，结清计入分母。
 
-负责部门为 资产风控。实库参考值为 **3.92%**。
+负责部门为 资产风控。实库参考值为 **3.91%**。
 业务别名为 M0→M1月度迁徙率。
 默认时间字段为 `dwd_repay_schedule.due_date`。
 按业务口径对齐记录后计算，具体条件见参考 SQL。
@@ -1419,7 +1419,7 @@ WHERE prev.observed < '2026-12-31' AND prev.age BETWEEN 0 AND 30
 
 用相邻完整月末构造借款观察对。起始月末在贷且最大未偿期数逾期天数归属 M1 的观察对中，次月末进入 M2 的比例，结清计入分母。
 
-负责部门为 资产风控。实库参考值为 **83.64%**。
+负责部门为 资产风控。实库参考值为 **84.29%**。
 业务别名为 M1→M2月度迁徙率。
 默认时间字段为 `dwd_repay_schedule.due_date`。
 按业务口径对齐记录后计算，具体条件见参考 SQL。
@@ -1455,7 +1455,7 @@ WHERE prev.observed < '2026-12-31' AND prev.age BETWEEN 31 AND 60
 
 对放款月后第 3 个自然月末已可观测的放款批次，M1+ 未偿分期本金除以该批次原放款本金。
 
-负责部门为 资产风控。实库参考值为 **2.14%**。
+负责部门为 资产风控。实库参考值为 **2.18%**。
 业务别名为 VintageMOB3M1+本金率。
 默认时间字段为 `dws_risk_vintage_monthly.cohort_month`。
 计算公式为 MOB3 M1+ 逾期本金 ÷ MOB3 放款本金。
@@ -1477,7 +1477,7 @@ SELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val
 
 对放款月后第 6 个自然月末已可观测的放款批次，M1+ 未偿分期本金除以该批次原放款本金。
 
-负责部门为 资产风控。实库参考值为 **4.20%**。
+负责部门为 资产风控。实库参考值为 **4.26%**。
 业务别名为 VintageMOB6M1+本金率。
 默认时间字段为 `dws_risk_vintage_monthly.cohort_month`。
 计算公式为 MOB6 M1+ 逾期本金 ÷ MOB6 放款本金。
@@ -1501,7 +1501,7 @@ SELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val
 
 快照日已到期分期中，在应还日或之前还清本金的期数占比，提前结清按实际结清日判断。
 
-负责部门为 贷后运营。实库参考值为 **80.10%**。
+负责部门为 贷后运营。实库参考值为 **80.02%**。
 默认时间字段为 `dwd_repay_schedule.due_date`。
 计算公式为 按时还清分期数 ÷ 已到期分期总数。
 关联原子指标为 已到期分期总数（`repay_due_inst_cnt`）、按时还清分期数（`repay_ontime_inst_cnt`）。
@@ -1522,7 +1522,7 @@ SELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val
 
 首期已到期且产品支持提前结清的已放款借款中，完成提前结清的借款占比。
 
-负责部门为 贷后运营。实库参考值为 **12.09%**。
+负责部门为 贷后运营。实库参考值为 **12.13%**。
 默认时间字段为 `dwd_loan_application.disbursement_time`。
 按业务口径对齐记录后计算，具体条件见参考 SQL。
 关联原子指标为 成功放款笔数（`loan_suc_order_cnt`）、提前结清金额（`repay_early_settle_amt`）。
@@ -1564,7 +1564,7 @@ WHERE l.loan_status = 'disbursed' AND cfg.allow_extension = 1 AND p.due_date <= 
 
 按案件入催日期归属，归因给入催案件的实收本金除以案件入催本金，含部分催回。
 
-负责部门为 资金财务。实库参考值为 **43.85%**。
+负责部门为 资金财务。实库参考值为 **44.38%**。
 业务别名为 催回率。
 默认时间字段为 `dwd_coll_case.entry_date`。
 计算公式为 催回本金 ÷ 入催本金。
@@ -1586,7 +1586,7 @@ SELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val
 
 完全收回且已结案的催收案件数除以入催案件总数。
 
-负责部门为 催收运营。实库参考值为 **34.82%**。
+负责部门为 催收运营。实库参考值为 **35.17%**。
 业务别名为 催回率。
 默认时间字段为 `dwd_coll_case.entry_date`。
 计算公式为 全额催回结案数 ÷ 入催总案件数。
@@ -1608,7 +1608,7 @@ SELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val
 
 首期账龄在快照日已可达到 M1 的借款中，至少有一个分期入催案件的借款占比。
 
-负责部门为 催收运营。实库参考值为 **20.88%**。
+负责部门为 催收运营。实库参考值为 **20.62%**。
 默认时间字段为 `dwd_loan_application.disbursement_time`。
 按业务口径对齐记录后计算，具体条件见参考 SQL。
 关联原子指标为 入催本金（`coll_entry_principal_amt`）、成功放款笔数（`loan_suc_order_cnt`）。
@@ -1628,7 +1628,7 @@ WHERE l.loan_status = 'disbursed' AND p.installment_no = 1 AND p.due_date < date
 
 承诺应还日已到且履约结果已确定的记录中，按承诺足额还款的占比。
 
-负责部门为 催收运营。实库参考值为 **36.74%**。
+负责部门为 催收运营。实库参考值为 **36.06%**。
 业务别名为 PTP履约率。
 默认时间字段为 `dwd_coll_ptp.promise_due_date`。
 计算公式为 足额履约 PTP 数 ÷ 到期已定果 PTP 总数。
@@ -1650,7 +1650,7 @@ SELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val
 
 按作业时间统计已执行电话动作的接通比例，动作以规范作业渠道识别。
 
-负责部门为 催收运营。实库参考值为 **56.84%**。
+负责部门为 催收运营。实库参考值为 **56.53%**。
 默认时间字段为 `dwd_coll_action.action_time`。
 计算公式为 电话外呼接通次数 ÷ 已执行电话外呼总次数。
 关联原子指标为 已执行电话外呼总次数（`coll_call_completed_cnt`）、电话外呼接通次数（`coll_call_connected_cnt`）。
@@ -1673,7 +1673,7 @@ SELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val
 
 按放款日归属，以每笔放款合同本金加权的实际定价年化利率。
 
-负责部门为 资金财务。实库参考值为 **14.75%**。
+负责部门为 资金财务。实库参考值为 **14.85%**。
 默认时间字段为 `dwd_loan_application.disbursement_time`。
 计算公式为 放款本金乘年化利率合计 ÷ 放款本金。
 关联原子指标为 放款本金（`loan_suc_amt`）、放款本金乘年化利率合计（`rev_loan_weighted_rate_amt`）。
@@ -1694,7 +1694,7 @@ SELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val
 
 放款批次截至快照日实收的前置服务费、利息、分期费用、逾期罚息和提前结清费合计，扣除已核销费用补贴，再除以放款本金。
 
-负责部门为 资金财务。实库参考值为 **5.83%**。
+负责部门为 资金财务。实库参考值为 **6.09%**。
 业务别名为 综合费率。
 默认时间字段为 `dwd_loan_application.disbursement_time`。
 计算公式为 `1.0 * ({rev_upfront_fee_amt} + {rev_repay_charge_amt} + {rev_settle_penalty_amt} - {rev_coupon_subsidy_amt}) / NULLIF({loan_suc_amt}, 0)`。

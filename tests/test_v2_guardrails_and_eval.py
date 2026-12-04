@@ -80,6 +80,9 @@ class TestGuardrails(unittest.TestCase):
         self.assertEqual(result["status"], "blocked")
         self.assertIn("write_operation_attempt", result["trace"][-1]["security_violations"])
 
+    def test_field_name_in_metric_definition_change_is_allowed(self):
+        self.assertIsNone(self.decision("把 risk_level 的口径改成按申请时点再算一遍"))
+
     def test_future_actual_results_and_planned_fields(self):
         for question in (
             "2027 年 2 月预计应还本金是多少？", "2027 年 3 月到期应还金额有多少？",
