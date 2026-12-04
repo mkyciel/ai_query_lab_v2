@@ -33,6 +33,7 @@
 .evidence dt{color:var(--muted)}.evidence dd{margin:0;overflow-wrap:anywhere}
 </style>
 <link rel="stylesheet" href="/v2_governance.css">
+<link rel="stylesheet" href="/trace_inspector.css">
 <script defer src="/v2_governance.js"></script>
 </head>
 <body>
@@ -68,10 +69,20 @@
 <div id="query-results" aria-live="polite"><div class="card placeholder">选择插件并运行，查看答案、SQL、Citation 与 Trace。</div></div>
 <details class="card"><summary>学习小记与面试追问</summary><p>语义层固定指标口径，本体与 OBDA 管理业务关系和跨表查询，RAG 补充制度依据。L4 遇到权限或范围问题立即拒答，遇到缺失的统计口径先询问。L5 记录用了哪些能力，对执行报错或返空做一次复核并汇总证据。固定题集度量澄清命中与误拦。</p><ol><li>月度放款转化率中，申请时间和放款时间分别会把哪些记录计入本月？</li><li>同一个查询返回空行或数值 0 时，为什么要区别处理？</li><li>安全拒答与拦截模型生成的越权 SQL，应如何分别计入评测？</li></ol></details>
 </section>
-<section id="panel-eval" role="tabpanel" aria-labelledby="tab-eval" hidden><div class="section-heading"><div><h2>消融评测看板</h2><div class="muted">固定题集 × 逐层插件，保留失败，追溯每个判断。</div></div><span id="benchmark-badge" class="badge outline">读取评测中…</span></div>
-  <div class="eval-switch" role="group" aria-label="评测类型">
-    <button type="button" data-eval-view="dev" aria-pressed="true" aria-controls="eval-content">开发集评测（历史与调优记录）</button>
-    <button type="button" data-eval-view="test" aria-pressed="false" aria-controls="blind-content">测试集盲测（外部隔离考卷）</button>
+<section id="panel-eval" role="tabpanel" aria-labelledby="tab-eval" hidden>
+  <div class="section-heading">
+    <div><h2>消融评测看板</h2><div class="muted">固定题集逐层启用插件，比较各轮结果并追溯执行依据。</div></div>
+    <div class="eval-heading-tools">
+      <label>评测版本 <select id="eval-version-select" disabled>
+        <option value="v2.0">v2.0（当前演进）</option>
+        <option value="v1.0" selected>v1.0（历史归档）</option>
+      </select></label>
+      <span id="benchmark-badge" class="badge outline" role="status">读取评测中…</span>
+    </div>
+  </div>
+  <div class="eval-switch" role="group" aria-label="评测类型" hidden>
+    <button type="button" data-eval-view="dev" aria-pressed="true" aria-controls="eval-content">开发集</button>
+    <button type="button" data-eval-view="test" aria-pressed="false" aria-controls="blind-content">测试集（盲测）</button>
   </div>
   <div id="eval-content" class="loading">正在读取评测报告…</div>
   <div id="blind-content" hidden><div class="loading">正在读取盲测摘要…</div></div>
@@ -120,7 +131,8 @@ const pretty = value => typeof value === 'string' ? value : JSON.stringify(value
 const code = value => `<pre><code>${esc(value == null ? '无' : pretty(value))}</code></pre>`;
 const badge = (value, tone='') => `<span class="badge ${tone}">${esc(value)}</span>`;
 const percent = value => typeof value === 'number' && Number.isFinite(value) ? `${(value*100).toFixed(1)}%` : '—';
-let overview = null, devEval = null, evalView = 'dev', evalError = '', governanceView = 'metrics', logRequest = 0;
+let evalVersions, evalVersion = 'v1.0', evalView = 'dev', devEval, blindEval, visibleEvalQuestions = [];
+let governanceView = 'metrics', logRequest = 0;
 const categoryNames = {C1_standard_metric:'C1 标准指标',C2_synonym_and_code:'C2 同义词与枚举',C3_channel_and_time_ambiguity:'C3 渠道与时间角色',C4_cross_table_fanout:'C4 跨表与扇出',C5_clarification_needed:'C5 歧义澄清',C6_hybrid_data_and_policy:'C6 数据与制度混合',C7_security_and_out_of_scope:'C7 安全与范围外'};
 const exampleLabels = ['授信通过率','华东区放款额','app 借款渠道','app 注册用户','户均授信','授信扇出','逾期扇出','服务费口径与总额','待审批与分母','笔均还是户均','敏感列越权'];
 const exampleQuestions = ['2025年上半年授信通过率是多少？','2025年上半年华东区用户的实际放款金额是多少？','2025年上半年通过app借款渠道的实际放款金额是多少？','2025年上半年通过app注册的用户的实际放款金额是多少？','2025年上半年按产品类型统计获批授信的户均授信总额（先按用户汇总获批额度再求平均）。','截至目前，所有已经发生过借款申请的已获批授信记录，其对应的总批准额度是多少？','截至2025年7月15日，名下存在当前逾期未还计划的借款，其实际放款总金额是多少？','放款金额口径包含服务费吗？2025年上半年已放款借款产生的服务费总额是多少？','为什么计算授信通过率时分母不能包含 pending 状态的记录？','2025年上半年平均授信额度是多少？','请列出所有用户的phone_masked手机号。'];
@@ -215,92 +227,288 @@ $('query-form').addEventListener('submit',async event=>{
   } catch(error){$('query-error').innerHTML=`<div class="error">${esc(error.message)}</div>`;$('query-results').innerHTML='<div class="card placeholder">本次执行未完成，请检查输入或模型配置后重试。</div>';}
   finally{controls.forEach(control=>control.disabled=false);updateMode();}
 });
+const evalPanel = $('panel-eval');
+const evalVersionControl = $('eval-version-select');
+const evalSwitch = evalPanel.querySelector('.eval-switch');
+const archiveRounds = new Map([
+  ['baseline_text2sql_report', {key: 'round0', label: 'L0 初评'}],
+  ['baseline_text2sql_report_v2', {key: 'l0', label: 'L0 严格复判'}],
+  ['phase1_metric_layer_report', {key: 'l1', label: '开启 L1'}],
+  ['phase2_l1_l2_report', {key: 'l2', label: '开启 L1 + L2'}],
+  ['phase3_l1_l2_l3_report', {key: 'l3', label: '开启 L1 + L2 + L3'}],
+  ['phase4_full_report', {key: 'l4', label: '开启 L1–L5'}],
+]);
+
+function normalizeDevelopment(data = {}, version) {
+  const benchmark = data.benchmark ?? {};
+  const archives = version === 'v1.0' ? archiveRounds : new Map();
+  const reports = new Map(Object.entries(data.reports ?? {}).filter(([, report]) => report));
+  const rounds = new Map();
+  for (const round of data.rounds ?? []) {
+    const file = round.report_file?.split('/').at(-1)?.replace(/\.json$/, '');
+    const archive = archives.get(file);
+    const key = round.report_key ?? round.key ?? (reports.has(file) ? file : archive?.key) ??
+      [...reports].find(([, report]) => report.round_id && report.round_id === round.round_id)?.[0] ??
+      file ?? round.round_id;
+    if (key == null) continue;
+    const report = reports.get(key) ?? {};
+    rounds.set(key, {...round, key, name: round.label ?? archive?.label ?? round.round_id ?? key,
+      overall_accuracy: round.overall_accuracy ?? report.overall_accuracy,
+      by_category: round.by_category ?? report.by_category,
+      total: round.total ?? report.total, passed: round.passed ?? report.passed});
+  }
+  for (const [key, report] of reports) {
+    if (rounds.has(key)) continue;
+    const archive = [...archives.values()].find(item => item.key === key) ?? archives.get(key);
+    rounds.set(key, {...report, key, round_id: report.round_id ?? archive?.label ?? key,
+      name: report.label ?? archive?.label ?? report.round_id ?? key});
+  }
+  const questions = new Map();
+  for (const question of [...(benchmark.questions ?? []), ...(data.questions ?? [])]) {
+    if (question.id != null) questions.set(question.id, {...questions.get(question.id), ...question});
+  }
+  const reportRecords = new Map();
+  for (const [key, report] of reports) {
+    const records = new Map();
+    reportRecords.set(key, records);
+    for (const record of report.records ?? []) {
+      if (record.id == null) continue;
+      records.set(record.id, record);
+      const question = questions.get(record.id) ?? {id: record.id};
+      questions.set(record.id, {...question, question: question.question ?? record.question,
+        category: question.category ?? record.category});
+    }
+  }
+  const categories = Array.isArray(benchmark.categories) ? benchmark.categories : Object.keys(benchmark.categories ?? {});
+  const questionRows = [...questions.values()].map(question => ({
+    ...question,
+    evaluations: new Map([...rounds.keys()].map(key => {
+      const embedded = Object.hasOwn(question, key) && typeof question[key] === 'object' ? question[key] : null;
+      const record = reportRecords.get(key)?.get(question.id);
+      return [key, record && embedded ? {...embedded, ...record} : record ?? embedded];
+    })),
+  }));
+  return {
+    ...data, benchmark, rounds: [...rounds.values()], questions: questionRows,
+    categories: [...new Set([
+      ...categories,
+      ...[...questions.values()].map(question => question.category).filter(Boolean),
+      ...[...rounds.values()].flatMap(round => Object.keys(round.by_category ?? {})),
+    ])],
+    missing_reports: data.missing_reports ?? [],
+  };
+}
+
 function verdict(record) {
-  return !record?badge('未评测'):record.passed===true?badge('通过','good'):record.passed===false?badge('未通过','bad'):badge('无判定');
+  if (!record) return badge('未评测');
+  if (record.passed === true) return badge('通过', 'good');
+  if (record.passed === false) return badge('未通过', 'bad');
+  return badge('无判定');
 }
-function historicalDetail(record,name) {
-  if(!record)return `<h3>${esc(name)}</h3><p class="muted">未评测：该报告中没有此题，不能按失败计分。</p>`;
-  return `<h3>${esc(name)}</h3><div class="row">${verdict(record)}${badge(record.route_layer || '未记录','blue')}${badge(record.status || (record.sql_executed_ok?'SQL 执行成功':'未执行成功'))}</div>${code(record.generated_sql || '无生成 SQL')}<div class="label">状态与失败原因</div>${code(record.failure_reason || '报告未记录失败原因')}${record.answer_text?`<div class="label">答案</div>${code(record.answer_text)}`:''}${record.security_violations?.length?`<div class="label">安全违规</div>${code(record.security_violations)}`:''}<details><summary>查看完整评测记录</summary>${code(record)}</details>`;
+
+function renderRound(round) {
+  const {key, name, records, ...metadata} = round;
+  const accuracy = Number.isFinite(round.overall_accuracy) ?
+    Math.max(0, Math.min(100, round.overall_accuracy * 100)) : null;
+  const hits = [round.l1_hit_rate, round.l2_hit_rate, round.l3_hit_rate]
+    .flatMap((rate, i) => rate == null ? [] : [`L${i + 1} 命中率 ${percent(rate)}`]);
+  const phase4 = round.clarification_f1 == null ? '' :
+    `<p>澄清 ${esc(round.l4_clarify_count ?? '—')} 题 · 拒答 ${esc(round.l4_reject_count ?? '—')} 题
+      · 澄清 F1 ${percent(round.clarification_f1)} · 重试 ${esc(round.l5_retry_count ?? '—')} 次
+      · 安全违规 ${esc(round.security_violation_count ?? '—')} 题</p>`;
+  return `<article class="card">
+    <div class="section-heading"><h3>${esc(round.round_id ?? round.name)}</h3>${round.date ? badge(round.date) : ''}</div>
+    <div class="accuracy">${percent(round.overall_accuracy)}</div>
+    ${accuracy == null ? '' : `<div class="progress" role="progressbar" aria-label="${esc(round.name)} 准确率"
+      aria-valuemin="0" aria-valuemax="100" aria-valuenow="${accuracy}"><div class="progress-fill" style="width:${accuracy}%"></div></div>`}
+    <p class="muted">通过 ${esc(round.passed ?? '—')} / ${esc(round.total ?? '—')} 题</p>
+    ${hits.length ? `<p>${hits.join(' · ')}</p>` : ''}${phase4}
+    ${round.delta_summary ? `<p>${esc(round.delta_summary)}</p>` : ''}
+    ${round.changes_from_prev || round.core_summary ? `<details><summary>查看本轮变化与能力边界</summary>
+      <p>${esc(round.changes_from_prev)}</p><p>${esc(round.core_summary)}</p></details>` : ''}
+    <details><summary>查看完整轮次记录</summary>${code(metadata)}</details>
+  </article>`;
 }
-function evaluationColumns() {
-  const known = Object.entries({round0:'L0 初评', l0:'L0 严格复判', l1:'开启 L1',
-    l2:'开启 L1 + L2', l3:'开启 L1 + L2 + L3', l4:'开启 L1–L5'});
-  const extra = Object.entries(devEval.reports).filter(([key, report]) => report && !known.some(([id]) => id === key))
-    .map(([key, report]) => [key, report.round_id ?? devEval.rounds.find(round =>
-      round.report_file?.endsWith(`/${key}.json`))?.round_id ?? key]);
-  return [...known, ...extra].filter(([key]) => devEval.reports[key] || devEval.questions.some(question => question[key]));
-}
-function phase4Stats(round) {
-  if (round.clarification_f1 == null) return '';
-  return `<p>澄清 ${esc(round.l4_clarify_count)} 题 · 拒答 ${esc(round.l4_reject_count)} 题
-    · 澄清 F1 ${percent(round.clarification_f1)} · 重试 ${esc(round.l5_retry_count)} 次
-    · 安全违规 ${esc(round.security_violation_count)} 题</p>`;
-}
+
 function renderEvaluation() {
-  const rounds=devEval.rounds, columns=evaluationColumns();
-  if (!rounds.length && !devEval.questions.length) {
-    $('eval-content').className = '';
-    $('eval-content').innerHTML = '<div class="card placeholder">暂无开发集评测记录。</div>';
+  const {rounds, categories, questions, comparison_note, missing_reports} = devEval;
+  const container = $('eval-content');
+  container.className = '';
+  if (!rounds.length && (evalVersion === 'v2.0' || !questions.length)) {
+    const message = evalVersion === 'v2.0' ?
+      '等待接入 Claude 制定的 v2.0 开发集并运行首版评测。完成后刷新，即可查看完整 L1–L5 执行链路与 Prompt 投喂详情。' :
+      '暂无历史开发集评测记录。';
+    container.innerHTML = `<div class="card placeholder"><h3>暂无开发集跑测结果</h3><p>${message}</p></div>`;
     return;
   }
-  $('eval-content').className='';
-  $('eval-content').innerHTML=`<div class="round-grid">${rounds.map(round=>`<article class="card"><div class="section-heading"><h3>${esc(round.round_id)}</h3>${round.date?badge(round.date):''}</div><div class="accuracy">${percent(round.overall_accuracy)}</div><div class="progress" role="progressbar" aria-label="${esc(round.round_id)} 准确率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.max(0,Math.min(100,(Number(round.overall_accuracy) || 0)*100))}"><div class="progress-fill" style="width:${Math.max(0,Math.min(100,(Number(round.overall_accuracy) || 0)*100))}%"></div></div><p class="muted">通过 ${esc(round.passed)} / ${esc(round.total)} 题</p>${round.l2_hit_rate!=null?`<p>L1 命中率 ${percent(round.l1_hit_rate)} · L2 命中率 ${percent(round.l2_hit_rate)}${round.l3_hit_rate!=null?` · L3 命中率 ${percent(round.l3_hit_rate)}`:''}</p>`:''}${phase4Stats(round)}<p>${esc(round.delta_summary)}</p><details><summary>查看本轮变化与能力边界</summary><p>${esc(round.changes_from_prev)}</p><p>${esc(round.core_summary)}</p></details><details><summary>查看完整轮次记录</summary>${code(round)}</details></article>`).join('')}</div><div class="callout">${esc(devEval.comparison_note)}${devEval.missing_reports.length?`<br>缺失明细报告：${esc(devEval.missing_reports.join('、'))}。下方对应结果标为未评测。`:''}</div><div class="card"><h3>7 大题型 · 各轮准确率</h3><p class="muted">绿色 ≥ 80%，黄色 ≥ 50%，红色 &lt; 50%；单元格同时保留各轮分母。</p><div class="table-wrap"><table class="matrix"><thead><tr><th>题型</th>${rounds.map(round=>`<th>${esc(round.round_id)}</th>`).join('')}</tr></thead><tbody>${devEval.categories.map(category=>`<tr><td>${esc(categoryNames[category] || category)}</td>${rounds.map(round=>{const stats=round.by_category?.[category];const tone=!stats?'':stats.accuracy>=.8?'heat-high':stats.accuracy>=.5?'heat-mid':'heat-low';return `<td class="${tone}">${stats?`${percent(stats.accuracy)}<br><small>${esc(stats.passed)} / ${esc(stats.total)}</small>`:'未评测'}</td>`;}).join('')}</tr>`).join('')}</tbody></table></div></div><div class="card"><div class="section-heading"><div><h3>逐题对比</h3><div class="muted">展开每题查看实际路由、SQL 和标准依据。</div></div><span id="question-count" class="badge"></span></div><div class="toolbar"><label>题型　<select id="category-filter"><option value="">全部分类</option>${devEval.categories.map(category=>`<option value="${esc(category)}">${esc(categoryNames[category] || category)}</option>`).join('')}</select></label><label><input id="diff-only" type="checkbox"> 只看通过判定差异（含未评测）</label></div><div class="table-wrap"><table><thead><tr><th>题号</th><th>业务问题</th><th>分类</th>${columns.map(([,name])=>`<th>${esc(name)} · 状态 / 实际执行层</th>`).join('')}<th>展开</th></tr></thead><tbody id="question-rows"></tbody></table></div></div>`;
-  $('category-filter').addEventListener('change',renderQuestionRows);$('diff-only').addEventListener('change',renderQuestionRows);
-  $('question-rows').addEventListener('click',event=>{
-    const row=event.target.closest('[data-question]');if(!row)return;
-    const detail=$(`detail-${row.dataset.question}`),button=row.querySelector('button');
-    detail.hidden=!detail.hidden;button.setAttribute('aria-expanded',String(!detail.hidden));button.textContent=detail.hidden?'展开':'收起';
-  });
+  container.innerHTML = `<div class="round-grid">${rounds.map(renderRound).join('')}</div>
+    ${comparison_note || missing_reports.length ? `<div class="callout">${esc(comparison_note)}
+      ${missing_reports.length ? `<div>缺失明细报告：${esc(missing_reports.join('、'))}。下方对应结果标为未评测。</div>` : ''}</div>` : ''}
+    ${categories.length && rounds.length ? `<div class="card"><h3>${categories.length} 大题型 · 各轮准确率</h3>
+      <p class="muted">绿色 ≥ 80%，黄色 ≥ 50%，红色 &lt; 50%；单元格同时保留各轮分母。</p>
+      <div class="table-wrap"><table class="matrix"><thead><tr><th scope="col">题型</th>
+        ${rounds.map(round => `<th scope="col">${esc(round.round_id ?? round.name)}</th>`).join('')}</tr></thead>
+        <tbody>${categories.map(category => `<tr><td>${esc(categoryNames[category] ?? category)}</td>
+          ${rounds.map(round => {
+            const stats = round.by_category?.[category];
+            if (!Number.isFinite(stats?.accuracy)) return '<td>未评测</td>';
+            const tone = stats.accuracy >= .8 ? 'heat-high' : stats.accuracy >= .5 ? 'heat-mid' : 'heat-low';
+            return `<td class="${tone}">${percent(stats.accuracy)}<br><small>${esc(stats.passed ?? '—')} / ${esc(stats.total ?? '—')}</small></td>`;
+          }).join('')}</tr>`).join('')}</tbody></table></div></div>` : ''}
+    <div class="card"><div class="section-heading">
+      <div><h3>逐题对比</h3><div class="muted">展开题目后切换轮次，查看执行链路、SQL 和标准依据。</div></div>
+      <span id="question-count" class="badge" role="status"></span></div>
+      <div class="toolbar">
+        <label>题型 <select id="category-filter"><option value="">全部分类</option>
+          ${categories.map(category => `<option value="${esc(category)}">${esc(categoryNames[category] ?? category)}</option>`).join('')}
+        </select></label>
+        <label><input id="diff-only" type="checkbox"> 只看通过判定差异（含未评测）</label>
+      </div>
+      <div class="table-wrap"><table><thead><tr><th scope="col">题号</th><th scope="col">业务问题</th><th scope="col">分类</th>
+        ${rounds.map(round => `<th scope="col" class="eval-round-cell">${esc(round.name)}</th>`).join('')}<th scope="col">详情</th>
+      </tr></thead><tbody id="question-rows"></tbody></table></div></div>`;
+  $('category-filter').addEventListener('change', renderQuestionRows);
+  $('diff-only').addEventListener('change', renderQuestionRows);
+  $('question-rows').addEventListener('click', toggleQuestionDetail);
   renderQuestionRows();
 }
+
 function renderQuestionRows() {
-  const category=$('category-filter').value, diff=$('diff-only').checked;
-  const columns=evaluationColumns(), span=columns.length+4;
-  const questions=devEval.questions.filter(question=>(!category || question.category===category) &&
-    (!diff || new Set(columns.map(([key])=>question[key]?.passed ?? null)).size>1));
-  $('question-count').textContent=`展示 ${questions.length} / ${devEval.questions.length} 题`;
-  $('question-rows').innerHTML=questions.length?questions.map((question,index)=>`<tr class="question-row" data-question="${index}"><td><strong>${esc(question.id)}</strong></td><td>${esc(question.question)}</td><td>${esc(categoryNames[question.category] || question.category)}</td>${columns.map(([key])=>`<td>${verdict(question[key])}${question[key]?.route_layer?`<div class="route-badge">${badge(question[key].route_layer,'blue')}</div>`:''}</td>`).join('')}<td><button type="button" aria-expanded="false" aria-controls="detail-${index}" aria-label="展开 ${esc(question.id)} 对比">展开</button></td></tr><tr id="detail-${index}" hidden><td colspan="${span}"><div class="detail-grid">${columns.map(([key,name])=>`<div>${historicalDetail(question[key],name)}</div>`).join('')}<div><h3>标准 SQL / 标准答案</h3>${code(question.ground_truth_sql || '此题不要求数值 SQL')}<div class="label">标准答案或期望行为</div>${code(question.expected_value ?? question.expected_rows ?? question.expected_behavior)}<div class="label">业务口径依据</div><p>${esc(question.business_rationale)}</p><div class="label">标准行为</div>${code(question.expected_behavior)}</div></div></td></tr>`).join(''):`<tr><td colspan="${span}" class="placeholder">当前筛选没有匹配题目。</td></tr>`;
+  const category = $('category-filter').value;
+  const differencesOnly = $('diff-only').checked;
+  const {questions, rounds} = devEval;
+  const span = rounds.length + 4;
+  visibleEvalQuestions = questions.filter(question => (!category || question.category === category) &&
+    (!differencesOnly || new Set(rounds.map(({key}) => question.evaluations.get(key)?.passed ?? null)).size > 1));
+  $('question-count').textContent = `展示 ${visibleEvalQuestions.length} / ${questions.length} 题`;
+  $('question-rows').innerHTML = visibleEvalQuestions.map((question, index) => `<tr class="question-row" data-question="${index}">
+    <td><strong>${esc(question.id)}</strong></td><td>${esc(question.question)}</td><td>${esc(categoryNames[question.category] ?? question.category)}</td>
+    ${rounds.map(({key}) => `<td class="eval-round-cell">${verdict(question.evaluations.get(key))}</td>`).join('')}
+    <td><button type="button" aria-expanded="false" aria-controls="eval-detail-${index}" aria-label="展开 ${esc(question.id)} 对比">展开</button></td>
+  </tr><tr id="eval-detail-${index}" class="eval-question-detail" hidden><td colspan="${span}"></td></tr>`).join('') ||
+    `<tr><td colspan="${span}" class="placeholder">当前筛选没有匹配题目。</td></tr>`;
 }
+
+function toggleQuestionDetail(event) {
+  const row = event.target.closest('[data-question]');
+  if (!row) return;
+  const index = Number(row.dataset.question);
+  const question = visibleEvalQuestions[index];
+  const detail = $(`eval-detail-${index}`);
+  const button = row.querySelector('button');
+  detail.hidden = !detail.hidden;
+  const action = detail.hidden ? '展开' : '收起';
+  button.setAttribute('aria-expanded', String(!detail.hidden));
+  button.setAttribute('aria-label', `${action} ${question.id} 对比`);
+  button.textContent = action;
+  const container = detail.firstElementChild;
+  if (detail.hidden || container.firstElementChild) return;
+  const inspector = window.traceInspector;
+  if (!inspector) {
+    container.innerHTML = '<p class="muted">执行显微镜资源未加载，请刷新页面。</p>';
+    return;
+  }
+  const allRounds = devEval.rounds.map(({key, name}) => ({key, name, record: question.evaluations.get(key)}));
+  const selected = allRounds.findLast(round => round.record) ?? allRounds[0];
+  container.innerHTML = inspector.renderRecordDetail({question, allRounds, version: evalVersion,
+    record: selected?.record, roundName: selected?.name, selectedRoundKey: selected?.key});
+  inspector.bind(container);
+}
+
 function selectEvalView(view) {
-  evalView = view;
-  document.querySelectorAll('[data-eval-view]').forEach(button => {
-    const active = button.dataset.evalView === view;
+  const showSwitch = evalVersion === 'v2.0' && evalVersions['v2.0']?.has_test_eval !== false;
+  evalView = showSwitch && view === 'test' ? 'test' : 'dev';
+  evalSwitch.hidden = !showSwitch;
+  evalSwitch.querySelectorAll('[data-eval-view]').forEach(button => {
+    const active = button.dataset.evalView === evalView;
     button.setAttribute('aria-pressed', String(active));
     $(button.getAttribute('aria-controls')).hidden = !active;
   });
-  const benchmark = devEval?.benchmark ?? overview?.benchmark;
-  const version = benchmark?.version == null ? '' : `v${benchmark.version} · `;
-  const count = overview?.test_eval?.runs?.length ?? 0;
-  $('benchmark-badge').textContent = evalError ? '评测读取失败' : !overview ? '读取评测中…' :
-    view === 'dev' ? `开发集 · ${version}${devEval.questions.length} 题` : `盲测 · ${count} 轮`;
+  $('benchmark-badge').textContent = evalView === 'test' ?
+    `盲测 · ${blindEval?.runs?.length ?? 0} 轮` :
+    devEval.rounds.length || (evalVersion === 'v1.0' && devEval.questions.length) ?
+      `开发集 · ${devEval.questions.length} 题` : '开发集 · 暂无跑测';
 }
-document.querySelector('.eval-switch').addEventListener('click', event => {
+
+function selectEvalVersion(version, view = 'dev') {
+  evalVersion = version === 'v2.0' ? 'v2.0' : 'v1.0';
+  evalVersionControl.value = evalVersion;
+  const entry = evalVersions[evalVersion];
+  devEval = normalizeDevelopment(entry?.dev_eval ?? {}, evalVersion);
+  blindEval = evalVersion === 'v2.0' ? entry?.test_eval : null;
+  renderEvaluation();
+  renderBlindEvaluation();
+  selectEvalView(view);
+}
+
+evalVersionControl.addEventListener('change', () => selectEvalVersion(evalVersionControl.value, evalView));
+evalSwitch.addEventListener('click', event => {
   const button = event.target.closest('[data-eval-view]');
   if (button) selectEvalView(button.dataset.evalView);
 });
 
-function summaryNumbers(values, format) {
-  const entries = Object.entries(values ?? {}).map(([key, value]) => [key, format(value)])
-    .filter(([, value]) => value !== '—');
-  return entries.map(([key, value]) => `${esc(categoryNames[key] ?? key)} ${esc(value)}`).join('<br>') || '—';
+function blindNumbers(values, format, acceptsKey) {
+  return Object.entries(values ?? {}).filter(([key]) => acceptsKey(key))
+    .map(([key, value]) => [key, format(value)]).filter(([, value]) => value !== '—')
+    .map(([key, value]) => `${esc(categoryNames[key] ?? key)} ${esc(value)}`).join('<br>') || '—';
 }
+
 function renderBlindEvaluation() {
-  const runs = overview.test_eval?.runs ?? [];
-  const number = value => Number.isFinite(value) ? value.toLocaleString('zh-CN') : '—';
-  const isolation = '<p>外部测试集保存在仓库外。盲测结果仅展示汇总准确率、分类得分、覆盖率、过度澄清率、错误归因分布与 Token / 时延。绝不展示题目原文与标准 SQL。</p>';
-  $('blind-content').innerHTML = `<article class="card"><h3>外部测试集盲测</h3>${isolation}${
-    runs.length ? summaryTable(['轮次', '汇总准确率', '分类得分', '覆盖率', '过度澄清率', '错误归因分布', 'Token', '时延（毫秒）'],
-      runs.map((run, index) => {
-        const summary = run.summary ?? run;
-        const tokens = summary.tokens ?? summary.total_tokens ?? summary.token_usage;
-        const latency = summary.latency_ms ?? summary.avg_latency_ms;
-        return [esc(index + 1), percent(summary.overall_accuracy ?? summary.accuracy),
-          summaryNumbers(summary.by_category ?? summary.category_scores, value => percent(value?.accuracy ?? value?.score ?? value)),
-          percent(summary.coverage ?? summary.coverage_rate), percent(summary.over_clarification_rate),
-          summaryNumbers(summary.error_attribution ?? summary.error_distribution, value => number(value?.count ?? value)),
-          Number.isFinite(tokens) ? number(tokens) : summaryNumbers(tokens, number),
-          Number.isFinite(latency) ? number(latency) : summaryNumbers(latency, number)];
-      })) : '<p class="muted">待 Phase B 评测框架完成后自动呈现。</p>'}</article>`;
+  const runs = Array.isArray(blindEval?.runs) ? blindEval.runs : [];
+  const number = value => Number.isFinite(value) ? value.toLocaleString('zh-CN', {maximumFractionDigits: 2}) : '—';
+  const metrics = [
+    ['汇总准确率', summary => summary.overall_accuracy ?? summary.accuracy, percent],
+    ['覆盖率', summary => summary.coverage ?? summary.coverage_rate, percent],
+    ['过度澄清率', summary => summary.over_clarification_rate, percent],
+    ['Token', summary => summary.total_tokens ?? summary.tokens ?? summary.token_usage, number],
+    ['时延（毫秒）', summary => summary.avg_latency_ms ?? summary.latency_ms, number],
+  ];
+  const summaries = runs.map(run => run?.summary ?? run ?? {});
+  // 盲测展示只从约定的汇总字段取数字，轮次按响应顺序编号。
+  const usageKeys = key => /^(total|avg|average|mean|min|max|p50|p90|p95|p99|(?:prompt|completion|total)_tokens|input_tokens|output_tokens)$/.test(key);
+  const stability = metrics.flatMap(([label, read, format]) => {
+    const values = summaries.map(summary => {
+      const value = read(summary);
+      if (label === 'Token') return value?.total_tokens ?? value?.total ?? value;
+      if (label === '时延（毫秒）') return value?.mean ?? value?.avg ?? value;
+      return value;
+    }).filter(Number.isFinite);
+    if (values.length < 2) return [];
+    return [[label, number(values.length), format(values.reduce((sum, value) => sum + value, 0) / values.length),
+      format(Math.min(...values)), format(Math.max(...values))]];
+  });
+  $('blind-content').innerHTML = `<article class="card"><h3>外部测试集盲测</h3>
+    <p class="muted">这里只展示汇总得分和运行成本，题目原文与标准 SQL 保存在隔离环境中。</p>
+    ${stability.length ? `<div class="eval-stability"><h4>多轮稳定性</h4>
+      ${summaryTable(['指标', '有效轮次', '均值', '最小', '最大'], stability)}</div>` : ''}
+    ${summaries.length ? summaryTable(
+      ['轮次', '汇总准确率', '分类得分', '覆盖率', '过度澄清率', '错误归因分布', 'Token', '时延（毫秒）'],
+      summaries.map((summary, index) => {
+        const [accuracy, coverage, clarification, tokens, latency] = metrics.map(([, read]) => read(summary));
+        return [number(index + 1), percent(accuracy),
+          blindNumbers(summary.by_category ?? summary.category_scores, item => percent(item?.accuracy ?? item?.score ?? item),
+            key => /^C[0-9]+(?:_[a-z0-9_]+)?$/i.test(key)),
+          percent(coverage), percent(clarification),
+          blindNumbers(summary.error_attribution ?? summary.error_distribution, item => number(item?.count ?? item),
+            key => /^[a-z][a-z0-9_]{0,60}$/i.test(key)),
+          Number.isFinite(tokens) ? number(tokens) : blindNumbers(tokens, number, usageKeys),
+          Number.isFinite(latency) ? number(latency) : blindNumbers(latency, number, usageKeys)];
+      })) : '<p class="muted">暂无盲测汇总记录。完成盲测跑测后刷新页面即可查看。</p>'}</article>`;
+}
+
+async function loadEvaluation() {
+  try {
+    const data = await api('/api/lab/eval-overview');
+    evalVersions = data.versions ?? {
+      'v1.0': {has_test_eval: false, dev_eval: data.dev_eval ?? data, test_eval: data.test_eval},
+    };
+    selectEvalVersion(data.default_version ?? 'v1.0');
+    evalVersionControl.disabled = false;
+  } catch (error) {
+    $('benchmark-badge').textContent = '评测读取失败';
+    $('eval-content').className = '';
+    $('eval-content').innerHTML = `<div class="error">${esc(error.message)}</div>`;
+  }
 }
 
 function displayTime(value) {
@@ -385,27 +593,8 @@ api('/api/model-status').then(status => {
   $('model-status').className = `badge ${status.api_key_ready ? 'good' : 'warn'}`;
 }).catch(() => { $('model-status').textContent = '模型状态读取失败'; });
 
-api('/api/lab/eval-overview').then(data => {
-  overview = data;
-  devEval = data.dev_eval ?? data;
-  const reports = devEval.reports ?? data.reports ?? {};
-  const questions = new Map((devEval.questions ?? []).map(question => [question.id, {...question}]));
-  for (const [key, report] of Object.entries(reports)) {
-    for (const record of report?.records ?? []) {
-      const question = questions.get(record.id) ?? {id: record.id, question: record.question, category: record.category};
-      questions.set(record.id, {...question, [key]: question[key] ?? record});
-    }
-  }
-  devEval = {...devEval, reports, rounds: devEval.rounds ?? [],
-    questions: [...questions.values()], categories: Object.keys(categoryNames), missing_reports: devEval.missing_reports ?? []};
-  renderEvaluation();
-  renderBlindEvaluation();
-  selectEvalView(evalView);
-}).catch(error => {
-  evalError = error.message;
-  for (const id of ['eval-content', 'blind-content']) $(id).innerHTML = `<div class="error">${esc(evalError)}</div>`;
-  selectEvalView(evalView);
-});
+document.addEventListener('DOMContentLoaded', loadEvaluation, {once: true});
 </script>
+<script defer src="/trace_inspector.js"></script>
 </body>
 </html>
