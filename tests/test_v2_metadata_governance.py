@@ -544,8 +544,13 @@ class TestV2Http(GovernanceTestCase):
         self.assertEqual(parsed.tabs, ["tab-query", "tab-eval", "tab-metadata", "tab-logs"])
         self.assertEqual(parsed.sections, ["physical", "metrics", "dimensions", "ontology", "knowledge", "guardrails"])
         self.assertEqual(parsed.versions, {})
-        self.assertEqual(set(parsed.assets), {"/v2_governance.js", "/v2_governance.css"})
-        for route, kind in (("/v2_governance.js", "text/javascript"), ("/v2_governance.css", "text/css")):
+        self.assertEqual(set(parsed.assets), {
+            "/v2_governance.js", "/v2_governance.css", "/trace_inspector.js", "/trace_inspector.css",
+        })
+        for route, kind in (
+            ("/v2_governance.js", "text/javascript"), ("/v2_governance.css", "text/css"),
+            ("/trace_inspector.js", "text/javascript"), ("/trace_inspector.css", "text/css"),
+        ):
             status, headers, data = self.request("GET", route, include_headers=True)
             self.assertEqual(status, 200)
             self.assertEqual(headers["Content-Type"], kind + "; charset=utf-8")
