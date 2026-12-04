@@ -22,8 +22,8 @@
     "collection_recovery_grain": "资金财务按催回本金，催收运营按全额催回案件数",
     "customer_risk_asof": "授信风控按申请日风险拉链，客户运营按快照日最新等级"
   },
-  "revision": 1,
-  "updated_at": "2027-01-15T00:00:00+00:00",
+  "revision": 4,
+  "updated_at": "2026-12-03T10:32:31.977439+00:00",
   "metrics": [
     {
       "metric_id": "v2_registered_users",
@@ -247,13 +247,15 @@
     },
     {
       "metric_id": "v2_approved_credit_amount",
-      "name": "获批授信额度",
+      "name": "授信通过金额",
       "department_owner": "授信风控",
       "unit": "元",
       "business_definition": "加总获批授信的最终批准额度。",
       "default_time_field": "credit_application.decision_time",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "获批授信额度"
+      ],
       "domain": "授信准入",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -1823,6 +1825,31 @@
       "last_preview_value": 45294.3,
       "sql_tables": [
         "early_settlement"
+      ]
+    },
+    {
+      "metric_id": "credit_apply_unt",
+      "name": "申请授信用户数",
+      "department_owner": "授信风控",
+      "unit": "人",
+      "business_definition": "发起授信申请的用户数",
+      "default_time_field": "credit_application.apply_time",
+      "metric_type": "atomic",
+      "aliases": [],
+      "domain": "授信准入",
+      "answer_type": "scalar_number",
+      "primary_tables": [
+        "credit_application"
+      ],
+      "conflict_group": null,
+      "aggregation": "COUNT_DISTINCT",
+      "base_where": [],
+      "measure_expr": "user_id",
+      "source_table": "credit_application",
+      "compiled_sql": "SELECT COUNT(DISTINCT user_id) AS val FROM \"credit_application\"",
+      "last_preview_value": 5134,
+      "sql_tables": [
+        "credit_application"
       ]
     }
   ]
