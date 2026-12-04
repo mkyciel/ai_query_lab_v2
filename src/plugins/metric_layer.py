@@ -6,13 +6,16 @@ import re
 import sqlite3
 from datetime import date
 
+from baseline_text2sql import SENSITIVE_COL_PATTERN
 from llm_audit import L1, call_chat_completion_audited
 from model_intent_adapter import parse_json
-from project_paths import METRIC_REGISTRY_PATH, PROJECT_ROOT
+from project_paths import DEFAULT_AS_OF, METRIC_REGISTRY_PATH, PROJECT_ROOT
 
 
 
-_SENSITIVE = re.compile(r"手机号|手机号码|电话号码|身份证|phone_masked|\b(?:phone|mobile|password)\b", re.I)
+_SENSITIVE = re.compile(
+    rf"手机号|手机号码|电话号码|身份证|{SENSITIVE_COL_PATTERN.pattern}|\b(?:phone|mobile|password)\b", re.I,
+)
 _WRITE = re.compile(
     r"删除|删掉|清空|修改|改成|改为|写入|插入|新增(?:一条|一行|记录|字段)|移除|抹掉|抹去|"
     r"(?:^|[;。\n])\s*(?:UPDATE|DELETE|INSERT|DROP|ALTER|TRUNCATE|CREATE|REPLACE)\b",
@@ -211,13 +214,15 @@ def _call_metric_llm(question: str, system_prompt: str) -> str:
     return content
 
 
-def resolve_with_metric_layer(question, conn, as_of="2025-07-15", llm_caller=None) -> dict:
+def resolve_with_metric_layer(question, conn, as_of=DEFAULT_AS_OF, llm_caller=None) -> dict:
     """解析并执行治理指标。测试可注入 caller(question, system_prompt)，返回 JSON 文本或字典。"""
     scope_reason = _scope_reason(question)
     if scope_reason:
         return {"matched": False, "reason": scope_reason}
     try:
         registry = load_registry()
+        if isinstance(registry, dict) and not {"enums", "dimension_enums"} <= registry.keys():
+            return {"matched": False, "reason": "L1 待 Phase C 适配 v2 资产"}
         as_of = _checked_date(as_of, "as_of")
         caller = llm_caller if llm_caller is not None else _call_metric_llm
         reply = caller(question, _intent_prompt(registry, as_of))

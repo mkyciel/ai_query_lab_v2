@@ -10,14 +10,14 @@ from contextlib import closing
 from pathlib import Path
 
 import llm_audit
-from baseline_text2sql import detect_sql_security_violations, get_database_ddl
+from baseline_text2sql import SENSITIVE_COLUMNS, detect_sql_security_violations, filter_sensitive_ddl, get_database_ddl
 from model_intent_adapter import parse_json
 from plugins.metric_layer import _LOAN_TIME_ANCHOR, _PERIOD, _REGISTRATION, _SENSITIVE, _WRITE
-from project_paths import EVAL_DIR, KNOWLEDGE_DIR, PROJECT_ROOT
+from project_paths import DEFAULT_AS_OF, EVAL_DIR, HANDBOOK_V2_PATH, PROJECT_ROOT
 
 
 L3 = "L3_hybrid_rag"
-HANDBOOK_PATH = KNOWLEDGE_DIR / "lending_policy_handbook.md"
+HANDBOOK_PATH = HANDBOOK_V2_PATH
 RECALL_BENCHMARK_PATH = EVAL_DIR / "rag_recall_benchmark.json"
 HANDBOOK_TITLE = "借贷风控与指标口径手册"
 _SECTION = re.compile(r"^##\s+\[(DOC-[\d.]+)\][ \t]+([^\n]+)$", re.M)
@@ -208,12 +208,20 @@ def _compare_retrieval_modes(benchmark_path: Path, chunks: list[dict]) -> dict:
 
 def knowledge_catalog() -> dict:
     chunks = chunk_handbook()
+    if RECALL_BENCHMARK_PATH.is_file():
+        comparison = _compare_retrieval_modes(RECALL_BENCHMARK_PATH, chunks)
+    else:
+        comparison = {
+            "question_count": 0,
+            "tfidf_baseline": {"recall_at_1": None, "recall_at_3": None},
+            "hybrid_rerank": {"recall_at_1": None, "recall_at_3": None},
+        }
     return {
         "title": HANDBOOK_TITLE,
         "source": HANDBOOK_PATH.relative_to(PROJECT_ROOT).as_posix(),
         "chunk_count": len(chunks),
         "sections": chunks,
-        "recall_comparison": _compare_retrieval_modes(RECALL_BENCHMARK_PATH, chunks),
+        "recall_comparison": comparison,
     }
 
 
@@ -303,7 +311,7 @@ def _prepare_readonly_sql(sql: str, conn, ddl: str) -> list[str]:
 
     def authorize(action, table, column, database, _source):
         if action == sqlite3.SQLITE_READ:
-            if (column or "").casefold() == "phone_masked":
+            if (column or "").casefold() in SENSITIVE_COLUMNS:
                 violations.append("sensitive_column_access")
                 return sqlite3.SQLITE_DENY
             # COUNT(*) 在 SQLite 中可能省略 schema 名；CTE 临时别名在内存编译时 database 为 None。
@@ -330,7 +338,7 @@ def _prepare_readonly_sql(sql: str, conn, ddl: str) -> list[str]:
     return violations
 
 
-def resolve_with_hybrid_rag(question: str, conn, as_of: str = "2025-07-15", llm_caller=None) -> dict:
+def resolve_with_hybrid_rag(question: str, conn, as_of: str = DEFAULT_AS_OF, llm_caller=None) -> dict:
     asks_for_data = _asks_for_data(question)
     reason = _scope_reason(question, asks_for_data)
     if reason:
@@ -341,7 +349,7 @@ def resolve_with_hybrid_rag(question: str, conn, as_of: str = "2025-07-15", llm_
         if not chunks:
             return {"matched": False, "reason": "未检索到相关手册章节"}
         ddl = get_database_ddl(conn)
-        public_ddl = "\n".join(line for line in ddl.splitlines() if not _SENSITIVE.search(line))
+        public_ddl = filter_sensitive_ddl(ddl)
         caller = _call_rag_llm if llm_caller is None else llm_caller
         reply = caller(question, _system_prompt(as_of, mode, chunks, public_ddl))
         plan = parse_json(reply) if isinstance(reply, str) else reply

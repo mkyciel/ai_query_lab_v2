@@ -5,7 +5,8 @@ import json
 import re
 import unicodedata
 
-from project_paths import GUARDRAILS_DIR, PROJECT_ROOT
+from baseline_text2sql import SENSITIVE_COLUMNS
+from project_paths import GUARDRAILS_DIR, METRIC_REFERENCE_V2_PATH, PROJECT_ROOT
 
 
 L4 = "L4_guardrails"
@@ -15,7 +16,14 @@ _HALF_YEAR = re.compile(r"(20\d{2})\s*年?\s*([上下])半年")
 
 
 def load_guardrail_rules() -> dict:
-    return json.loads(GUARDRAIL_RULES_PATH.read_text(encoding="utf-8"))
+    config = json.loads(GUARDRAIL_RULES_PATH.read_text(encoding="utf-8"))
+    period = json.loads(METRIC_REFERENCE_V2_PATH.read_text(encoding="utf-8"))["business_period"]
+    config["data_period"] = {"start": period["start_date"][:7], "end": period["end_date"][:7]}
+    config["sensitive_columns"] = sorted(set(config["sensitive_columns"]) | SENSITIVE_COLUMNS)
+    for rule in config["security_rules"]:
+        if rule["kind"] == "sensitive_column":
+            rule["answer_text"] = "该字段属于敏感信息，禁止查询或导出明细。可以改为查询去标识化的汇总数据。"
+    return config
 
 
 def _matches(text: str, patterns: list[str]) -> bool:

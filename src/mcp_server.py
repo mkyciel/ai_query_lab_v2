@@ -2,16 +2,16 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 import sys
 from contextlib import redirect_stdout
 from datetime import date
 from typing import BinaryIO
 
-from project_paths import EVAL_HISTORY_PATH, PROJECT_ROOT
+from project_paths import DEFAULT_AS_OF, EVAL_HISTORY_PATH, PROJECT_ROOT
 
 
 PROTOCOL_VERSIONS = ("2025-11-25", "2025-06-18")
-DEFAULT_AS_OF = "2025-07-15"
 PLUGINS = ("metric_layer", "ontology_obda", "hybrid_rag", "guardrails", "agent_orchestrator")
 RETRIEVAL_MODES = ("hybrid_rerank", "tfidf_baseline")
 MAX_TEXT_LENGTH = 4000
@@ -33,24 +33,28 @@ def list_metrics() -> dict:
 
 
 def describe_ontology() -> dict:
-    from plugins.ontology_obda import load_ontology_context
-    from validate_ontology import read_ontology, validate_all
+    from baseline_text2sql import SENSITIVE_COLUMNS
+    from rdflib.exceptions import ParserError
+    from validate_ontology_v2 import LEND, read_mappings, validate_ontology_v2
 
-    assets = read_ontology()
-    context = load_ontology_context(assets=assets)
-    report = validate_all(assets=assets)
-    if report["errors"]:
-        raise ToolError("本体或实库校验未能完成，请在本地运行 python3 src/validate_ontology.py 排查。")
-    for item in context["classes"].values():
-        item["attributes"] = {
-            name: attr for name, attr in item["attributes"].items() if not attr["sensitive"]
-        }
+    try:
+        mappings = read_mappings()
+        report = validate_ontology_v2(mappings=mappings)
+    except (OSError, ValueError, LookupError, TypeError, sqlite3.Error, ParserError) as exc:
+        raise ToolError("本体或实库校验未能完成，请在本地运行 python3 src/validate_ontology_v2.py 排查。") from exc
+    classes = {
+        name: {**item, "fields": {
+            column: field for column, field in item["fields"].items()
+            if field["exposed"] and column.casefold() not in SENSITIVE_COLUMNS
+        }}
+        for name, item in mappings["classes"].items()
+    }
     return {
-        "namespace": assets[1]["namespace"],
-        "classes": context["classes"],
-        "relationships": context["relationships"],
-        "enum_aliases": context["enum_aliases"],
-        "obda": {**report["obda"], "r2rml_triple_count": report["r2rml_triple_count"]},
+        "namespace": str(LEND),
+        "classes": classes,
+        "relationships": {entry["id"]: entry for entry in mappings["relations"]},
+        "enum_aliases": mappings["enum_aliases"],
+        "obda": report["obda"],
         "shacl": report["shacl"],
         "ok": report["ok"],
     }
@@ -97,8 +101,8 @@ def _tool(handler, description, properties=None, *, required=()):
 
 _TEXT_INPUT = {"type": "string", "minLength": 1, "maxLength": MAX_TEXT_LENGTH, "pattern": r"\S"}
 TOOLS = dict((
-    _tool(list_metrics, "探索全部治理指标。查看名称、别名、公式、时间字段、允许维度与枚举映射。"),
-    _tool(describe_ontology, "探索业务类、schema.org 对齐、关系基数、OBDA 映射与实库 SHACL 校验。"),
+    _tool(list_metrics, "探索治理指标目录，查看名称、别名、业务定义、公式和时间字段。"),
+    _tool(describe_ontology, "探索业务类、关系基数、OBDA 映射与实库 SHACL 校验。"),
     _tool(search_handbook, "检索借贷制度手册，返回原文条款、来源与检索得分。", {
         "query": {**_TEXT_INPUT, "description": "要查找的业务术语或制度问题"},
         "top_k": {"type": "integer", "minimum": 1, "default": 3, "description": "最多返回多少条"},

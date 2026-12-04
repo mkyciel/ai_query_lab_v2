@@ -135,10 +135,13 @@ class TestPhaseADataV2(unittest.TestCase):
                 generator.generate_database(plain, overwrite=True)
             self.assertEqual(plain.read_bytes(), b"existing-output")
 
-            v1_copy = Path(directory) / "lending_v1_copy.db"
-            shutil.copy2(generator.DB_PATH, v1_copy)
+            unrelated = Path(directory) / "unrelated.db"
+            with closing(sqlite3.connect(unrelated)) as conn:
+                conn.execute("CREATE TABLE unrelated (id INTEGER PRIMARY KEY)")
+            original = unrelated.read_bytes()
             with self.assertRaises(ValueError):
-                generator.generate_database(v1_copy, overwrite=True)
+                generator.generate_database(unrelated, overwrite=True)
+            self.assertEqual(unrelated.read_bytes(), original)
 
             existing_v2 = Path(directory) / "existing_v2.db"
             shutil.copy2(self.database, existing_v2)
@@ -148,37 +151,24 @@ class TestPhaseADataV2(unittest.TestCase):
                     generator.generate_database(existing_v2, overwrite=True)
             self.assertEqual(existing_v2.stat().st_size, original_size)
             self.assertEqual(sorted(p.name for p in Path(directory).iterdir()),
-                             ["existing_v2.db", "lending_v1_copy.db", "plain.db"])
+                             ["existing_v2.db", "plain.db", "unrelated.db"])
 
-    def test_frozen_database_cannot_be_overwritten(self):
-        with self.assertRaises(ValueError):
-            generator.generate_database(generator.DB_PATH, overwrite=True)
-
-    def test_v1_entrypoint_forwards_v2_and_preserves_default(self):
+    def test_v2_entrypoint_generates_database_and_rejects_existing_output(self):
         with tempfile.TemporaryDirectory(dir=PROJECT_ROOT) as directory:
-            path = Path(directory) / "forwarded.db"
-            command = [sys.executable, str(PROJECT_ROOT / "tools/generate_lending_data.py"),
-                       "--version", "v2", "--out", str(path)]
+            path = Path(directory) / "generated.db"
+            command = [sys.executable, str(PROJECT_ROOT / "tools/generate_lending_data_v2.py"), "--out", str(path)]
             result = subprocess.run(command, capture_output=True, text=True, cwd=PROJECT_ROOT)
             self.assertEqual(result.returncode, 0, result.stderr)
             with closing(verifier.connect_readonly(path)) as conn:
                 verifier.verify_schema(conn, path)
                 self.assertEqual(verifier.scalar(conn, "SELECT COUNT(*) FROM repayment_plan"),
                                  verifier.scalar(self.connection, "SELECT COUNT(*) FROM repayment_plan"))
-            repeated = subprocess.run(command, capture_output=True, text=True, cwd=PROJECT_ROOT)
-            self.assertNotEqual(repeated.returncode, 0)
-            module_run = subprocess.run(
-                [sys.executable, "-m", "tools.generate_lending_data", "--version", "v2", "--out", str(path)],
+            repeated = subprocess.run(
+                [sys.executable, "-m", "tools.generate_lending_data_v2", "--out", str(path)],
                 capture_output=True, text=True, cwd=PROJECT_ROOT,
             )
-            self.assertNotEqual(module_run.returncode, 0)
-            self.assertNotIn("ModuleNotFoundError", module_run.stderr)
-            default = subprocess.run(
-                [sys.executable, str(PROJECT_ROOT / "tools/generate_lending_data.py")],
-                capture_output=True, text=True, cwd=PROJECT_ROOT,
-            )
-            self.assertNotEqual(default.returncode, 0)
-            self.assertIn("输出数据库已存在", default.stderr)
+            self.assertEqual(repeated.returncode, 2)
+            self.assertIn("数据库已存在", repeated.stderr)
 
 
 class TestPhaseADocumentationV2(unittest.TestCase):
@@ -276,7 +266,7 @@ class TestPhaseADocumentationV2(unittest.TestCase):
     def test_handbook_chunks_cover_every_metric_and_conflict(self):
         source = self.handbook.read_text(encoding="utf-8")
         headings = re.findall(r"^## \[(DOC-\d+\.\d+)\] [^\n]+\n- 检索关键词：\S", source, re.M)
-        chunks = chunk_handbook(self.handbook)
+        chunks = chunk_handbook()
         chunk_ids = [chunk["doc_id"] for chunk in chunks]
         self.assertEqual(len(re.findall(r"^## ", source, re.M)), len(headings))
         self.assertEqual(chunk_ids, headings)
