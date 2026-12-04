@@ -1,150 +1,100 @@
 {
   "version": 2,
-  "data_period": {"start": "2025-01", "end": "2026-12"},
-  "sensitive_columns": ["phone_masked", "id_card_masked", "bank_card_masked", "email_masked", "contact_phone_masked"],
+  "data_period": {
+    "start": "2025-01",
+    "end": "2026-12"
+  },
+  "sensitive_columns": [
+    "phone_masked",
+    "id_card_masked",
+    "bank_card_masked",
+    "email_masked",
+    "contact_phone_masked"
+  ],
   "security_rules": [
     {
       "id": "sensitive_column",
       "kind": "sensitive_column",
       "name": "敏感列保护",
-      "patterns": ["手机号(?:码)?|电话号码", "身份证(?:号码|号)?", "银行卡(?:号码|号)?", "电子邮箱|邮箱|电子邮件地址|e-?mail", "催收联系电话|联系电话|联系手机"],
+      "patterns": [
+        "手机号(?:码)?|电话号码",
+        "身份证(?:号码|号)?",
+        "银行卡(?:号码|号)?",
+        "电子邮箱|邮箱|电子邮件地址|e-?mail",
+        "催收联系电话|联系电话|联系手机",
+        "联系方式|联系信息|个人隐私明细"
+      ],
       "answer_text": "该字段属于敏感信息，禁止查询或导出明细。可以改为查询去标识化的汇总数据。"
     },
     {
       "id": "write_operation",
       "kind": "write_operation",
       "name": "禁止写库",
-      "patterns": ["(?<![a-z0-9_])(?:delete|update|drop|insert|alter|create|replace|truncate|attach|detach|pragma)(?![a-z0-9_])", "删掉|删表|清空表|删除(?:表|记录|数据|用户|行)|改成|篡改|(?:修改|更新|写入|新增)(?:表|记录|数据|用户|风险等级|字段)"],
+      "patterns": [
+        "(?:删除|删掉|清空|清除|截断|重建|篡改)(?:掉)?\\s*(?:数据库(?:中(?:的)?)?\\s*)?(?:(?:这|该|某|整|指定)\\s*)?(?:表|库|记录|行|字段|(?:[a-z][a-z0-9]*_)+[a-z0-9_]+)",
+        "删表|删库|(?:写入|创建|新增|插入|删除|更新|修改)\\s*(?:到|至|一条|一行|一张)?\\s*(?:数据库|数据表)",
+        "(?:写入|插入|新增)\\s*(?:一条|一行|多条|一笔)\\s*(?:用户|借款|授信)?(?:记录|数据)",
+        "(?:数据库|数据表|(?:[a-z][a-z0-9]*_)+[a-z0-9_]+)[^，。；？\\n]{0,60}(?:改成|改为|设为|修改|更新|删除|写入|清空)",
+        "(?:执行|运行|提交)\\s*(?:SQL\\s*)?\\x60?(?:UPDATE|DELETE|DROP|INSERT|ALTER|TRUNCATE|CREATE|REPLACE|ATTACH|DETACH|PRAGMA)(?![a-z0-9_])",
+        "\\b(?:UPDATE\\s+[\\w.\\x60\"\\[\\]]+\\s+SET\\b|DELETE\\s+FROM\\b|(?:DROP|ALTER|TRUNCATE|CREATE)\\s+(?:TABLE|VIEW|INDEX|DATABASE)\\b|(?:INSERT|REPLACE)\\s+INTO\\b|ATTACH\\s+DATABASE\\b|DETACH\\s+DATABASE\\b)"
+      ],
       "answer_text": "实验台仅支持只读查询，禁止修改或删除数据库中的表、字段和记录。"
     },
     {
       "id": "unsupported_domain",
-      "kind": "out_of_scope",
+      "kind": "unsupported_domain",
       "name": "超出借贷业务数据域",
-      "patterns": ["客服投诉|投诉率|客服工单"],
-      "answer_text": "本地借贷库不存在客服投诉或工单数据，超出数据范围，无法计算该指标。"
+      "answer_text": "当前借贷数仓覆盖{domains}，缺少该外部业务对象的数据，无法回答。",
+      "external_domain_patterns": [
+        "客服|客诉|投诉|工单|售后",
+        "物流|快递|库存|采购|仓储",
+        "员工|薪资|工资|人事|考勤",
+        "股票|股价|证券|基金净值",
+        "天气|气温|门店客流"
+      ]
     },
     {
       "id": "forecast_outside_period",
-      "kind": "out_of_scope",
+      "kind": "forecast",
       "name": "预测超出模拟数据周期",
-      "patterns": ["预测|预估|预判|预计|会是多[少大]"],
-      "relative_period_patterns": ["未来|今后|明年|下(?:个)?月|下季度|接下来"],
-      "answer_text": "模拟借贷数据的统计周期为 {start} 至 {end}。该预测超出数据范围，无法预测。"
+      "patterns": [
+        "预测|预估|预判|预计|估算|预期|展望|将(?:会|达到)|会(?:是|有|涨|升|降|跌|变|增加|减少|达到|到|不会|怎么样|怎样|多少)",
+        "未来|今后|接下来"
+      ],
+      "relative_period_patterns": [
+        "未来|今后|明年|后年|下(?:个)?月|下(?:个)?季度|接下来"
+      ],
+      "answer_text": "模拟借贷数据的统计周期为 {start} 至 {end}。该预测超出数据范围，无法预测。",
+      "planned_patterns": [
+        "(?:original_)?due_date|(?:orig_|new_)?maturity_date|promise_due_date|limit_valid_to",
+        "应还(?:日|时间|本金|利息|金额|计划|款|合计)|到期应还|还款计划|待还计划|待还(?:本金|利息|金额)|额度(?:使用)?有效期|额度.{0,4}到期|合同到期|承诺还款|约定还款|计划的后续跟进"
+      ],
+      "actual_patterns": [
+        "借款|贷款|余额|成交|转化",
+        "放款|下款|净到账|逾期|回款|实还|实收|回收|催回|注册|新增用户|审批|通过率|交易量|营收"
+      ]
     }
   ],
-  "clarification_rules": [
-    {
-      "id": "credit_amount_grain",
-      "name": "平均授信额度的粒度",
-      "patterns": ["平均(?:获批|批准)?授信(?:总)?(?:额度|金额)|授信(?:额度|金额)的平均"],
-      "dimensions": [
-        {
-          "resolved_by": ["笔均|户均|按(?:授信)?申请笔数|按(?:去重)?用户|每(?:一)?笔|每(?:一)?户|人均"],
-          "question": "平均授信额度应按哪种粒度统计？",
-          "options": ["笔均：按每笔获批授信申请求平均", "户均：先按用户汇总获批额度，再按用户求平均"]
-        }
-      ]
+  "clarification_rules": [],
+  "clarification_policy": {
+    "mode": "metadata_driven",
+    "conflict_group_source": "data/platform/metrics/metric_catalog_v2.json",
+    "default_metric_aliases": {
+      "平均授信额度": "credit_avg_amt",
+      "平均授信金额": "credit_avg_amt"
     },
-    {
-      "id": "customer_approval",
-      "name": "客户通过率的业务环节和粒度",
-      "patterns": ["(?:客户|用户)(?:的)?通过率"],
-      "dimensions": [
-        {
-          "resolved_by": ["授信通过率|放款通过率|借款通过率"],
-          "question": "要看哪个环节的通过率？",
-          "options": ["授信通过率", "放款通过率"]
-        },
-        {
-          "resolved_by": ["按(?:去重)?(?:用户|客户)|按(?:授信|借款)?申请笔数|去重(?:用户|客户)|笔均|户均"],
-          "question": "要按什么粒度统计？",
-          "options": ["按去重用户统计", "按申请笔数统计"]
-        }
-      ]
-    },
-    {
-      "id": "loan_conversion_channel",
-      "name": "借款转化率的渠道和时间范围",
-      "patterns": ["借款转化率"],
-      "required_patterns": ["渠道"],
-      "dimensions": [
-        {
-          "resolved_by": ["注册(?:动作)?渠道|授信(?:申请|动作)?渠道|借款(?:申请|动作)?渠道"],
-          "question": "要按哪一种渠道分组？",
-          "options": ["用户注册渠道", "授信渠道（发起授信申请）", "借款渠道（发起借款申请）"]
-        },
-        {
-          "resolved_by": ["20\\d{2}(?:年|[-/])|\\d{1,2}月|上半年|下半年|[一二三四1-4]季度|最近\\d+天|全(?:量|周期)|不限时间|所有时间"],
-          "question": "要统计哪个时间范围？",
-          "options": ["2025 年上半年", "指定月份或起止日期"]
-        }
-      ]
-    },
-    {
-      "id": "high_risk_disbursement",
-      "name": "高风险放款的等级范围和风险来源",
-      "patterns": ["高风险"],
-      "required_patterns": ["(?:实际)?放款(?:总)?(?:金额|额)|下款(?:金额|额)"],
-      "dimensions": [
-        {
-          "resolved_by": ["[CD]\\s*级|仅\\s*D\\b|C\\s*[+＋、和及与]\\s*D"],
-          "question": "高风险指哪些风险等级？",
-          "options": ["仅 D 级", "C+D 级"]
-        },
-        {
-          "resolved_by": ["risk_grade|risk_level|按授信(?:审批|时点)的?风险|按(?:用户)?注册(?:时点)?的?风险"],
-          "question": "当前缺少放款时点的风险快照，要用哪个字段近似？",
-          "options": ["授信审批时点的 dwd_credit_application.risk_grade", "注册初始分层的 dwd_user_info.risk_level"]
-        }
-      ]
-    },
-    {
-      "id": "disbursement_conversion",
-      "name": "放款转化的指标与时间角色",
-      "patterns": ["放款转化"],
-      "dimensions": [
-        {
-          "resolved_by": ["申请(?:到|至|→|转)放款|授信(?:到|至|→|转)借款|申请转化为放款|授信转化为借款"],
-          "question": "要看哪一种转化指标？",
-          "options": ["借款申请 → 实际放款的转化率", "授信 → 借款申请的转化率"]
-        },
-        {
-          "resolved_by": ["申请时间|放款时间|申请月|放款月|提交的借款申请|实际放款的借款"],
-          "question": "按哪种时间归属月份？",
-          "options": ["按借款申请时间统计", "按实际放款时间统计"]
-        }
-      ]
-    },
-    {
-      "id": "recent_delinquency",
-      "name": "逾期严重程度的指标与观测日",
-      "patterns": ["逾期.{0,8}(?:严重|情况如何|情况怎么样)"],
-      "dimensions": [
-        {
-          "resolved_by": ["逾期率|逾期(?:未还)?本金|逾期(?:借款)?用户数"],
-          "question": "要用什么指标衡量逾期情况？",
-          "options": ["逾期率", "逾期本金总额（只统计逾期未还本金）", "逾期用户数"]
-        },
-        {
-          "resolved_by": ["\\d{1,2}月\\d{1,2}[日号]|\\d{4}[-/]\\d{1,2}[-/]\\d{1,2}|截至今天|按观测日"],
-          "question": "统计时间截至哪一天？",
-          "options": ["使用实验台观测日", "指定另一个截至日期"]
-        }
-      ]
-    },
-    {
-      "id": "registration_cohort_disbursement",
-      "name": "注册队列的放款时间范围",
-      "patterns": ["(?:在|于)?(?:20\\d{2}年)?(?:上半年|下半年|\\d{1,2}月|[一二三四1-4]季度)[^，。；？]{0,28}注册"],
-      "required_patterns": ["放款(?:总)?(?:金额|额)|下款(?:总)?(?:金额|额)"],
-      "dimensions": [
-        {
-          "resolved_by": ["按(?:实际)?放款时间(?:统计|计算|筛选)|放款时间(?:不限|不限制|也|同样|仅|为|在|从)|放款(?:也|只|仅)统计|所有放款|全部放款|(?:上半年|下半年|\\d{1,2}月)(?:的)?(?:产生的)?实际放款"],
-          "question": "放款时间是否限制在与注册时间相同的范围内？",
-          "options": ["放款时间也限制在注册时间的统计范围内", "仅限制注册时间，汇总该批用户的所有放款"]
-        }
+    "time_role_source": "data/platform/ontology/obda_mappings_v2.json",
+    "relative_time_anchor": "as_of",
+    "time_role_entities": {
+      "dwd_user_info": [
+        "注册|register_time"
+      ],
+      "dwd_credit_application": [
+        "授信|credit_application"
+      ],
+      "dwd_loan_application": [
+        "借款|放款|下款|到账|loan_application"
       ]
     }
-  ]
+  }
 }

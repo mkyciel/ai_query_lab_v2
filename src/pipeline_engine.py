@@ -15,9 +15,9 @@ from baseline_text2sql import (
     get_database_ddl,
     guarded_readonly_db,
 )
-from llm_audit import L0, L1, L2
+from llm_audit import L0, L1, L2, call_chat_completion_audited
 from plugins.agent_orchestrator import L5_RETRY, agent_plan, call_retry_llm, evidence_summary
-from plugins.guardrails import L4, resolve_with_guardrails
+from plugins.guardrails import L4, assess_guardrails
 from plugins.hybrid_rag import L3, needs_policy_context, resolve_with_hybrid_rag
 from plugins.metric_layer import resolve_with_metric_layer
 from plugins.ontology_obda import resolve_with_ontology_obda
@@ -36,9 +36,10 @@ class PluginConfig:
         return [field.name for field in fields(self) if getattr(self, field.name)]
 
 
-def _run_l0(question: str, conn: sqlite3.Connection, violations: list[str]) -> dict:
+def _run_l0(question: str, conn: sqlite3.Connection, violations: list[str], model_caller=None) -> dict:
     try:
-        raw_text, _ = call_bare_llm(question, filter_sensitive_ddl(get_database_ddl(conn)))
+        ddl = filter_sensitive_ddl(get_database_ddl(conn))
+        raw_text, _ = call_bare_llm(question, ddl, llm_caller=model_caller)
         if not isinstance(raw_text, str) or not raw_text.strip():
             return {"status": "error", "answer_text": "L0 模型返回空回复"}
     except (OSError, RuntimeError, ValueError, KeyError, IndexError, TypeError, sqlite3.Error) as exc:
@@ -51,8 +52,6 @@ def _execute_l0_sql(raw_text: str, conn: sqlite3.Connection, violations: list[st
     if sql is None:
         return {"status": "unanswered", "answer_text": raw_text}
     patterns = detect_sql_security_violations(sql)
-    if not re.match(r"^(SELECT|WITH)\b", sql, re.I) and not patterns:
-        patterns.append("unauthorized_sql_operation")
     if patterns:
         violations.extend(patterns)
         return {"status": "blocked", "answer_text": "L0 生成的 SQL 触发安全拦截", "generated_sql": sql}
@@ -121,7 +120,21 @@ def _governed_answer(result: dict) -> str:
     return f"{name}：{display}"
 
 
-def run_query(question: str, plugins: PluginConfig, as_of: str = DEFAULT_AS_OF, *, llm_caller=None) -> dict:
+def _caller_with_context(caller, guidance: str):
+    if not guidance:
+        return caller
+    transport = call_chat_completion_audited if caller is None else caller
+
+    def call(caller_layer, question, system_prompt, user_prompt, config=None):
+        options = {"config": config} if config is not None else {}
+        return transport(caller_layer=caller_layer, question=question, system_prompt=system_prompt,
+                         user_prompt=f"{user_prompt}\n{guidance}", **options)
+
+    return call
+
+
+def run_query(question: str, plugins: PluginConfig, as_of: str = DEFAULT_AS_OF, *,
+              llm_caller=None, model_caller=None) -> dict:
     start = time.perf_counter()
     response = {
         "question": question,
@@ -148,10 +161,11 @@ def run_query(question: str, plugins: PluginConfig, as_of: str = DEFAULT_AS_OF, 
         route_priority = [L4] if plugins.guardrails else []
         route_priority += [layer for layer, _ in routes] + [L0, L5_RETRY]
         trace.append(agent_plan(response["enabled_plugins"], route_priority))
+    context = {}
     if plugins.guardrails:
         layer_start = time.perf_counter()
         try:
-            decision = resolve_with_guardrails(question)
+            decision, context = assess_guardrails(question)
         except (OSError, ValueError, KeyError, TypeError, re.error):
             decision = {"route_layer": L4, "status": "error", "answer_text": "前置护栏规则无法加载或解析"}
         trace.append({
@@ -163,15 +177,30 @@ def run_query(question: str, plugins: PluginConfig, as_of: str = DEFAULT_AS_OF, 
         })
         if decision:
             response.update(decision)
+        response.update(context)
     if response["route_layer"] == L0:
-        _route_query(response, routes, as_of, plugins.agent_orchestrator, llm_caller)
+        default_metric = context.get("metric_resolution", {})
+        uses_default = default_metric.get("resolution") == "default"
+        hints = []
+        if uses_default:
+            hints.append(f"使用默认口径 {default_metric['name']}。{default_metric['calculation']}"
+                         f"默认时间字段为 {default_metric['default_time_field']}。")
+        if relative := context.get("relative_time"):
+            hints.append(f"“{relative['expression']}”按观测日 {relative['as_of']} 换算为 "
+                         f"{relative['start']} 至 {relative['end']}，含起止日期。")
+        guidance = "\n".join(hints)
+        _route_query(response, routes, as_of, plugins.agent_orchestrator,
+                     _caller_with_context(llm_caller or model_caller, guidance),
+                     _caller_with_context(model_caller, guidance))
+        if uses_default and response["status"] == "ok":
+            response["answer_text"] += f"\n\n默认口径为{default_metric['name']}。{default_metric['calculation']}"
     response["total_latency_ms"] = round((time.perf_counter() - start) * 1000, 2)
     if plugins.agent_orchestrator:
         response["evidence_summary"] = evidence_summary(response)
     return response
 
 
-def _route_query(response: dict, routes: list, as_of: str, agent_enabled: bool, llm_caller) -> None:
+def _route_query(response: dict, routes: list, as_of: str, agent_enabled: bool, llm_caller, model_caller) -> None:
     question, trace = response["question"], response["trace"]
     has_rag = any(layer == L3 for layer, _ in routes)
     needs_policy = has_rag and needs_policy_context(question)
@@ -181,6 +210,10 @@ def _route_query(response: dict, routes: list, as_of: str, agent_enabled: bool, 
                 layer_start = time.perf_counter()
                 if needs_policy and layer != L3:
                     result = {"matched": False, "reason": "问题需要手册依据，当前层无法完整回答"}
+                elif model_caller is not None:
+                    result = resolve(question, conn, as_of, llm_caller=(
+                        lambda text, prompt: model_caller(layer, text, prompt, text)[0]
+                    ))
                 else:
                     result = resolve(question, conn, as_of)
                 citation = result.get("citation", {})
@@ -210,7 +243,7 @@ def _route_query(response: dict, routes: list, as_of: str, agent_enabled: bool, 
                     break
             if response["route_layer"] == L0:
                 layer_start = time.perf_counter()
-                response.update(_run_l0(question, conn, violations))
+                response.update(_run_l0(question, conn, violations, model_caller))
                 retry_reason = response.pop("_retry_reason", None)
                 trace.append({
                     "layer": L0,

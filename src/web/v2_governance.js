@@ -1485,17 +1485,36 @@
       return;
     }
     const period = rules.data_period ?? {};
+    const policy = rules.clarification_policy ?? {};
+    const metrics = catalog();
+    const conflicts = Object.entries(metrics.conflict_groups ?? {});
+    const domains = (state.data.ontology_graph?.domains ?? []).map(domain => domain.name).filter(Boolean).join('、')
+      || (metrics.domains ?? []).join('、');
+    const asOf = state.data.business_period?.[policy.relative_time_anchor] ?? '—';
     viewPanel('v2 护栏与澄清规则', '查阅 v2 问数的前置拒答与业务澄清规则。', `
       <div class="gov-chips">${(rules.sensitive_columns ?? []).map(name => tag(name, 'sensitive')).join('')}</div>
       <h4>前置拒答规则</h4>
       ${table(['规则', '提示', '配置'], (rules.security_rules ?? []).map(rule => [
-        esc(rule.name), esc(rule.answer_text?.replace('{start}', period.start ?? '').replace('{end}', period.end ?? '')),
+        esc(rule.name), esc(rule.answer_text?.replace('{start}', period.start ?? '').replace('{end}', period.end ?? '')
+          .replace('{domains}', domains)),
         sqlDetails('查看配置', JSON.stringify(rule, null, 2))
       ]))}
-      <h4>需要用户澄清的业务口径</h4>
-      ${table(['歧义', '澄清问题', '配置'], (rules.clarification_rules ?? []).map(rule => [
-        esc(rule.name), (rule.dimensions ?? []).map(dimension => esc(dimension.question)).join('<br>'),
-        sqlDetails('查看配置', JSON.stringify(rule, null, 2))
+      <h4>澄清策略</h4>
+      <div class="gov-chips">${tag(policy.mode === 'metadata_driven' ? '元数据驱动' : policy.mode ?? '—')}
+        ${tag(`相对时间观测日 ${asOf}`)}</div>
+      <p>指标叫法存在多种口径时，按指标目录提供选项。跨业务环节的时间归属按本体映射确认。</p>
+      <h4>默认指标口径</h4>
+      ${table(['问题中的叫法', '默认指标', '计算口径', '默认时间字段'],
+        Object.entries(policy.default_metric_aliases ?? {}).map(([alias, id]) => {
+          const metric = byMetric().get(id);
+          return [esc(alias), esc(metric?.name ?? id), esc(metric?.business_definition),
+            esc(metric?.default_time_field)];
+        }))}
+      <h4>冲突口径组（${conflicts.length}）</h4>
+      ${table(['口径差异', '指标与部门视角'], conflicts.map(([id, description]) => [
+        esc(description),
+        metrics.metrics.filter(metric => metric.conflict_group === id)
+          .map(metric => `${esc(metric.name)} · ${esc(metric.department_owner)}`).join('<br>')
       ]))}`);
   }
 
