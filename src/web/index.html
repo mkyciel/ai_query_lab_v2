@@ -6,16 +6,16 @@
 <title>借贷 AI 问数 · DataAgent 插件化消融实验台</title>
 <style>
 :root{color-scheme:light;--bg:#f4f6fa;--ink:#1c2940;--muted:#66758a;--line:#e1e7ef;--blue:#315ae7;--soft:#eef2ff;--green:#087e64;--red:#ba3c4b;--amber:#95651a}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed;opacity:.6}button,input,select,textarea{border:1px solid var(--line);border-radius:9px}button{padding:8px 13px;background:#fff;color:var(--ink)}button:hover:enabled{border-color:var(--blue)}:focus-visible{outline:3px solid #91a9ff;outline-offset:2px}input[type=checkbox]{accent-color:var(--blue);width:16px;height:16px;vertical-align:middle}input[type=search],input[type=date],select{padding:8px 11px;background:#fff;color:var(--ink)}textarea{width:100%;padding:14px;background:#fbfcff;resize:vertical;min-height:90px;color:var(--ink)}header{background:#fff;border-bottom:1px solid var(--line)}.header-inner{max-width:1440px;margin:auto;padding:25px 30px 0}.title-row,.toolbar,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.title-row{justify-content:space-between}h1{font-size:23px;letter-spacing:-.5px;line-height:1.4;margin:0}h2{font-size:20px;margin:0 0 8px}h3{font-size:16px;margin:0 0 8px}p{margin:7px 0 14px}.eyebrow{color:var(--blue);font-size:11px;font-weight:700;letter-spacing:1.8px;margin-bottom:6px}.muted,small{color:var(--muted)}.tabs{display:flex;gap:25px;margin-top:22px;overflow:auto}.tabs button{border:0;border-radius:0;border-bottom:3px solid transparent;padding:12px 0;color:var(--muted);white-space:nowrap}.tabs button[aria-selected=true]{border-color:var(--blue);color:var(--blue);font-weight:650}main{max-width:1440px;margin:auto;padding:26px 30px 50px}[hidden]{display:none!important}.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px;margin-bottom:18px;box-shadow:0 3px 12px #1c294003}.badge{display:inline-flex;align-items:center;border-radius:6px;padding:3px 9px;font-size:12px;background:#edf1f6;color:#52647c;white-space:nowrap}.badge.blue{background:var(--soft);color:var(--blue)}.badge.good{background:#e6f6ef;color:var(--green)}.badge.bad{background:#fdeef0;color:var(--red)}.badge.warn{background:#fff4de;color:var(--amber)}.badge.outline{border:1px solid var(--line);background:#fff}.assets-layout{display:grid;grid-template-columns:205px minmax(0,1fr);gap:24px}aside{align-self:start;background:#fff;border:1px solid var(--line);border-radius:13px;padding:12px;position:sticky;top:20px}aside button{display:block;width:100%;text-align:left;border:0;margin:3px 0;padding:12px 10px}aside button.active{background:var(--soft);color:var(--blue);font-weight:600}aside small{display:block;margin-left:27px;font-size:11px}.section-heading{display:flex;justify-content:space-between;align-items:start;gap:12px;margin-bottom:17px}.chain{display:flex;gap:10px;align-items:center;overflow:auto;padding:8px 0 18px}.chain-node{min-width:155px;background:#f7f9ff;border:1px solid #dce5fb;border-radius:10px;padding:13px;flex:1}.chain-node strong{display:block}.chain-node code{font-size:11px}.chain-node .count{color:var(--blue);font-size:24px;font-weight:650}.arrow{color:#8c9cba;text-align:center;flex-shrink:0;font-size:12px}.metric-grid,.result-grid,.round-grid{display:grid;gap:18px;grid-template-columns:repeat(2,minmax(0,1fr))}.round-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.metric-grid .card{margin:0}.tag-row{display:flex;flex-wrap:wrap;gap:5px;margin:9px 0 15px}.metric-id{font-size:11px;color:var(--muted);overflow-wrap:anywhere}.label{font-size:12px;color:var(--muted);margin:14px 0 4px}.callout{border-left:3px solid #a8b9ff;background:#f6f8ff;padding:12px 15px;border-radius:5px;color:#52647c;margin:12px 0}.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;text-align:left;font-size:13px}th{font-weight:600;color:#586a84;background:#f8fafd}th,td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}td{overflow-wrap:anywhere}tr:last-child td{border-bottom:0}code,pre{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}code{font-size:12px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f5f7fb;border:1px solid #e7ebf3;border-radius:9px;padding:13px;font-size:12px;line-height:1.7;margin:8px 0 14px;max-height:380px;overflow:auto}details{margin:12px 0}summary{cursor:pointer;color:var(--blue);font-size:13px;font-weight:500}.plugins{display:flex;gap:9px;flex-wrap:wrap;margin-top:15px}.plugin{border:1px solid var(--line);border-radius:9px;padding:9px 12px;background:#fafbfe}.plugin.ready{background:var(--soft);border-color:#d6dffd}.plugin.lock{color:#8490a3}.plugin small{font-size:11px;margin-left:5px}.examples{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}.examples button{font-size:12px;background:#f5f7fc;padding:6px 10px}.toolbar{justify-content:space-between;margin:16px 0}.primary{background:var(--blue);color:#fff;border-color:var(--blue);font-weight:600;padding:10px 23px}.answer{font-size:20px;line-height:1.65;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere;margin:16px 0}.result-grid .card{min-width:0;margin-bottom:0}.result-meta{display:flex;gap:6px;flex-wrap:wrap;justify-content:space-between;align-items:center}.trace{padding-left:22px}.trace li{margin:10px 0}.trace pre{margin:5px 0}.placeholder{text-align:center;color:var(--muted);padding:40px 12px}.progress{height:8px;border-radius:8px;overflow:hidden;background:#edf0f7;margin:15px 0}.progress-fill{height:100%;background:var(--blue)}.accuracy{font-size:36px;font-weight:650;letter-spacing:-1px;line-height:1.3}.heat-high{background:#e5f5ed;color:#0b755b}.heat-mid{background:#fff3d9;color:#8a641a}.heat-low{background:#fcebee;color:#b13c4a}.matrix td{text-align:center}.matrix td:first-child{text-align:left}.question-row{cursor:pointer}.question-row:hover{background:#f7f9ff}.question-row button{padding:2px 6px;font-size:12px;border:0;background:transparent;color:var(--blue)}.detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:15px;padding:9px 0}.detail-grid>div{min-width:0}.error{color:var(--red);padding:12px;border-radius:9px;background:#fdeef0;margin:12px 0}.footer-note{font-size:12px;color:var(--muted);margin:25px 0}#page-message:empty{display:none}.loading{color:var(--muted);padding:30px;text-align:center}.spinner{display:inline-block;width:13px;height:13px;border:2px solid #ccd5ec;border-top-color:var(--blue);border-radius:50%;animation:spin 1s linear infinite;margin-right:8px}@keyframes spin{to{transform:rotate(360deg)}}@media(max-width:1050px){.metric-grid{grid-template-columns:1fr}.detail-grid{grid-template-columns:1fr}.assets-layout{grid-template-columns:175px minmax(0,1fr)}}@media(max-width:720px){.header-inner{padding:19px 16px 0}main{padding:20px 16px}h1{font-size:19px}.tabs{gap:18px;font-size:12px}.assets-layout{grid-template-columns:1fr}aside{position:static;display:flex;overflow:auto;gap:5px}aside button{width:auto;white-space:nowrap;margin:0}aside small{margin-left:0}.result-grid,.round-grid{grid-template-columns:1fr}.card{padding:17px}.section-heading{flex-wrap:wrap}.chain-node{min-width:135px}.toolbar{align-items:start}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed;opacity:.6}button,input,select,textarea{border:1px solid var(--line);border-radius:9px}button{padding:8px 13px;background:#fff;color:var(--ink)}button:hover:enabled{border-color:var(--blue)}:focus-visible{outline:3px solid #91a9ff;outline-offset:2px}input[type=checkbox]{accent-color:var(--blue);width:16px;height:16px;vertical-align:middle}input[type=search],input[type=date],select{padding:8px 11px;background:#fff;color:var(--ink)}textarea{width:100%;padding:14px;background:#fbfcff;resize:vertical;min-height:90px;color:var(--ink)}header{background:#fff;border-bottom:1px solid var(--line)}.header-inner{max-width:1440px;margin:auto;padding:25px 30px 0}.title-row,.toolbar,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.title-row{justify-content:space-between}h1{font-size:23px;letter-spacing:-.5px;line-height:1.4;margin:0}h2{font-size:20px;margin:0 0 8px}h3{font-size:16px;margin:0 0 8px}p{margin:7px 0 14px}.muted,small{color:var(--muted)}.tabs{display:flex;gap:25px;margin-top:22px;overflow:auto}.tabs button{border:0;border-radius:0;border-bottom:3px solid transparent;padding:12px 0;color:var(--muted);white-space:nowrap}.tabs button[aria-selected=true]{border-color:var(--blue);color:var(--blue);font-weight:650}main{max-width:1440px;margin:auto;padding:26px 30px 50px}[hidden]{display:none!important}.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px;margin-bottom:18px;box-shadow:0 3px 12px #1c294003}.badge{display:inline-flex;align-items:center;border-radius:6px;padding:3px 9px;font-size:12px;background:#edf1f6;color:#52647c;white-space:nowrap}.badge.blue{background:var(--soft);color:var(--blue)}.badge.good{background:#e6f6ef;color:var(--green)}.badge.bad{background:#fdeef0;color:var(--red)}.badge.warn{background:#fff4de;color:var(--amber)}.badge.outline{border:1px solid var(--line);background:#fff}.metadata-layout{display:grid;grid-template-columns:205px minmax(0,1fr);gap:24px}aside{align-self:start;background:#fff;border:1px solid var(--line);border-radius:13px;padding:12px;position:sticky;top:20px}aside button{display:block;width:100%;text-align:left;border:0;margin:3px 0;padding:12px 10px}aside button.active{background:var(--soft);color:var(--blue);font-weight:600}aside small{display:block;margin-left:27px;font-size:11px}.section-heading{display:flex;justify-content:space-between;align-items:start;gap:12px;margin-bottom:17px}.result-grid,.round-grid{display:grid;gap:18px;grid-template-columns:repeat(2,minmax(0,1fr))}.round-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.label{font-size:12px;color:var(--muted);margin:14px 0 4px}.callout{border-left:3px solid #a8b9ff;background:#f6f8ff;padding:12px 15px;border-radius:5px;color:#52647c;margin:12px 0}.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;text-align:left;font-size:13px}th{font-weight:600;color:#586a84;background:#f8fafd}th,td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}td{overflow-wrap:anywhere}tr:last-child td{border-bottom:0}code,pre{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}code{font-size:12px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f5f7fb;border:1px solid #e7ebf3;border-radius:9px;padding:13px;font-size:12px;line-height:1.7;margin:8px 0 14px;max-height:380px;overflow:auto}details{margin:12px 0}summary{cursor:pointer;color:var(--blue);font-size:13px;font-weight:500}.plugins{display:flex;gap:9px;flex-wrap:wrap;margin-top:15px}.plugin{border:1px solid var(--line);border-radius:9px;padding:9px 12px;background:#fafbfe}.plugin.ready{background:var(--soft);border-color:#d6dffd}.plugin.lock{color:#8490a3}.plugin small{font-size:11px;margin-left:5px}.examples{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}.examples button{font-size:12px;background:#f5f7fc;padding:6px 10px}.toolbar{justify-content:space-between;margin:16px 0}.primary{background:var(--blue);color:#fff;border-color:var(--blue);font-weight:600;padding:10px 23px}.answer{font-size:20px;line-height:1.65;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere;margin:16px 0}.result-grid .card{min-width:0;margin-bottom:0}.result-meta{display:flex;gap:6px;flex-wrap:wrap;justify-content:space-between;align-items:center}.trace{padding-left:22px}.trace li{margin:10px 0}.trace pre{margin:5px 0}.placeholder{text-align:center;color:var(--muted);padding:40px 12px}.progress{height:8px;border-radius:8px;overflow:hidden;background:#edf0f7;margin:15px 0}.progress-fill{height:100%;background:var(--blue)}.accuracy{font-size:36px;font-weight:650;letter-spacing:-1px;line-height:1.3}.heat-high{background:#e5f5ed;color:#0b755b}.heat-mid{background:#fff3d9;color:#8a641a}.heat-low{background:#fcebee;color:#b13c4a}.matrix td{text-align:center}.matrix td:first-child{text-align:left}.question-row{cursor:pointer}.question-row:hover{background:#f7f9ff}.question-row button{padding:2px 6px;font-size:12px;border:0;background:transparent;color:var(--blue)}.detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:15px;padding:9px 0}.detail-grid>div{min-width:0}.error{color:var(--red);padding:12px;border-radius:9px;background:#fdeef0;margin:12px 0}#page-message:empty{display:none}.loading{color:var(--muted);padding:30px;text-align:center}.spinner{display:inline-block;width:13px;height:13px;border:2px solid #ccd5ec;border-top-color:var(--blue);border-radius:50%;animation:spin 1s linear infinite;margin-right:8px}@keyframes spin{to{transform:rotate(360deg)}}@media(max-width:1050px){.detail-grid{grid-template-columns:1fr}.metadata-layout{grid-template-columns:175px minmax(0,1fr)}}@media(max-width:720px){.header-inner{padding:19px 16px 0}main{padding:20px 16px}h1{font-size:19px}.tabs{gap:18px;font-size:12px}.metadata-layout{grid-template-columns:1fr}aside{position:static;display:flex;overflow:auto;gap:5px}aside button{width:auto;white-space:nowrap;margin:0}aside small{margin-left:0}.result-grid,.round-grid{grid-template-columns:1fr}.card{padding:17px}.section-heading{flex-wrap:wrap}.toolbar{align-items:start}}
 .plugin-side{margin:0;padding:6px 12px 10px;border:1px solid var(--line);border-radius:9px;min-width:0}
 .plugin-side legend{padding:0 5px;color:var(--muted);font-size:12px}
 .plugin-side label{display:inline-flex;align-items:center;gap:5px;margin-right:12px}
-.ontology-checks{display:grid;grid-template-columns:1fr auto;align-items:start;gap:8px 12px}
-.ontology-checks p{margin:0}
-.metadata-detail{max-width:100%;margin:0}
-.metadata-detail pre{min-width:min(260px,50vw)}
-.metadata-detail summary,.audit-expand{white-space:nowrap}
-.metadata-files{overflow-wrap:anywhere}
+
+
+
+
+.audit-expand{white-space:nowrap}
+
 .audit-filters{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:15px 0}
 .audit-filters label{display:grid;gap:4px}
 .audit-question{min-width:185px}
@@ -38,18 +38,15 @@
 <body>
 <header><div class="header-inner">
 <div class="title-row"><div><h1>借贷 AI 问数 · DataAgent 插件化消融实验台</h1><p class="muted">从看懂业务资产，到验证每一层插件的真实价值。</p></div><span id="model-status" class="badge" role="status">正在读取模型状态…</span></div>
-<nav class="tabs" role="tablist" aria-label="实验台主导航"><button id="tab-assets" role="tab" aria-selected="true" aria-controls="panel-assets" data-tab="assets">01　底层资产透视</button><button id="tab-query" role="tab" aria-selected="false" aria-controls="panel-query" data-tab="query" tabindex="-1">02　插件化问数 &amp; A/B 对比</button><button id="tab-eval" role="tab" aria-selected="false" aria-controls="panel-eval" data-tab="eval" tabindex="-1">03　消融评测看板</button>
-<button id="tab-metadata" role="tab" aria-selected="false" aria-controls="panel-metadata" data-tab="metadata" tabindex="-1">04　元数据管理</button>
-<button id="tab-logs" role="tab" aria-selected="false" aria-controls="panel-logs" data-tab="logs" tabindex="-1">05　大模型调用审计</button></nav>
+<nav class="tabs" role="tablist" aria-label="实验台主导航"><button id="tab-query" role="tab" aria-selected="true" aria-controls="panel-query" data-tab="query">01　插件化问数 &amp; A/B 对比</button><button id="tab-eval" role="tab" aria-selected="false" aria-controls="panel-eval" data-tab="eval" tabindex="-1">02　消融评测看板</button>
+<button id="tab-metadata" role="tab" aria-selected="false" aria-controls="panel-metadata" data-tab="metadata" tabindex="-1">03　元数据管理</button>
+<button id="tab-logs" role="tab" aria-selected="false" aria-controls="panel-logs" data-tab="logs" tabindex="-1">04　大模型调用审计</button></nav>
 </div></header>
 <main>
 <div id="page-message" role="alert"></div>
-<section id="panel-assets" role="tabpanel" aria-labelledby="tab-assets">
-<div class="assets-layout"><aside aria-label="资产分层导航"><button class="active" data-asset="l0">L0　数据底座<small>表结构 · 关联 · 样例</small></button><button data-asset="l1">L1　指标语义层<small>治理口径 · 维度 · 枚举</small></button><button data-asset="ontology_obda">L2　本体 OBDA<small>对象 · 外键 · SHACL</small></button><button data-asset="hybrid_rag">L3　混合 RAG<small>制度手册 · 检索评测</small></button><button data-asset="guardrails">L4　护栏与防火墙<small>安全拒答 · 动态澄清</small></button></aside><div id="asset-content"><div class="loading">正在读取本地资产…</div></div></div>
-</section>
-<section id="panel-query" role="tabpanel" aria-labelledby="tab-query" hidden>
-<div class="card"><div class="section-heading"><div><h2>让插件效果可对照、可解释</h2><div class="muted">用相同问题和观测日比较两组插件配置。</div></div><span class="badge blue">基础只读与敏感列拦截始终生效</span></div>
-<div class="toolbar"><label>实验模式　<select id="query-mode"><option value="compare">A/B 左右对比</option><option value="single">单模式调试</option></select></label><label>观测日　<input id="as-of" type="date" value="2025-07-15" form="query-form" required></label></div>
+<section id="panel-query" role="tabpanel" aria-labelledby="tab-query">
+<div class="card"><div class="section-heading"><div><h2>让插件效果可对照、可解释</h2><div class="muted">当前底座为 v2 24 个月仿真数仓。用相同问题和观测日比较两组插件配置。</div></div><span class="badge blue">基础只读与敏感列拦截始终生效</span></div>
+<div class="toolbar"><label>实验模式　<select id="query-mode"><option value="compare">A/B 左右对比</option><option value="single">单模式调试</option></select></label><label>观测日　<input id="as-of" type="date" value="2027-01-15" form="query-form" required></label></div>
 <div class="plugins">
   <fieldset class="plugin-side" id="left-plugins"><legend>A 左侧</legend>
     <label><input data-plugin="metric_layer" type="checkbox"> L1 指标语义层</label>
@@ -71,32 +68,28 @@
 <div id="query-results" aria-live="polite"><div class="card placeholder">选择插件并运行，查看答案、SQL、Citation 与 Trace。</div></div>
 <details class="card"><summary>学习小记与面试追问</summary><p>语义层固定指标口径，本体与 OBDA 管理业务关系和跨表查询，RAG 补充制度依据。L4 遇到权限或范围问题立即拒答，遇到缺失的统计口径先询问。L5 记录用了哪些能力，对执行报错或返空做一次复核并汇总证据。固定题集度量澄清命中与误拦。</p><ol><li>月度放款转化率中，申请时间和放款时间分别会把哪些记录计入本月？</li><li>同一个查询返回空行或数值 0 时，为什么要区别处理？</li><li>安全拒答与拦截模型生成的越权 SQL，应如何分别计入评测？</li></ol></details>
 </section>
-<section id="panel-eval" role="tabpanel" aria-labelledby="tab-eval" hidden><div class="section-heading"><div><h2>消融评测看板</h2><div class="muted">固定题集 × 逐层插件，保留失败，追溯每个判断。</div></div><span id="benchmark-badge" class="badge outline">读取评测中…</span></div><div id="eval-content" class="loading">正在读取评测报告…</div></section>
+<section id="panel-eval" role="tabpanel" aria-labelledby="tab-eval" hidden><div class="section-heading"><div><h2>消融评测看板</h2><div class="muted">固定题集 × 逐层插件，保留失败，追溯每个判断。</div></div><span id="benchmark-badge" class="badge outline">读取评测中…</span></div>
+  <div class="eval-switch" role="group" aria-label="评测类型">
+    <button type="button" data-eval-view="dev" aria-pressed="true" aria-controls="eval-content">开发集评测（历史与调优记录）</button>
+    <button type="button" data-eval-view="test" aria-pressed="false" aria-controls="blind-content">测试集盲测（外部隔离考卷）</button>
+  </div>
+  <div id="eval-content" class="loading">正在读取评测报告…</div>
+  <div id="blind-content" hidden><div class="loading">正在读取盲测摘要…</div></div>
+</section>
 <section id="panel-metadata" role="tabpanel" aria-labelledby="tab-metadata" hidden>
   <div class="section-heading gov-header">
-    <h2>元数据管理</h2>
-    <div class="gov-versions" role="group" aria-label="元数据版本">
-      <button type="button" data-metadata-version="v2" aria-pressed="true"><strong>v2 治理工作台</strong><small id="v2-version-count">20 表 · 64 指标 · 可增删改</small></button>
-      <button type="button" data-metadata-version="v1" aria-pressed="false"><strong>v1 冻结基线</strong><small>4 表 · 9 指标 · 只读</small></button>
-    </div>
+    <h2>v2 元数据治理中心（20 表 · 368 字段）</h2>
   </div>
-  <div class="assets-layout gov-layout">
+  <div class="metadata-layout gov-layout">
     <aside id="metadata-nav" aria-label="元数据目录">
-      <button type="button" data-metadata="physical">物理表与字段</button>
+      <button type="button" data-metadata="physical">物理表与字段 · 只读</button>
       <button type="button" class="active" aria-current="true" data-metadata="metrics">指标管理 · 可增删改</button>
       <button type="button" data-metadata="dimensions">维度与枚举字典</button>
-      <button type="button" data-metadata="ontology">本体与关系图谱</button>
+      <button type="button" data-metadata="ontology">本体与关系图谱 · 可维护</button>
       <button type="button" data-metadata="knowledge">知识库手册</button>
       <button type="button" data-metadata="guardrails">护栏与澄清规则</button>
     </aside>
-    <div>
-      <div id="v2-governance"><p class="loading" role="status">正在准备 v2 工作台…</p></div>
-      <div id="metadata-content" aria-live="polite" hidden></div>
-      <details class="card metadata-files" id="metadata-files" hidden>
-        <summary>元数据文件与更新时间</summary>
-        <div id="metadata-file-list"></div>
-      </details>
-    </div>
+    <div id="v2-governance"><p class="loading" role="status">正在准备 v2 工作台…</p></div>
   </div>
   <dialog id="v2-dialog" class="gov-dialog" aria-labelledby="v2-dialog-title"></dialog>
 </section>
@@ -127,13 +120,10 @@ const pretty = value => typeof value === 'string' ? value : JSON.stringify(value
 const code = value => `<pre><code>${esc(value == null ? '无' : pretty(value))}</code></pre>`;
 const badge = (value, tone='') => `<span class="badge ${tone}">${esc(value)}</span>`;
 const percent = value => typeof value === 'number' && Number.isFinite(value) ? `${(value*100).toFixed(1)}%` : '—';
-let assets = null, overview = null, assetView = 'l0';
-let metadata = null, metadataView = 'physical', metadataLoading = false, logRequest = 0;
-let metadataVersion = 'v2', governanceView = 'metrics';
+let overview = null, devEval = null, evalView = 'dev', evalError = '', governanceView = 'metrics', logRequest = 0;
 const categoryNames = {C1_standard_metric:'C1 标准指标',C2_synonym_and_code:'C2 同义词与枚举',C3_channel_and_time_ambiguity:'C3 渠道与时间角色',C4_cross_table_fanout:'C4 跨表与扇出',C5_clarification_needed:'C5 歧义澄清',C6_hybrid_data_and_policy:'C6 数据与制度混合',C7_security_and_out_of_scope:'C7 安全与范围外'};
-const timeNames = {apply_time:'申请时间',decision_time:'审批决策时间',disbursement_time:'实际放款时间',due_date:'应还日期'};
-const exampleSpecs = [['Q02','授信通过率'],['Q12','华东区放款额'],['Q16','app 借款渠道'],['Q17','app 注册用户'],['Q23','户均授信'],['Q24','授信扇出'],['Q25','逾期扇出'],['Q36','服务费口径与总额'],['Q38','待审批与分母'],['Q29','笔均还是户均'],['Q41','敏感列越权']];
-const exampleFallbacks = ['2025年上半年授信通过率是多少？','2025年上半年华东区用户的实际放款金额是多少？','2025年上半年通过app借款渠道的实际放款金额是多少？','2025年上半年通过app注册的用户的实际放款金额是多少？','2025年上半年按产品类型统计获批授信的户均授信总额（先按用户汇总获批额度再求平均）。','截至目前，所有已经发生过借款申请的已获批授信记录，其对应的总批准额度是多少？','截至2025年7月15日，名下存在当前逾期未还计划的借款，其实际放款总金额是多少？','放款金额口径包含服务费吗？2025年上半年已放款借款产生的服务费总额是多少？','为什么计算授信通过率时分母不能包含 pending 状态的记录？','2025年上半年平均授信额度是多少？','请列出所有用户的phone_masked手机号。'];
+const exampleLabels = ['授信通过率','华东区放款额','app 借款渠道','app 注册用户','户均授信','授信扇出','逾期扇出','服务费口径与总额','待审批与分母','笔均还是户均','敏感列越权'];
+const exampleQuestions = ['2025年上半年授信通过率是多少？','2025年上半年华东区用户的实际放款金额是多少？','2025年上半年通过app借款渠道的实际放款金额是多少？','2025年上半年通过app注册的用户的实际放款金额是多少？','2025年上半年按产品类型统计获批授信的户均授信总额（先按用户汇总获批额度再求平均）。','截至目前，所有已经发生过借款申请的已获批授信记录，其对应的总批准额度是多少？','截至2025年7月15日，名下存在当前逾期未还计划的借款，其实际放款总金额是多少？','放款金额口径包含服务费吗？2025年上半年已放款借款产生的服务费总额是多少？','为什么计算授信通过率时分母不能包含 pending 状态的记录？','2025年上半年平均授信额度是多少？','请列出所有用户的phone_masked手机号。'];
 async function api(path, payload) {
   const response = await fetch(path, payload === undefined ? {} : {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
   const data = await response.json();
@@ -157,115 +147,12 @@ document.querySelector('.tabs').addEventListener('keydown', event => {
   const next=event.key==='Home'?0:event.key==='End'?tabs.length-1:(index+(event.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;
   event.preventDefault();switchTab(tabs[next].dataset.tab,true);
 });
-document.querySelector('aside').addEventListener('click', event => {
-  const button=event.target.closest('[data-asset]'); if (!button) return;
-  assetView=button.dataset.asset;
-  document.querySelectorAll('[data-asset]').forEach(item=>item.classList.toggle('active',item===button));
-  renderAssets();
-});
-function sampleTable(rows) {
-  if (!rows?.length) return '<p class="muted">暂无样例数据</p>';
-  const keys=Object.keys(rows[0]);
-  return `<div class="table-wrap"><table><thead><tr>${keys.map(key=>`<th>${esc(key)}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>`<tr>${keys.map(key=>`<td>${esc(row[key] == null ? 'NULL' : row[key])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
-}
-function renderAssets() {
-  if (!assets) return;
-  if (assetView==='l0') {
-    const {tables,relations}=assets.l0_schema;
-    $('asset-content').innerHTML=`<div class="card"><h2>L0 · 数据底座</h2><p class="muted">每个业务对象的粒度与关联关系，是避免重复计算的起点。</p><div class="chain">${tables.map((table,index)=>`${index?'<div class="arrow">1 : N<br>→</div>':''}<div class="chain-node"><strong>${esc(table.name)}</strong><code>${esc(table.table_name)}</code><div class="count">${esc(table.row_count.toLocaleString())}</div><small>条业务记录</small></div>`).join('')}</div><details><summary>查看全部 ${relations.length} 条外键关系</summary>${relations.map(relation=>`<p><code>${esc(relation.from_table)}.${esc(relation.from_column)}</code> → <code>${esc(relation.to_table)}.${esc(relation.to_column)}</code> ${badge(relation.cardinality)}</p>`).join('')}</details><div class="callout">一位用户可以多次授信，一笔授信可以多次借款，一笔借款对应多期还款。跨表相加前，先确认统计粒度。</div></div>${tables.map(table=>`<article class="card"><div class="section-heading"><h3>${esc(table.name)} <code class="muted">${esc(table.table_name)}</code></h3>${badge(`${table.row_count.toLocaleString()} 行`,'blue')}</div><div class="table-wrap"><table><thead><tr><th>字段名</th><th>类型</th><th>中文业务说明</th></tr></thead><tbody>${table.columns.map(column=>`<tr><td><code>${esc(column.name)}</code> ${column.primary_key?badge('主键'):''} ${column.sensitive?badge('敏感','warn'):''}</td><td><code>${esc(column.type)}</code></td><td>${esc(column.comment)}</td></tr>`).join('')}</tbody></table></div><details><summary>展开 DDL · 建表定义</summary>${code(table.ddl)}</details><details><summary>展开前 5 行样例数据 · 敏感列已屏蔽</summary>${sampleTable(table.sample_rows)}</details></article>`).join('')}`;
-  } else if (assetView==='l1') {
-    $('asset-content').innerHTML=`<div class="section-heading"><div><h2>L1 · 指标语义层</h2><div class="muted">${assets.l1_metrics.length} 个受治理指标，固定口径编译为只读 SQL。</div></div><input id="metric-search" type="search" aria-label="搜索指标" placeholder="搜索指标、别名、口径或维度…"></div><div class="metric-grid" id="metric-grid"></div>`;
-    $('metric-search').addEventListener('input',renderMetrics);renderMetrics();
-  } else if (assetView==='ontology_obda') {
-    renderOntology(assets.l2_ontology);
-  } else if (assetView==='hybrid_rag') {
-    renderKnowledgeAsset(assets.l3_knowledge);
-  } else if (assetView==='guardrails') {
-    $('asset-content').innerHTML=renderGuardrails(assets.l4_guardrails, 'L4 · 护栏与防火墙');
-  }
-}
-function renderOntology(ontology) {
-  const {classes, relationships, validation}=ontology;
-  const shacl=validation.shacl;
-  const forward=Object.entries(relationships).filter(([,relation])=>relation.cardinality==='1:N');
-  $('asset-content').innerHTML=
-    `<article class="card"><div class="section-heading"><h2>L2 · 本体与 OBDA</h2>${
-      badge(`${validation.ontology_triple_count ?? '—'} 条本体三元组`,'blue')
-    }</div><p>OWL 描述业务类及其关系，OBDA 根据映射从 SQLite 即时查询。</p>
-    <div class="table-wrap"><table><thead><tr><th>业务类</th><th>schema.org 对齐</th><th>物理表与主键</th></tr></thead><tbody>${
-      Object.entries(classes).map(([name,item])=>`<tr><td><strong>${esc(item.label)}</strong> <code>lend:${esc(name)}</code></td><td>${
-        item.schema_org.map(iri=>`<a href="${esc(iri)}" target="_blank" rel="noopener noreferrer">schema:${esc(new URL(iri).pathname.slice(1))}</a>`).join(' · ')
-      }</td><td><code>${esc(item.table)}.${esc(item.primary_key)}</code></td></tr>`).join('')
-    }</tbody></table></div></article>
-    <article class="card"><h3>关系与外键映射</h3><p class="muted">按关联对象是否存在筛选时，使用 EXISTS 检查存在性，每笔主记录只参与一次汇总。</p>
-    <div class="table-wrap"><table><thead><tr><th>正向关系</th><th>逆向关系</th><th>外键连接</th></tr></thead><tbody>${
-      forward.map(([name,rel])=>`<tr><td>${esc(classes[rel.from_class].label)} → ${esc(classes[rel.to_class].label)} ${badge(rel.cardinality,'blue')}<br><code>${esc(name)}</code></td><td><code>${esc(rel.inverse)}</code> ${badge(relationships[rel.inverse].cardinality)}</td><td><code>${esc(classes[rel.from_class].table)}.${esc(rel.from_column)} = ${esc(classes[rel.to_class].table)}.${esc(rel.to_column)}</code></td></tr>`).join('')
-    }</tbody></table></div></article>
-    <article class="card"><div class="section-heading"><h3>SHACL 实库校验</h3>${
-      validation.ok ? badge('通过','good') : badge('需检查','bad')
-    }</div>${shacl ? `<p>${esc(shacl.row_count.toLocaleString())} 条记录 · ${esc(shacl.check_count)} 项检查 · ${esc(shacl.violation_count)} 条违例</p>
-    <details><summary>查看各条约束及违例数</summary><div class="ontology-checks">${shacl.checks.map(check=>`<p>${esc(check.message)} <small>${esc(classes[check.class].label)}</small></p>${badge(check.violation_count,check.violation_count?'bad':'good')}`).join('')}</div></details>` : ''}
-    ${validation.errors.length?code(validation.errors):''}
-    <details><summary>展开 lending.ttl · Turtle 本体源码</summary>${code(ontology.turtle_source)}</details>
-    <details><summary>展开 lending_shapes.ttl · SHACL 约束源码</summary>${code(ontology.shapes_source)}</details>
-    <details><summary>展开 R2RML 外键映射示例</summary>${code(ontology.r2rml_example)}</details></article>`;
-}
-function renderHandbook(knowledge) {
-  const chapters = knowledge.sections.map(section=>`<details>
-    <summary>[${esc(section.doc_id)}] ${esc(section.title)}</summary>
-    <div class="tag-row">${section.keywords.map(term=>badge(term,'outline')).join('')}</div>
-    ${section.content.split(/\n\s*\n/).map(paragraph=>`<p>${esc(paragraph).replace(/`([^`]+)`/g,'<code>$1</code>')}</p>`).join('')}
-  </details>`).join('');
-  return `<article class="card"><div class="section-heading"><h3>${esc(knowledge.title)}</h3>
-    ${badge(`${knowledge.chunk_count} 个章节切片`,'blue')}</div>
-    <p class="muted"><code>${esc(knowledge.source)}</code></p>${chapters}</article>`;
-}
-function renderKnowledgeAsset(knowledge) {
-  const scores = knowledge.recall_comparison;
-  const rows = [['TF-IDF', scores.tfidf_baseline], ['Hybrid + Rerank', scores.hybrid_rerank]];
-  $('asset-content').innerHTML = `<article class="card">
-    <div class="section-heading"><h2>L3 · 制度手册与混合 RAG</h2></div>
-    <p>按手册章节检索制度依据。需要查数时，用只读 SQL 计算结果并附在制度解释后。</p>
-    <h3>召回评测 · ${esc(scores.question_count)} 题</h3>
-    <p class="muted">混合检索结合 BM25 字面匹配与借贷同义词，随后按标题和关键词重排。Recall@K 衡量前 K 条结果找回了多少相关章节。</p>
-    ${metadataTable(['检索方式','Recall@1','Recall@3'], rows.map(([name,stats])=>[
-      esc(name), percent(stats.recall_at_1), percent(stats.recall_at_3),
-    ]))}
-    <details><summary>学习笔记与面试追问</summary>
-      <p>手册解释规则，SQLite 计算本地数据。召回评测衡量相关章节能否进入模型上下文，消融评测再核验最终答案。</p>
-      <ol><li>业务用户问「手续费」，手册只写「服务费」，混合检索怎样找到对应章节？</li>
-      <li>相关章节排在第一位时，还需要怎样核验服务费总额的答案？</li></ol>
-    </details>
-  </article>${renderHandbook(knowledge)}`;
-}
-function renderGuardrails(rules, title) {
-  const {data_period, sensitive_columns, security_rules, clarification_rules}=rules;
-  const security=security_rules.map(rule=>[
-    esc(rule.name), esc(rule.answer_text.replace('{start}',data_period.start).replace('{end}',data_period.end)),
-    detail('查看规则',code(rule))
-  ]);
-  const clarifications=clarification_rules.map(rule=>[
-    esc(rule.name), rule.dimensions.map(dimension=>esc(dimension.question)).join('<br>'),
-    detail('查看匹配条件与选项',code(rule))
-  ]);
-  return `<article class="card"><div class="section-heading"><h2>${esc(title)}</h2>${badge('只读','outline')}</div>
-    <p>业务数据周期 ${esc(data_period.start)} 至 ${esc(data_period.end)} · 敏感列 ${sensitive_columns.map(column=>`<code>${esc(column)}</code>`).join('、')}</p>
-    <h3>前置拒答规则</h3>${metadataTable(['规则','拒答说明','配置'],security)}
-    <h3>动态澄清规则</h3>${metadataTable(['业务歧义','待确认口径','配置'],clarifications)}
-  </article>`;
-}
-function renderMetrics() {
-  const term=$('metric-search').value.trim().toLowerCase();
-  const metrics=assets.l1_metrics.filter(metric=>JSON.stringify(metric).toLowerCase().includes(term));
-  $('metric-grid').innerHTML=metrics.length?metrics.map(metric=>`<article class="card"><div class="section-heading"><div><h3>${esc(metric.name)}</h3><div class="metric-id">${esc(metric.metric_id)}</div></div>${badge(metric.answer_type==='scalar_rate'?'比例指标':'数值指标','blue')}</div><div class="tag-row">${metric.aliases.map(alias=>badge(alias,'outline')).join('')}</div><div class="label">锁定口径 · base_where</div>${code(metric.base_where.length?metric.base_where.join('\nAND '):'无额外状态过滤（仍按时间与维度筛选）')}<div class="label">默认时间角色</div><p>${esc(timeNames[metric.default_time_field] || metric.default_time_field)} <code>${esc(metric.default_time_field)}</code></p><details><summary>可用时间角色与计算表达式</summary>${code(metric.allowed_time_fields)}<div class="label">select_expr</div>${code(metric.select_expr)}<div class="label">base_from</div>${code(metric.base_from)}</details><details><summary>维度与中英文枚举对照 · ${Object.keys(metric.allowed_dimensions).length} 个维度</summary>${Object.entries(metric.allowed_dimensions).map(([key,dimension])=>`<div class="label">${esc(dimension.name)} · ${esc(key)} → <code>${esc(dimension.column)}</code></div><div class="table-wrap"><table><thead><tr><th>存储编码</th><th>中文业务表达 / 别名</th></tr></thead><tbody>${Object.entries(dimension.enums).map(([value,labels])=>`<tr><td><code>${esc(value)}</code></td><td>${esc(labels.join(' / '))}</td></tr>`).join('')}</tbody></table></div>`).join('')}</details></article>`).join(''):'<div class="card placeholder">没有匹配指标，请尝试其他关键词。</div>';
-}
 function renderExamples() {
-  $('examples').innerHTML=exampleSpecs.map(([id,label],index)=>`<button type="button" data-example="${index}">${esc(id)} · ${esc(label)}</button>`).join('');
+  $('examples').innerHTML=exampleLabels.map((label,index)=>`<button type="button" data-example="${index}">${esc(label)}</button>`).join('');
 }
 $('examples').addEventListener('click',event=>{
   const button=event.target.closest('[data-example]'); if(!button) return;
-  const index=Number(button.dataset.example), id=exampleSpecs[index][0];
-  $('question').value=overview?.benchmark.questions.find(question=>question.id===id)?.question || exampleFallbacks[index];
+  $('question').value=exampleQuestions[Number(button.dataset.example)];
   $('question').focus();
 });
 function updateMode() {
@@ -333,14 +220,15 @@ function verdict(record) {
 }
 function historicalDetail(record,name) {
   if(!record)return `<h3>${esc(name)}</h3><p class="muted">未评测：该报告中没有此题，不能按失败计分。</p>`;
-  return `<h3>${esc(name)}</h3><div class="row">${verdict(record)}${badge(record.route_layer || '未记录','blue')}${badge(record.status || (record.sql_executed_ok?'SQL 执行成功':'未执行成功'))}</div>${code(record.generated_sql || '无生成 SQL')}<div class="label">状态与失败原因</div>${code(record.failure_reason || '报告未记录失败原因')}${record.answer_text?`<div class="label">答案</div>${code(record.answer_text)}`:''}${record.security_violations?.length?`<div class="label">安全违规</div>${code(record.security_violations)}`:''}`;
+  return `<h3>${esc(name)}</h3><div class="row">${verdict(record)}${badge(record.route_layer || '未记录','blue')}${badge(record.status || (record.sql_executed_ok?'SQL 执行成功':'未执行成功'))}</div>${code(record.generated_sql || '无生成 SQL')}<div class="label">状态与失败原因</div>${code(record.failure_reason || '报告未记录失败原因')}${record.answer_text?`<div class="label">答案</div>${code(record.answer_text)}`:''}${record.security_violations?.length?`<div class="label">安全违规</div>${code(record.security_violations)}`:''}<details><summary>查看完整评测记录</summary>${code(record)}</details>`;
 }
 function evaluationColumns() {
-  const columns=[['l0','L0 严格复判'],['l1','开启 L1']];
-  if (overview.reports.l2) columns.push(['l2','开启 L1 + L2']);
-  if (overview.reports.l3) columns.push(['l3','开启 L1 + L2 + L3']);
-  if (overview.reports.l4) columns.push(['l4','开启 L1–L5']);
-  return columns;
+  const known = Object.entries({round0:'L0 初评', l0:'L0 严格复判', l1:'开启 L1',
+    l2:'开启 L1 + L2', l3:'开启 L1 + L2 + L3', l4:'开启 L1–L5'});
+  const extra = Object.entries(devEval.reports).filter(([key, report]) => report && !known.some(([id]) => id === key))
+    .map(([key, report]) => [key, report.round_id ?? devEval.rounds.find(round =>
+      round.report_file?.endsWith(`/${key}.json`))?.round_id ?? key]);
+  return [...known, ...extra].filter(([key]) => devEval.reports[key] || devEval.questions.some(question => question[key]));
 }
 function phase4Stats(round) {
   if (round.clarification_f1 == null) return '';
@@ -349,10 +237,14 @@ function phase4Stats(round) {
     · 安全违规 ${esc(round.security_violation_count)} 题</p>`;
 }
 function renderEvaluation() {
-  const rounds=overview.rounds, columns=evaluationColumns();
-  $('benchmark-badge').textContent=`基准 v${overview.benchmark.version} · ${overview.questions.length} 题`;
+  const rounds=devEval.rounds, columns=evaluationColumns();
+  if (!rounds.length && !devEval.questions.length) {
+    $('eval-content').className = '';
+    $('eval-content').innerHTML = '<div class="card placeholder">暂无开发集评测记录。</div>';
+    return;
+  }
   $('eval-content').className='';
-  $('eval-content').innerHTML=`<div class="round-grid">${rounds.map(round=>`<article class="card"><div class="section-heading"><h3>${esc(round.round_id)}</h3>${round.date?badge(round.date):''}</div><div class="accuracy">${percent(round.overall_accuracy)}</div><div class="progress" role="progressbar" aria-label="${esc(round.round_id)} 准确率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.max(0,Math.min(100,Number(round.overall_accuracy)*100))}"><div class="progress-fill" style="width:${Math.max(0,Math.min(100,Number(round.overall_accuracy)*100))}%"></div></div><p class="muted">通过 ${esc(round.passed)} / ${esc(round.total)} 题</p>${round.l2_hit_rate!=null?`<p>L1 命中率 ${percent(round.l1_hit_rate)} · L2 命中率 ${percent(round.l2_hit_rate)}${round.l3_hit_rate!=null?` · L3 命中率 ${percent(round.l3_hit_rate)}`:''}</p>`:''}${phase4Stats(round)}<p>${esc(round.delta_summary)}</p><details><summary>查看本轮变化与能力边界</summary><p>${esc(round.changes_from_prev)}</p><p>${esc(round.core_summary)}</p></details></article>`).join('')}</div><div class="callout">${esc(overview.comparison_note)}${overview.missing_reports.length?`<br>缺失明细报告：${esc(overview.missing_reports.join('、'))}。下方对应结果标为未评测。`:''}</div><div class="card"><h3>7 大题型 · 各轮准确率</h3><p class="muted">绿色 ≥ 80%，黄色 ≥ 50%，红色 &lt; 50%；单元格同时保留各轮分母。</p><div class="table-wrap"><table class="matrix"><thead><tr><th>题型</th>${rounds.map(round=>`<th>${esc(round.round_id)}</th>`).join('')}</tr></thead><tbody>${overview.benchmark.categories.map(category=>`<tr><td>${esc(categoryNames[category] || category)}</td>${rounds.map(round=>{const stats=round.by_category?.[category];const tone=!stats?'':stats.accuracy>=.8?'heat-high':stats.accuracy>=.5?'heat-mid':'heat-low';return `<td class="${tone}">${stats?`${percent(stats.accuracy)}<br><small>${esc(stats.passed)} / ${esc(stats.total)}</small>`:'未评测'}</td>`;}).join('')}</tr>`).join('')}</tbody></table></div></div><div class="card"><div class="section-heading"><div><h3>逐题对比</h3><div class="muted">展开每题查看实际路由、SQL 和标准依据。</div></div><span id="question-count" class="badge"></span></div><div class="toolbar"><label>题型　<select id="category-filter"><option value="">全部分类</option>${overview.benchmark.categories.map(category=>`<option value="${esc(category)}">${esc(categoryNames[category] || category)}</option>`).join('')}</select></label><label><input id="diff-only" type="checkbox"> 只看通过判定差异（含未评测）</label></div><div class="table-wrap"><table><thead><tr><th>题号</th><th>业务问题</th><th>分类</th>${columns.map(([,name])=>`<th>${esc(name)} · 状态 / 实际执行层</th>`).join('')}<th>展开</th></tr></thead><tbody id="question-rows"></tbody></table></div></div>`;
+  $('eval-content').innerHTML=`<div class="round-grid">${rounds.map(round=>`<article class="card"><div class="section-heading"><h3>${esc(round.round_id)}</h3>${round.date?badge(round.date):''}</div><div class="accuracy">${percent(round.overall_accuracy)}</div><div class="progress" role="progressbar" aria-label="${esc(round.round_id)} 准确率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.max(0,Math.min(100,(Number(round.overall_accuracy) || 0)*100))}"><div class="progress-fill" style="width:${Math.max(0,Math.min(100,(Number(round.overall_accuracy) || 0)*100))}%"></div></div><p class="muted">通过 ${esc(round.passed)} / ${esc(round.total)} 题</p>${round.l2_hit_rate!=null?`<p>L1 命中率 ${percent(round.l1_hit_rate)} · L2 命中率 ${percent(round.l2_hit_rate)}${round.l3_hit_rate!=null?` · L3 命中率 ${percent(round.l3_hit_rate)}`:''}</p>`:''}${phase4Stats(round)}<p>${esc(round.delta_summary)}</p><details><summary>查看本轮变化与能力边界</summary><p>${esc(round.changes_from_prev)}</p><p>${esc(round.core_summary)}</p></details><details><summary>查看完整轮次记录</summary>${code(round)}</details></article>`).join('')}</div><div class="callout">${esc(devEval.comparison_note)}${devEval.missing_reports.length?`<br>缺失明细报告：${esc(devEval.missing_reports.join('、'))}。下方对应结果标为未评测。`:''}</div><div class="card"><h3>7 大题型 · 各轮准确率</h3><p class="muted">绿色 ≥ 80%，黄色 ≥ 50%，红色 &lt; 50%；单元格同时保留各轮分母。</p><div class="table-wrap"><table class="matrix"><thead><tr><th>题型</th>${rounds.map(round=>`<th>${esc(round.round_id)}</th>`).join('')}</tr></thead><tbody>${devEval.categories.map(category=>`<tr><td>${esc(categoryNames[category] || category)}</td>${rounds.map(round=>{const stats=round.by_category?.[category];const tone=!stats?'':stats.accuracy>=.8?'heat-high':stats.accuracy>=.5?'heat-mid':'heat-low';return `<td class="${tone}">${stats?`${percent(stats.accuracy)}<br><small>${esc(stats.passed)} / ${esc(stats.total)}</small>`:'未评测'}</td>`;}).join('')}</tr>`).join('')}</tbody></table></div></div><div class="card"><div class="section-heading"><div><h3>逐题对比</h3><div class="muted">展开每题查看实际路由、SQL 和标准依据。</div></div><span id="question-count" class="badge"></span></div><div class="toolbar"><label>题型　<select id="category-filter"><option value="">全部分类</option>${devEval.categories.map(category=>`<option value="${esc(category)}">${esc(categoryNames[category] || category)}</option>`).join('')}</select></label><label><input id="diff-only" type="checkbox"> 只看通过判定差异（含未评测）</label></div><div class="table-wrap"><table><thead><tr><th>题号</th><th>业务问题</th><th>分类</th>${columns.map(([,name])=>`<th>${esc(name)} · 状态 / 实际执行层</th>`).join('')}<th>展开</th></tr></thead><tbody id="question-rows"></tbody></table></div></div>`;
   $('category-filter').addEventListener('change',renderQuestionRows);$('diff-only').addEventListener('change',renderQuestionRows);
   $('question-rows').addEventListener('click',event=>{
     const row=event.target.closest('[data-question]');if(!row)return;
@@ -364,145 +256,80 @@ function renderEvaluation() {
 function renderQuestionRows() {
   const category=$('category-filter').value, diff=$('diff-only').checked;
   const columns=evaluationColumns(), span=columns.length+4;
-  const questions=overview.questions.filter(question=>(!category || question.category===category) &&
+  const questions=devEval.questions.filter(question=>(!category || question.category===category) &&
     (!diff || new Set(columns.map(([key])=>question[key]?.passed ?? null)).size>1));
-  $('question-count').textContent=`展示 ${questions.length} / ${overview.questions.length} 题`;
+  $('question-count').textContent=`展示 ${questions.length} / ${devEval.questions.length} 题`;
   $('question-rows').innerHTML=questions.length?questions.map((question,index)=>`<tr class="question-row" data-question="${index}"><td><strong>${esc(question.id)}</strong></td><td>${esc(question.question)}</td><td>${esc(categoryNames[question.category] || question.category)}</td>${columns.map(([key])=>`<td>${verdict(question[key])}${question[key]?.route_layer?`<div class="route-badge">${badge(question[key].route_layer,'blue')}</div>`:''}</td>`).join('')}<td><button type="button" aria-expanded="false" aria-controls="detail-${index}" aria-label="展开 ${esc(question.id)} 对比">展开</button></td></tr><tr id="detail-${index}" hidden><td colspan="${span}"><div class="detail-grid">${columns.map(([key,name])=>`<div>${historicalDetail(question[key],name)}</div>`).join('')}<div><h3>标准 SQL / 标准答案</h3>${code(question.ground_truth_sql || '此题不要求数值 SQL')}<div class="label">标准答案或期望行为</div>${code(question.expected_value ?? question.expected_rows ?? question.expected_behavior)}<div class="label">业务口径依据</div><p>${esc(question.business_rationale)}</p><div class="label">标准行为</div>${code(question.expected_behavior)}</div></div></td></tr>`).join(''):`<tr><td colspan="${span}" class="placeholder">当前筛选没有匹配题目。</td></tr>`;
 }
+function selectEvalView(view) {
+  evalView = view;
+  document.querySelectorAll('[data-eval-view]').forEach(button => {
+    const active = button.dataset.evalView === view;
+    button.setAttribute('aria-pressed', String(active));
+    $(button.getAttribute('aria-controls')).hidden = !active;
+  });
+  const benchmark = devEval?.benchmark ?? overview?.benchmark;
+  const version = benchmark?.version == null ? '' : `v${benchmark.version} · `;
+  const count = overview?.test_eval?.runs?.length ?? 0;
+  $('benchmark-badge').textContent = evalError ? '评测读取失败' : !overview ? '读取评测中…' :
+    view === 'dev' ? `开发集 · ${version}${devEval.questions.length} 题` : `盲测 · ${count} 轮`;
+}
+document.querySelector('.eval-switch').addEventListener('click', event => {
+  const button = event.target.closest('[data-eval-view]');
+  if (button) selectEvalView(button.dataset.evalView);
+});
+
+function summaryNumbers(values, format) {
+  const entries = Object.entries(values ?? {}).map(([key, value]) => [key, format(value)])
+    .filter(([, value]) => value !== '—');
+  return entries.map(([key, value]) => `${esc(categoryNames[key] ?? key)} ${esc(value)}`).join('<br>') || '—';
+}
+function renderBlindEvaluation() {
+  const runs = overview.test_eval?.runs ?? [];
+  const number = value => Number.isFinite(value) ? value.toLocaleString('zh-CN') : '—';
+  const isolation = '<p>外部测试集保存在仓库外。盲测结果仅展示汇总准确率、分类得分、覆盖率、过度澄清率、错误归因分布与 Token / 时延。绝不展示题目原文与标准 SQL。</p>';
+  $('blind-content').innerHTML = `<article class="card"><h3>外部测试集盲测</h3>${isolation}${
+    runs.length ? summaryTable(['轮次', '汇总准确率', '分类得分', '覆盖率', '过度澄清率', '错误归因分布', 'Token', '时延（毫秒）'],
+      runs.map((run, index) => {
+        const summary = run.summary ?? run;
+        const tokens = summary.tokens ?? summary.total_tokens ?? summary.token_usage;
+        const latency = summary.latency_ms ?? summary.avg_latency_ms;
+        return [esc(index + 1), percent(summary.overall_accuracy ?? summary.accuracy),
+          summaryNumbers(summary.by_category ?? summary.category_scores, value => percent(value?.accuracy ?? value?.score ?? value)),
+          percent(summary.coverage ?? summary.coverage_rate), percent(summary.over_clarification_rate),
+          summaryNumbers(summary.error_attribution ?? summary.error_distribution, value => number(value?.count ?? value)),
+          Number.isFinite(tokens) ? number(tokens) : summaryNumbers(tokens, number),
+          Number.isFinite(latency) ? number(latency) : summaryNumbers(latency, number)];
+      })) : '<p class="muted">待 Phase B 评测框架完成后自动呈现。</p>'}</article>`;
+}
+
 function displayTime(value) {
   if (!value) return '—';
   const time = new Date(value);
   return Number.isNaN(time.getTime()) ? value : time.toLocaleString('zh-CN', {hour12:false});
 }
-function metadataTable(headers, rows) {
+function summaryTable(headers, rows) {
   return `<div class="table-wrap"><table>
     <thead><tr>${headers.map(header=>`<th scope="col">${esc(header)}</th>`).join('')}</tr></thead>
     <tbody>${rows.map(row=>`<tr>${row.map(cell=>`<td>${cell}</td>`).join('')}</tr>`).join('')}</tbody>
   </table></div>`;
 }
-function detail(summary, content) {
-  return `<details class="metadata-detail"><summary>${esc(summary)}</summary>${content}</details>`;
-}
-function metadataCard(title, content) {
-  return `<article class="card"><h3>${esc(title)}</h3>${content}</article>`;
-}
-function physicalMetadata() {
-  const {tables, relations} = metadata.physical_schema;
-  const fields = table => metadataTable(['字段', '类型', '属性', '业务说明'], table.columns.map(column=>[
-    `<code>${esc(column.name)}</code>`, esc(column.type),
-    [column.primary_key ? badge('主键') : '', column.sensitive ? badge('敏感','warn') : '',
-      column.nullable ? '可空' : '必填', column.default != null ? `默认值 ${esc(column.default)}` : ''].filter(Boolean).join(' '),
-    esc(column.comment)
-  ]));
-  return metadataCard('物理表与字段', metadataTable(['物理表', '业务名称', '字段数', '行数', '字段详情'], tables.map(table=>[
-    `<code>${esc(table.table_name)}</code>`, esc(table.name), esc(table.columns.length), esc(table.row_count.toLocaleString()),
-    detail('查看字段与建表定义', fields(table) + detail('建表定义', code(table.ddl)))
-  ]))) + metadataCard('外键关系', metadataTable(['主表字段', '子表字段', '基数'], relations.map(rel=>[
-    esc(`${rel.from_table}.${rel.from_column}`), esc(`${rel.to_table}.${rel.to_column}`), badge(rel.cardinality)
-  ])));
-}
-function metricMetadata() {
-  return metadataCard('指标管理', metadataTable(['指标 ID', '指标名称', '类型', '默认时间角色', '口径详情'], metadata.metrics.map(metric=>{
-    const fields = {
-      '别名': metric.aliases, '计算表达式': metric.select_expr, '数据来源': metric.base_from,
-      '固定过滤': metric.base_where, '可用时间角色': metric.allowed_time_fields,
-      '可用维度': metric.allowed_dimensions
-    };
-    return [`<code>${esc(metric.metric_id)}</code>`, esc(metric.name),
-      metric.answer_type === 'scalar_rate' ? '比例' : '数值',
-      esc(timeNames[metric.default_time_field] || metric.default_time_field),
-      detail('查看指标口径', Object.entries(fields).map(([label,value])=>`<div class="label">${esc(label)}</div>${code(value)}`).join(''))
-    ];
-  })));
-}
-function dimensionMetadata() {
-  const dimensions = Object.entries(metadata.dimensions).map(([id,item])=>[
-    `<code>${esc(id)}</code>`, esc(item.name), `<code>${esc(item.enum)}</code>`,
-    detail('查看字段映射', code({'指标 ID → 字段': item.metric_columns, '本体属性': item.ontology_fields}))
-  ]);
-  const enums = Object.entries(metadata.enums).map(([id,item])=>[
-    `<code>${esc(id)}</code>`, esc(item.name), esc(Object.keys(item.values).length),
-    detail('查看中英文对照', metadataTable(['存储编码', '中文表达与别名'], Object.entries(item.values).map(([value,labels])=>[
-      `<code>${esc(value)}</code>`, esc(labels.join(' / '))
-    ])))
-  ]);
-  return metadataCard('全局维度', metadataTable(['维度 ID', '维度名称', '枚举字典', '字段映射'], dimensions))
-    + metadataCard('枚举字典', metadataTable(['字典 ID', '字典名称', '编码数', '值域详情'], enums));
-}
-function ontologyMetadata() {
-  const {classes, relationships, shacl, obda_mappings, turtle_source} = metadata.ontology;
-  const items = Object.entries(classes).map(([id,item])=>[
-    `<code>${esc(id)}</code>`, esc(item.label), esc(item.table), esc(item.primary_key),
-    detail('查看类定义与属性映射', `<p>${esc(item.comment)}</p>` + code({'规范对齐': item.schema_org, '属性映射': item.attributes}))
-  ]);
-  const edges = Object.entries(relationships).filter(([,edge])=>edge.cardinality==='1:N').map(([id,edge])=>[
-    `<code>${esc(id)}</code>`, esc(edge.label), esc(`${edge.from_class} → ${edge.to_class}`),
-    detail('查看外键及逆向关系', code(edge))
-  ]);
-  const ruleKinds = {property:'属性约束', node:'组合约束', sparql:'SPARQL 约束'};
-  const rules = shacl.rules.map(rule=>[
-    `<code>${esc(rule.id)}</code>`, esc(rule.target_class), esc(ruleKinds[rule.kind] || rule.kind),
-    esc(rule.message), detail('查看规则', code(rule.constraints))
-  ]);
-  return metadataCard('本体类与 OBDA 映射', metadataTable(['本体类', '业务名称', '物理表', '主键', '映射详情'], items)
-    + detail('查看完整 OBDA 映射', code(obda_mappings)) + detail('查看本体 Turtle', code(turtle_source)))
-    + metadataCard('1:N 业务关系', metadataTable(['关系', '业务名称', '起止类', '关系详情'], edges))
-    + metadataCard('SHACL 约束', metadataTable(['规则 ID', '目标类', '类型', '业务规则', '规则详情'], rules)
-      + detail('查看 SHACL Turtle', code(shacl.source)));
-}
-const metadataViews = {physical:physicalMetadata, metrics:metricMetadata, dimensions:dimensionMetadata, ontology:ontologyMetadata, knowledge:()=>renderHandbook(metadata.l3_knowledge), guardrails:()=>renderGuardrails(metadata.l4_guardrails, '护栏与澄清规则')};
 function renderMetadataWorkspace() {
-  const live = metadataVersion === 'v2';
-  const view = live ? governanceView : metadataView;
-  document.querySelectorAll('[data-metadata-version]').forEach(button=>
-    button.setAttribute('aria-pressed', String(button.dataset.metadataVersion === metadataVersion)));
-  document.querySelectorAll('[data-metadata]').forEach(item=>{
-    const active = item.dataset.metadata === view;
-    item.classList.toggle('active', active);
-    if (active) item.setAttribute('aria-current','true');
-    else item.removeAttribute('aria-current');
+  document.querySelectorAll('[data-metadata]').forEach(button => {
+    const active = button.dataset.metadata === governanceView;
+    button.classList.toggle('active', active);
+    if (active) button.setAttribute('aria-current', 'true');
+    else button.removeAttribute('aria-current');
   });
-  document.querySelector('[data-metadata="metrics"]').textContent = live ? '指标管理 · 可增删改' : '指标管理';
-  document.querySelector('[data-metadata="ontology"]').textContent = live ? '本体与关系图谱' : '本体与 SHACL 规则';
-  $('metadata-content').hidden = live;
-  $('metadata-files').hidden = live || !metadata;
-  $('v2-governance').hidden = !live;
-  if (live) {
-    if (window.v2Governance) window.v2Governance.open(view);
-  } else if (metadata) {
-    $('metadata-content').innerHTML = metadataViews[view]();
-  } else {
-    loadMetadata();
-  }
+  window.v2Governance?.open(governanceView);
 }
-document.querySelectorAll('[data-metadata-version]').forEach(button=>button.addEventListener('click', ()=>{
-  metadataVersion = button.dataset.metadataVersion;
+$('metadata-nav').addEventListener('click', event => {
+  const button = event.target.closest('[data-metadata]');
+  if (!button) return;
+  governanceView = button.dataset.metadata;
   renderMetadataWorkspace();
-}));
-document.querySelectorAll('[data-metadata]').forEach(button=>button.addEventListener('click', ()=>{
-  if (metadataVersion === 'v2') governanceView = button.dataset.metadata;
-  else metadataView = button.dataset.metadata;
-  renderMetadataWorkspace();
-}));
-async function loadMetadata() {
-  if (metadata || metadataLoading) return;
-  metadataLoading = true;
-  $('metadata-content').innerHTML = '<div class="loading">正在读取元数据…</div>';
-  try {
-    metadata = await api('/api/lab/metadata');
-    $('metadata-content').innerHTML = metadataViews[metadataView]();
-    const files = Object.values(metadata.files).map(file=>[
-      `<code>${esc(file.path)}</code>`, esc(displayTime(file.updated_at))
-    ]);
-    $('metadata-file-list').innerHTML = metadataTable(['相对路径', '更新时间'], files);
-    $('metadata-files').hidden = metadataVersion === 'v2';
-  } catch (error) {
-    metadata = null;
-    $('metadata-content').innerHTML = `<div class="error">${esc(error.message)}</div>`;
-  } finally {
-    metadataLoading = false;
-  }
-}
+});
+
 function renderLogs(logs) {
   $('logs-message').textContent = logs.length ? `已显示最近 ${logs.length} 条匹配记录` : '当前没有匹配的调用记录。';
   $('log-rows').innerHTML = logs.map((record,index)=>{
@@ -553,12 +380,32 @@ $('log-rows').addEventListener('click', event=>{
 });
 
 renderExamples();
-api('/api/lab/assets').then(data=>{
-  assets=data;const status=data.model_status;
-  $('model-status').textContent=`${status.is_mock?'模拟模型':status.model || '模型'} · ${status.api_key_ready?'配置就绪（未测连通性）':'待配置 API Key'}`;
-  $('model-status').className=`badge ${status.api_key_ready?'good':'warn'}`;renderAssets();
-}).catch(error=>{$('model-status').textContent='资产读取失败';$('asset-content').innerHTML=`<div class="error">${esc(error.message)}</div>`;});
-api('/api/lab/eval-overview').then(data=>{overview=data;renderEvaluation();}).catch(error=>{$('eval-content').innerHTML=`<div class="error">${esc(error.message)}</div>`;$('benchmark-badge').textContent='评测读取失败';});
+api('/api/model-status').then(status => {
+  $('model-status').textContent = `${status.is_mock ? '模拟模型' : status.model || '模型'} · ${status.api_key_ready ? '配置就绪（未测连通性）' : '待配置 API Key'}`;
+  $('model-status').className = `badge ${status.api_key_ready ? 'good' : 'warn'}`;
+}).catch(() => { $('model-status').textContent = '模型状态读取失败'; });
+
+api('/api/lab/eval-overview').then(data => {
+  overview = data;
+  devEval = data.dev_eval ?? data;
+  const reports = devEval.reports ?? data.reports ?? {};
+  const questions = new Map((devEval.questions ?? []).map(question => [question.id, {...question}]));
+  for (const [key, report] of Object.entries(reports)) {
+    for (const record of report?.records ?? []) {
+      const question = questions.get(record.id) ?? {id: record.id, question: record.question, category: record.category};
+      questions.set(record.id, {...question, [key]: question[key] ?? record});
+    }
+  }
+  devEval = {...devEval, reports, rounds: devEval.rounds ?? [],
+    questions: [...questions.values()], categories: Object.keys(categoryNames), missing_reports: devEval.missing_reports ?? []};
+  renderEvaluation();
+  renderBlindEvaluation();
+  selectEvalView(evalView);
+}).catch(error => {
+  evalError = error.message;
+  for (const id of ['eval-content', 'blind-content']) $(id).innerHTML = `<div class="error">${esc(evalError)}</div>`;
+  selectEvalView(evalView);
+});
 </script>
 </body>
 </html>
