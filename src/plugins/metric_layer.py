@@ -7,7 +7,7 @@ import sqlite3
 from datetime import date
 
 from baseline_text2sql import SENSITIVE_COL_PATTERN
-from llm_audit import L1, call_chat_completion_audited
+from llm_audit import L1, call_chat_completion_audited, capture_prompt_sections
 from model_intent_adapter import parse_json
 from project_paths import DEFAULT_AS_OF, METRIC_REGISTRY_PATH, PROJECT_ROOT
 
@@ -180,14 +180,17 @@ def _scope_reason(question: str) -> str | None:
     return None
 
 
-def _intent_prompt(registry: dict, as_of: str) -> str:
+def _intent_prompt(registry: dict, as_of: str) -> tuple[str, dict[str, str]]:
     metrics = [
         {key: metric[key] for key in (
             "metric_id", "name", "aliases", "default_time_field", "allowed_time_fields", "allowed_dimensions"
         )}
         for metric in registry["metrics"]
     ]
-    return (
+    sections = {"候选指标": json.dumps(metrics, ensure_ascii=False),
+                "业务枚举": json.dumps(registry["enums"], ensure_ascii=False),
+                "维度枚举": json.dumps(registry["dimension_enums"], ensure_ascii=False)}
+    prompt = (
         "你是本地借贷实验室的单指标意图解析器。只输出一个 JSON 对象，禁止生成 SQL。"
         "字段为 can_answer_by_metric（布尔值）、metric_id、start、end、as_of、time_field_override、"
         "filters（[{field,operator,value}]，operator 为 eq 或 in）、group_by（维度数组，最多一项）、reason。"
@@ -203,10 +206,11 @@ def _intent_prompt(registry: dict, as_of: str) -> str:
         "平均授信额度必须明确是已获批申请的笔均额度。涉及注册和放款两个事件且期间归属不清时返回 false。"
         "对只指定月份而无法确认年份、模糊风险等级或渠道含义不明确的情况返回 false。"
         "涉及存在关联还款记录或授信发生借款的条件时，普通维度无法表达该条件。\n"
-        f"metrics={json.dumps(metrics, ensure_ascii=False)}\n"
-        f"enums={json.dumps(registry['enums'], ensure_ascii=False)}\n"
-        f"dimension_enums={json.dumps(registry['dimension_enums'], ensure_ascii=False)}"
+        f"metrics={sections['候选指标']}\n"
+        f"enums={sections['业务枚举']}\n"
+        f"dimension_enums={sections['维度枚举']}"
     )
+    return prompt, sections
 
 
 def _call_metric_llm(question: str, system_prompt: str) -> str:
@@ -214,21 +218,27 @@ def _call_metric_llm(question: str, system_prompt: str) -> str:
     return content
 
 
-def resolve_with_metric_layer(question, conn, as_of=DEFAULT_AS_OF, llm_caller=None) -> dict:
+def resolve_with_metric_layer(question, conn, as_of=DEFAULT_AS_OF, llm_caller=None, *, trace_details=None) -> dict:
     """解析并执行治理指标。测试可注入 caller(question, system_prompt)，返回 JSON 文本或字典。"""
     scope_reason = _scope_reason(question)
     if scope_reason:
         return {"matched": False, "reason": scope_reason}
+    details = {} if trace_details is None else trace_details
+    items = details.setdefault("items", {})
     try:
         registry = load_registry()
+        candidates = registry["metrics"]
+        items["候选指标摘要"] = {"数量": len(candidates), "代表指标": [item["name"] for item in candidates[:5]]}
         if isinstance(registry, dict) and not {"enums", "dimension_enums"} <= registry.keys():
             return {"matched": False, "reason": "L1 待 Phase C 适配 v2 资产"}
         as_of = _checked_date(as_of, "as_of")
         caller = llm_caller if llm_caller is not None else _call_metric_llm
-        reply = caller(question, _intent_prompt(registry, as_of))
+        system_prompt, sections = _intent_prompt(registry, as_of)
+        with capture_prompt_sections(L1, sections):
+            reply = caller(question, system_prompt)
         intent = parse_json(reply) if isinstance(reply, str) else reply
     except (OSError, RuntimeError, ValueError, KeyError, IndexError, TypeError) as exc:
-        return {"matched": False, "reason": f"L1 意图解析失败（{type(exc).__name__}）"}
+        return {"matched": False, "status": "error", "reason": f"L1 意图解析失败（{type(exc).__name__}）"}
 
     if not isinstance(intent, dict) or type(intent.get("can_answer_by_metric")) is not bool:
         return {"matched": False, "reason": "L1 意图缺少布尔字段 can_answer_by_metric"}
@@ -239,6 +249,7 @@ def resolve_with_metric_layer(question, conn, as_of=DEFAULT_AS_OF, llm_caller=No
         return {"matched": False, "reason": reason.strip()[:300]}
 
     metric_id = intent.get("metric_id")
+    items["模型选择的指标 ID"] = metric_id
     if metric_id == "avg_approved_amount" and not _AVG_APPLICATION_GRAIN.search(question):
         return {"matched": False, "reason": "平均授信额度需要明确按获批申请笔数计算"}
     if metric_id in ("disbursed_amount", "disbursed_count", "service_fee_total"):
@@ -252,6 +263,10 @@ def resolve_with_metric_layer(question, conn, as_of=DEFAULT_AS_OF, llm_caller=No
             metric_id, intent.get("start"), intent.get("end"), as_of if intent_as_of is None else intent_as_of,
             intent.get("filters"), intent.get("group_by"), intent.get("time_field_override"), registry,
         )
+        details["generated_sql"] = sql
+        items["选中指标"] = {"指标 ID": citation["metric_id"], "名称": citation["name"],
+                             "时间字段": citation["time_field"], "口径公式": citation["select_expr"],
+                             "固定筛选条件": citation["base_where"]}
         cursor = conn.execute(sql, params)
         if citation["answer_type"] == "table_grouped":
             columns = [column[0] for column in cursor.description]
@@ -261,5 +276,5 @@ def resolve_with_metric_layer(question, conn, as_of=DEFAULT_AS_OF, llm_caller=No
     except ValueError as exc:
         return {"matched": False, "reason": str(exc)}
     except sqlite3.Error as exc:
-        return {"matched": False, "reason": f"L1 指标 SQL 执行失败（{type(exc).__name__}）"}
+        return {"matched": False, "status": "error", "reason": f"L1 指标 SQL 执行失败（{type(exc).__name__}）"}
     return {"matched": True, "generated_sql": sql, "citation": citation, **result}

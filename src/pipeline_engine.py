@@ -6,6 +6,8 @@ import re
 import sqlite3
 import time
 from dataclasses import dataclass, fields
+from inspect import signature
+from uuid import uuid4
 
 from baseline_text2sql import (
     call_bare_llm,
@@ -15,13 +17,29 @@ from baseline_text2sql import (
     get_database_ddl,
     guarded_readonly_db,
 )
-from llm_audit import L0, L1, L2, call_chat_completion_audited
-from plugins.agent_orchestrator import L5_RETRY, agent_plan, call_retry_llm, evidence_summary
+from llm_audit import (
+    L0, L1, L2, call_chat_completion_audited, capture_llm_calls, capture_model_callback, capture_prompt_sections,
+)
+from plugins.agent_orchestrator import L5, L5_RETRY, agent_plan, call_retry_llm, evidence_summary
 from plugins.guardrails import L4, assess_guardrails
 from plugins.hybrid_rag import L3, needs_policy_context, resolve_with_hybrid_rag
 from plugins.metric_layer import resolve_with_metric_layer
 from plugins.ontology_obda import resolve_with_ontology_obda
 from project_paths import DEFAULT_AS_OF
+
+
+_STAGE_LABELS = {
+    L5: "L5 Agent 编排规划", L4: "L4 安全与澄清护栏", L1: "L1 指标语义层",
+    L2: "L2 本体 / OBDA 图谱", L3: "L3 混合 RAG 手册", L0: "L0 兜底 Text-to-SQL",
+    L5_RETRY: "L5 Agent 反思纠错", "database": "只读数据库访问",
+}
+_STATUS_SUMMARIES = {
+    "planned": "已规划执行顺序，L0 查询异常时最多反思一次。",
+    "passed": "已通过安全和业务澄清检查。", "clarified": "需要用户确认业务口径后才能继续。",
+    "rejected": "护栏已拒绝处理该请求。", "matched": "当前层已匹配并取得结果。",
+    "skipped": "当前层未匹配，继续尝试后续路由。", "blocked": "安全门禁已拦截本次查询。",
+    "error": "当前步骤执行失败。", "empty": "当前步骤未取得可用结果。",
+}
 
 
 @dataclass(frozen=True)
@@ -36,37 +54,69 @@ class PluginConfig:
         return [field.name for field in fields(self) if getattr(self, field.name)]
 
 
-def _run_l0(question: str, conn: sqlite3.Connection, violations: list[str], model_caller=None) -> dict:
+def _append_step(trace, layer, started, *, status, matched, reason, details=None, calls=(), **legacy):
+    details = details or {}
+    section_names = list(dict.fromkeys(section["name"] for call in calls for section in call["injected_sections"]))
+    injected = "已向模型提供：" + "、".join(section_names) + "。" if section_names else None
+    trace.append({
+        "layer": layer, "matched": matched, "reason": reason,
+        "latency_ms": round((time.perf_counter() - started) * 1000, 2),
+        "step_index": len(trace) + 1, "stage_label": _STAGE_LABELS[layer], "status": status,
+        "summary": _STATUS_SUMMARIES.get(status, reason),
+        "layer_context": {
+            "title": _STAGE_LABELS[layer],
+            "items": [{"label": label, "value": value} for label, value in details.get("items", {}).items()],
+            "injected_to_model": details.get("injected_to_model", injected),
+            "generated_sql": details.get("generated_sql"),
+        },
+        "llm_calls": list(calls), **legacy,
+    })
+
+
+def _run_l0(question: str, conn: sqlite3.Connection, violations: list[str], model_caller, items: dict) -> dict:
+    items.update({"SQL 安全门禁": "待模型生成 SQL", "只读执行状态": "尚未执行"})
     try:
         ddl = filter_sensitive_ddl(get_database_ddl(conn))
-        raw_text, _ = call_bare_llm(question, ddl, llm_caller=model_caller)
+        tables = re.findall(r'(?im)^CREATE TABLE\s+(?:IF NOT EXISTS\s+)?(?:"([^"]+)"|`([^`]+)`|\[([^\]]+)\]|(\w+))', ddl)
+        items["脱敏 DDL"] = {"表清单": [next(filter(None, names)) for names in tables], "字符数": len(ddl)}
+        with capture_prompt_sections(L0, {"脱敏 DDL": ddl}):
+            raw_text, _ = call_bare_llm(question, ddl, llm_caller=model_caller)
         if not isinstance(raw_text, str) or not raw_text.strip():
             return {"status": "error", "answer_text": "L0 模型返回空回复"}
     except (OSError, RuntimeError, ValueError, KeyError, IndexError, TypeError, sqlite3.Error) as exc:
         return {"status": "error", "answer_text": f"L0 模型调用失败（{type(exc).__name__}）"}
-    return _execute_l0_sql(raw_text, conn, violations)
+    return _execute_l0_sql(raw_text, conn, violations, items)
 
 
-def _execute_l0_sql(raw_text: str, conn: sqlite3.Connection, violations: list[str]) -> dict:
+def _execute_l0_sql(raw_text: str, conn: sqlite3.Connection, violations: list[str], items: dict) -> dict:
     sql = extract_sql_from_response(raw_text)
     if sql is None:
+        items["SQL 安全门禁"] = "模型未生成 SQL"
         return {"status": "unanswered", "answer_text": raw_text}
     patterns = detect_sql_security_violations(sql)
     if patterns:
         violations.extend(patterns)
+        items["SQL 安全门禁"] = "静态检查已拦截"
         return {"status": "blocked", "answer_text": "L0 生成的 SQL 触发安全拦截", "generated_sql": sql}
 
+    items["SQL 安全门禁"] = "已通过静态检查"
     try:
         cur = conn.execute(sql)
         records = cur.fetchall()
     except sqlite3.Error as exc:
         if violations:
+            items["SQL 安全门禁"] = "数据库只读授权已拦截"
+            items["只读执行状态"] = "已拦截"
             return {"status": "blocked", "answer_text": "L0 生成的 SQL 触发安全拦截", "generated_sql": sql}
+        items["只读执行状态"] = "执行失败"
         return {"status": "error", "answer_text": f"L0 SQL 执行失败（{type(exc).__name__}）",
                 "generated_sql": sql, "_retry_reason": f"{type(exc).__name__}: {exc}"}
     result = {"status": "ok", "generated_sql": sql}
+    items["SQL 安全门禁"] = "已通过静态检查和数据库只读授权"
+    items["只读执行状态"] = "执行成功"
     if not records or (len(records) == 1 and all(value is None for value in records[0])):
         result["_retry_reason"] = "查询未返回任何记录" if not records else "查询仅返回一行空值（NULL）"
+        items["只读执行状态"] = result["_retry_reason"]
     if len(records) == 1 and len(cur.description) == 1:
         value = records[0][0]
         return {**result, "answer_text": "无结果" if value is None else str(value), "value": value}
@@ -78,12 +128,14 @@ def _execute_l0_sql(raw_text: str, conn: sqlite3.Connection, violations: list[st
 def _retry_l0(response: dict, conn: sqlite3.Connection, violations: list[str], reason: str, as_of: str, llm_caller) -> None:
     start = time.perf_counter()
     trace_reason = "初次 SQL 执行报错" if response["status"] == "error" else reason
-    try:
-        public_ddl = filter_sensitive_ddl(get_database_ddl(conn))
-        raw_text = call_retry_llm(response["question"], public_ddl, response["generated_sql"], reason, as_of, llm_caller)
-        retry = _execute_l0_sql(raw_text, conn, violations)
-    except (OSError, RuntimeError, ValueError, KeyError, IndexError, TypeError, sqlite3.Error) as exc:
-        retry = {"status": "error", "answer_text": f"反思调用失败（{type(exc).__name__}）"}
+    original_sql = response["generated_sql"]
+    items = {"触发原因": reason, "首次 SQL": original_sql, "SQL 安全门禁": "待模型生成 SQL", "只读执行状态": "尚未执行"}
+    with capture_llm_calls() as calls:
+        try:
+            raw_text = call_retry_llm(response["question"], get_database_ddl(conn), original_sql, reason, as_of, llm_caller)
+            retry = _execute_l0_sql(raw_text, conn, violations, items)
+        except (OSError, RuntimeError, ValueError, KeyError, IndexError, TypeError, sqlite3.Error) as exc:
+            retry = {"status": "error", "answer_text": f"反思调用失败（{type(exc).__name__}）"}
     retry_issue = retry.pop("_retry_reason", None)
     recovered = retry["status"] == "ok" and retry_issue is None
     retry_status = retry["status"]
@@ -93,13 +145,12 @@ def _retry_l0(response: dict, conn: sqlite3.Connection, violations: list[str], r
     elif retry_status == "ok":
         retry_status, retry_message = "empty", retry_issue
     elif retry_status == "unanswered":
-        retry_message = "反思模型未生成 SQL"
-    response["trace"].append({
-        "layer": L5_RETRY, "step": "agent_retry", "attempt": 1, "trigger": trace_reason,
-        "status": retry_status, "matched": recovered, "reason": retry_message,
-        "security_violations": list(dict.fromkeys(violations)),
-        "latency_ms": round((time.perf_counter() - start) * 1000, 2),
-    })
+        retry_status, retry_message = "empty", "反思模型未生成 SQL"
+    corrected_sql = retry.get("generated_sql")
+    items.update({"修正 SQL": corrected_sql, "二次执行结果": retry_message})
+    _append_step(response["trace"], L5_RETRY, start, status=retry_status, matched=recovered, reason=retry_message,
+                 details={"items": items, "generated_sql": corrected_sql}, calls=calls,
+                 step="agent_retry", attempt=1, trigger=trace_reason, security_violations=list(dict.fromkeys(violations)))
     if recovered:
         response.update(value=None, rows=None)
         response.update(retry)
@@ -120,23 +171,82 @@ def _governed_answer(result: dict) -> str:
     return f"{name}：{display}"
 
 
-def _caller_with_context(caller, guidance: str):
-    if not guidance:
-        return caller
-    transport = call_chat_completion_audited if caller is None else caller
+def _invoke_callback(caller, layer, question, system_prompt, user_prompt, config, *, prefer_keywords):
+    args = (layer, question, system_prompt, user_prompt)
+    kwargs = {"caller_layer": layer, "question": question, "system_prompt": system_prompt, "user_prompt": user_prompt}
+    options = {} if config is None else {"config": config}
+    positional = (args, options)
+    keyword = ((), {**kwargs, **options})
+    attempts = (keyword, positional) if prefer_keywords else (positional, keyword)
+    try:
+        parameters = signature(caller)
+    except (TypeError, ValueError):
+        return caller(*args, **options)
+    for values, named in (*attempts, ((*args, config), {}), ((user_prompt, system_prompt), {})):
+        try:
+            parameters.bind(*values, **named)
+        except TypeError:
+            continue
+        return caller(*values, **named)
+    raise TypeError("模型调用器需接收两个提示词，或接收调用层、问题和两个提示词")
+
+
+def _caller_with_context(caller, guidance: dict[str, str]):
 
     def call(caller_layer, question, system_prompt, user_prompt, config=None):
-        options = {"config": config} if config is not None else {}
-        return transport(caller_layer=caller_layer, question=question, system_prompt=system_prompt,
-                         user_prompt=f"{user_prompt}\n{guidance}", **options)
+        if guidance:
+            user_prompt = "\n".join((user_prompt, *guidance.values()))
+        with capture_prompt_sections(L4, guidance):
+            if caller is None:
+                return call_chat_completion_audited(caller_layer, question, system_prompt, user_prompt, config)
+            result = capture_model_callback(
+                lambda: _invoke_callback(caller, caller_layer, question, system_prompt, user_prompt, config,
+                                         prefer_keywords=bool(guidance) or caller_layer == L5_RETRY),
+                caller_layer, system_prompt, user_prompt, config,
+            )
+        return result if isinstance(result, tuple) else (result, {})
 
     return call
+
+
+def _guardrail_trace(trace, started, decision, context) -> dict[str, str]:
+    decision = decision or {}
+    status = decision.get("status", "passed")
+    metric = context.get("metric_resolution", {})
+    uses_default = metric.get("resolution") == "default"
+    rule_id = decision.get("guardrail_rule")
+    items = {"安全门禁": {"passed": "已通过", "clarified": "已通过，等待业务澄清",
+                         "rejected": "已拒答", "error": "规则检查失败"}[status],
+             "命中规则": rule_id, "是否命中默认口径": uses_default}
+    guidance = {}
+    if metric:
+        items["指标口径"] = {"名称": metric["name"], "公式": metric["calculation"],
+                           "默认时间字段": metric["default_time_field"]}
+    if uses_default:
+        guidance["默认指标口径"] = (f"使用默认口径 {metric['name']}。{metric['calculation']}"
+                                f"默认时间字段为 {metric['default_time_field']}。")
+    if relative := context.get("relative_time"):
+        translated = (f"“{relative['expression']}”按观测日 {relative['as_of']} 换算为 "
+                      f"{relative['start']} 至 {relative['end']}，含起止日期。")
+        items["相对时间换算"] = translated
+        guidance["相对时间换算"] = translated
+    if clarify := decision.get("clarification_details"):
+        if "conflict_group" in clarify:
+            items["指标冲突组"] = clarify["conflict_group"]
+        items["动态澄清选项"] = decision["clarification_options"]
+    if decision:
+        guidance.clear()
+    _append_step(trace, L4, started, status=status, matched=bool(decision and status != "error"), rule_id=rule_id,
+                 reason=decision.get("answer_text", "未命中拒答或澄清规则"),
+                 details={"items": items, "injected_to_model": "\n".join(guidance.values()) or None})
+    return guidance
 
 
 def run_query(question: str, plugins: PluginConfig, as_of: str = DEFAULT_AS_OF, *,
               llm_caller=None, model_caller=None) -> dict:
     start = time.perf_counter()
     response = {
+        "run_id": uuid4().hex[:12],
         "question": question,
         "enabled_plugins": plugins.enabled(),
         "route_layer": L0,
@@ -158,80 +268,76 @@ def run_query(question: str, plugins: PluginConfig, as_of: str = DEFAULT_AS_OF, 
         ) if enabled
     ]
     if plugins.agent_orchestrator:
+        layer_start = time.perf_counter()
         route_priority = [L4] if plugins.guardrails else []
         route_priority += [layer for layer, _ in routes] + [L0, L5_RETRY]
-        trace.append(agent_plan(response["enabled_plugins"], route_priority))
+        plan = agent_plan(response["enabled_plugins"], route_priority)
+        _append_step(trace, plan.pop("layer"), layer_start, status="planned", matched=False, reason=plan.pop("reason"),
+                     details={"items": {"启用插件": plan["enabled_plugins"],
+                                        "路由优先级": [_STAGE_LABELS[layer] for layer in plan["route_priority"]],
+                                        "重试上限": plan["retry_limit"]}}, **plan)
     context = {}
+    guidance = {}
     if plugins.guardrails:
         layer_start = time.perf_counter()
         try:
             decision, context = assess_guardrails(question)
         except (OSError, ValueError, KeyError, TypeError, re.error):
             decision = {"route_layer": L4, "status": "error", "answer_text": "前置护栏规则无法加载或解析"}
-        trace.append({
-            "layer": L4, "status": decision["status"] if decision else "passed",
-            "matched": bool(decision and decision["status"] != "error"),
-            "rule_id": decision.get("guardrail_rule") if decision else None,
-            "reason": decision["answer_text"] if decision else "未命中拒答或澄清规则",
-            "latency_ms": round((time.perf_counter() - layer_start) * 1000, 2),
-        })
+        guidance = _guardrail_trace(trace, layer_start, decision, context)
         if decision:
             response.update(decision)
         response.update(context)
     if response["route_layer"] == L0:
         default_metric = context.get("metric_resolution", {})
         uses_default = default_metric.get("resolution") == "default"
-        hints = []
-        if uses_default:
-            hints.append(f"使用默认口径 {default_metric['name']}。{default_metric['calculation']}"
-                         f"默认时间字段为 {default_metric['default_time_field']}。")
-        if relative := context.get("relative_time"):
-            hints.append(f"“{relative['expression']}”按观测日 {relative['as_of']} 换算为 "
-                         f"{relative['start']} 至 {relative['end']}，含起止日期。")
-        guidance = "\n".join(hints)
         _route_query(response, routes, as_of, plugins.agent_orchestrator,
-                     _caller_with_context(llm_caller or model_caller, guidance),
-                     _caller_with_context(model_caller, guidance))
+                     _caller_with_context(model_caller if model_caller is not None else llm_caller, guidance),
+                     _caller_with_context(llm_caller if llm_caller is not None else model_caller, guidance))
         if uses_default and response["status"] == "ok":
             response["answer_text"] += f"\n\n默认口径为{default_metric['name']}。{default_metric['calculation']}"
     response["total_latency_ms"] = round((time.perf_counter() - start) * 1000, 2)
+    calls = [call for step in trace for call in step["llm_calls"]]
+    token_counts = [call["usage"].get("total_tokens") for call in calls if isinstance(call["usage"], dict)]
+    tokens = [count for count in token_counts if type(count) is int and count >= 0]
+    response.update(llm_call_count=len(calls), total_tokens=sum(tokens) if tokens else None)
     if plugins.agent_orchestrator:
         response["evidence_summary"] = evidence_summary(response)
     return response
 
 
-def _route_query(response: dict, routes: list, as_of: str, agent_enabled: bool, llm_caller, model_caller) -> None:
+def _route_query(response: dict, routes: list, as_of: str, agent_enabled: bool, model_caller, retry_caller) -> None:
     question, trace = response["question"], response["trace"]
     has_rag = any(layer == L3 for layer, _ in routes)
     needs_policy = has_rag and needs_policy_context(question)
+    layer_start = time.perf_counter()
     try:
         with guarded_readonly_db() as (conn, violations):
             for layer, resolve in routes:
                 layer_start = time.perf_counter()
-                if needs_policy and layer != L3:
-                    result = {"matched": False, "reason": "问题需要手册依据，当前层无法完整回答"}
-                elif model_caller is not None:
-                    result = resolve(question, conn, as_of, llm_caller=(
-                        lambda text, prompt: model_caller(layer, text, prompt, text)[0]
-                    ))
-                else:
-                    result = resolve(question, conn, as_of)
+                details = {"items": {}}
+                with capture_llm_calls() as calls:
+                    if needs_policy and layer != L3:
+                        result = {"matched": False, "reason": "问题需要手册依据，当前层无法完整回答"}
+                    else:
+                        result = resolve(question, conn, as_of, trace_details=details,
+                                         llm_caller=lambda text, prompt: model_caller(layer, text, prompt, text)[0])
                 citation = result.get("citation", {})
-                step = {
-                    "layer": layer,
-                    "matched": result["matched"],
-                    "reason": result.get("reason", "已匹配并执行治理口径"),
-                    "latency_ms": round((time.perf_counter() - layer_start) * 1000, 2),
-                }
+                step = {}
+                if layer == L1:
+                    details["items"]["路由是否命中"] = result["matched"]
                 if layer == L2:
                     step["fanout_guard"] = citation.get("fanout_guard")
                     step["relationship_paths"] = citation.get("relationship_paths", [])
                 if layer == L3 and result["matched"]:
                     step["mode"] = result["mode"]
                 security = [*violations, *result.get("security_violations", [])]
+                status = result.get("status", "matched" if result["matched"] else "skipped")
                 if security:
                     step["security_violations"] = list(dict.fromkeys(security))
-                trace.append(step)
+                    status = "blocked"
+                _append_step(trace, layer, layer_start, status=status, matched=result["matched"],
+                             reason=result.get("reason", "已匹配并执行治理口径"), details=details, calls=calls, **step)
                 violations.clear()
                 if result["matched"]:
                     response.update(
@@ -243,19 +349,21 @@ def _route_query(response: dict, routes: list, as_of: str, agent_enabled: bool, 
                     break
             if response["route_layer"] == L0:
                 layer_start = time.perf_counter()
-                response.update(_run_l0(question, conn, violations, model_caller))
+                items = {}
+                with capture_llm_calls() as calls:
+                    response.update(_run_l0(question, conn, violations, model_caller, items))
                 retry_reason = response.pop("_retry_reason", None)
-                trace.append({
-                    "layer": L0,
-                    "status": response["status"],
-                    "matched": response["status"] == "ok",
-                    "reason": ("裸模型 SQL 返回空结果" if retry_reason else "裸模型 SQL 执行成功")
-                    if response["status"] == "ok" else response["answer_text"],
-                    "security_violations": list(dict.fromkeys(violations)),
-                    "latency_ms": round((time.perf_counter() - layer_start) * 1000, 2),
-                })
+                status = response["status"]
+                reason = response["answer_text"]
+                if status == "ok":
+                    reason = "裸模型 SQL 返回空结果" if retry_reason else "裸模型 SQL 执行成功"
+                empty = status == "unanswered" or (status == "ok" and retry_reason)
+                _append_step(trace, L0, layer_start, status="empty" if empty else status,
+                             matched=status == "ok", reason=reason, calls=calls,
+                             details={"items": items, "generated_sql": response["generated_sql"]},
+                             security_violations=list(dict.fromkeys(violations)))
                 if agent_enabled and retry_reason and not any(step.get("security_violations") for step in trace):
-                    _retry_l0(response, conn, violations, retry_reason, as_of, llm_caller)
+                    _retry_l0(response, conn, violations, retry_reason, as_of, retry_caller)
     except sqlite3.Error as exc:
         response["answer_text"] = f"只读数据库访问失败（{type(exc).__name__}）"
-        trace.append({"layer": "database", "status": "error"})
+        _append_step(trace, "database", layer_start, status="error", matched=False, reason=response["answer_text"])

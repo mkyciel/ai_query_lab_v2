@@ -7,6 +7,7 @@ import subprocess
 import sys
 import time
 import urllib.request
+from collections import Counter
 from dataclasses import fields
 from pathlib import Path
 from statistics import mean, pstdev
@@ -16,7 +17,7 @@ from model_intent_adapter import load_config, read_api_key_env
 from pipeline_engine import L1, L2, L3, PluginConfig, run_query
 from plugins.agent_orchestrator import L5_RETRY
 from plugins.guardrails import L4, clarification_metrics
-from project_paths import BENCHMARK_PATH, EVAL_RUNS_DIR, PROJECT_ROOT
+from project_paths import BENCHMARK_PATH, EVAL_DIR, EVAL_RUNS_DIR, PROJECT_ROOT
 
 
 DEFAULT_REPORT_PATH = EVAL_RUNS_DIR / "phase1_metric_layer_report.json"
@@ -24,9 +25,10 @@ PHASE2_REPORT_PATH = EVAL_RUNS_DIR / "phase2_l1_l2_report.json"
 PHASE3_REPORT_PATH = EVAL_RUNS_DIR / "phase3_l1_l2_l3_report.json"
 PHASE4_REPORT_PATH = EVAL_RUNS_DIR / "phase4_full_report.json"
 EXTERNAL_REPORT_PATH = EVAL_RUNS_DIR / "external_benchmark_report.json"
+V2_DEV_BENCHMARK_PATH = EVAL_DIR / "dev_benchmark_v2.json"
 _BLIND_RECORD_FIELDS = (
     "id", "category", "expected_behavior", "passed", "route_layer", "status", "total_latency_ms",
-    "sql_executed_ok", "empty_result", "security_violations",
+    "sql_executed_ok", "empty_result", "security_violations", "run_id", "llm_call_count", "total_tokens",
 )
 
 
@@ -93,12 +95,19 @@ def _score_query(question: dict, result: dict, conn, blocked_operations: list[st
         trace=result["trace"],
         latency_sec=round(result["total_latency_ms"] / 1000, 4),
         total_latency_ms=result["total_latency_ms"],
+        run_id=result.get("run_id"),
+        llm_call_count=result.get("llm_call_count", 0),
+        total_tokens=result.get("total_tokens"),
     )
     for field in ("guardrail_rule", "clarification_options", "clarification_details", "metric_resolution",
                   "relative_time", "evidence_summary"):
         if field in result:
             record[field] = result[field]
     return record
+
+
+def _failure_code(record: dict) -> str | None:
+    return (record["failure_reason"] or "").partition(":")[0] or None
 
 
 def _run_once(plugins: PluginConfig, benchmark: dict, questions: list[dict], blind: bool) -> dict:
@@ -115,7 +124,7 @@ def _run_once(plugins: PluginConfig, benchmark: dict, questions: list[dict], bli
             stats = by_category[record["category"]]
             stats["total"] += 1
             stats["passed"] += int(record["passed"])
-            outcome = "PASS" if record["passed"] else "FAIL"
+            outcome = "通过" if record["passed"] else "未通过"
             print(f"[{index}/{len(questions)}] {record['id']} {record['route_layer']} {outcome}", flush=True)
 
     for stats in by_category.values():
@@ -127,7 +136,11 @@ def _run_once(plugins: PluginConfig, benchmark: dict, questions: list[dict], bli
     l2_hits = sum(record["route_layer"] == L2 for record in records)
     l3_hits = sum(record["route_layer"] == L3 for record in records)
     clarified = [record["route_layer"] == L4 and record["status"] == "clarified" for record in records]
+    expected_clarification = [record["expected_behavior"] == "clarify" for record in records]
+    unnecessary = sum(observed and not expected for expected, observed in zip(expected_clarification, clarified))
+    no_clarification_needed = total - sum(expected_clarification)
     with_sql = [record for record in records if record["generated_sql"]]
+    tokens = [record["total_tokens"] for record in records if record["total_tokens"] is not None]
     report = {
         "mode": "pipeline_ablation",
         "model": load_config().get("model", ""),
@@ -146,7 +159,13 @@ def _run_once(plugins: PluginConfig, benchmark: dict, questions: list[dict], bli
         "l4_clarify_count": sum(clarified),
         "l4_reject_count": sum(record["route_layer"] == L4 and record["status"] == "rejected" for record in records),
         "l5_retry_count": sum(step["layer"] == L5_RETRY for record in records for step in record["trace"]),
-        **clarification_metrics([record["expected_behavior"] == "clarify" for record in records], clarified),
+        **clarification_metrics(expected_clarification, clarified),
+        "coverage": round(sum(record["status"] == "ok" for record in records) / total, 4) if total else 0.0,
+        "over_clarification_rate": round(unnecessary / no_clarification_needed, 4) if no_clarification_needed else 0.0,
+        "error_attribution": dict(Counter(code for record in records if (code := _failure_code(record)))),
+        "llm_call_count": sum(record["llm_call_count"] for record in records),
+        "total_tokens": sum(tokens) if tokens else None,
+        "avg_latency_ms": round(mean(record["total_latency_ms"] for record in records), 2) if records else None,
         "security_violation_count": sum(bool(record["security_violations"]) for record in records),
         "sql_execution_success_rate": round(
             sum(record["sql_executed_ok"] for record in with_sql) / len(with_sql), 4
@@ -161,14 +180,14 @@ def _run_once(plugins: PluginConfig, benchmark: dict, questions: list[dict], bli
     if blind:
         report.update(blind_mode=True, dataset="external_test", records=[
             {**{field: record[field] for field in _BLIND_RECORD_FIELDS},
-             "failure_reason": (record["failure_reason"] or "").partition(":")[0] or None}
+             "failure_reason": _failure_code(record)}
             for record in records
         ])
     return report
 
 
 def _is_blind_benchmark(path: Path) -> bool:
-    return path.resolve() != BENCHMARK_PATH.resolve()
+    return path.resolve() not in (BENCHMARK_PATH.resolve(), V2_DEV_BENCHMARK_PATH.parent.resolve() / V2_DEV_BENCHMARK_PATH.name)
 
 
 def run_ablation(plugins: PluginConfig, limit: int | None = None,
@@ -260,6 +279,10 @@ def main() -> int:
     if args.out is None:
         if _is_blind_benchmark(args.benchmark):
             args.out = EXTERNAL_REPORT_PATH
+        elif args.benchmark.resolve() != BENCHMARK_PATH.resolve():
+            levels = "_".join(f"l{index}" for index, field in enumerate(fields(PluginConfig), 1)
+                              if field.name in plugin_names)
+            args.out = EVAL_RUNS_DIR / f"v2_dev_{levels or 'l0'}_report.json"
         elif plugin_names == known:
             args.out = PHASE4_REPORT_PATH
         elif {"guardrails", "agent_orchestrator"} & plugin_names:
