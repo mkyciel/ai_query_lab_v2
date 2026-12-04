@@ -82,6 +82,8 @@ class V2WebLabTests(unittest.TestCase):
                     "expected_revision: revision", "turtle", "obda_json", "shacl_turtle",
                     "shacl_turtle_snippet", "sample_violations"):
             self.assertIn(key, self.js)
+        for key in ("clarification_policy", "default_metric_aliases", "relative_time_anchor", "冲突口径组"):
+            self.assertIn(key, self.js)
         for action in ("edit-class", "edit-field", "create-relation", "edit-relation", "delete-relation",
                        "create-rule", "toggle-rule", "edit-rule", "delete-rule", "preview-rule"):
             self.assertIn(f'="{action}"', self.js)

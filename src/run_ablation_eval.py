@@ -6,11 +6,13 @@ import json
 import subprocess
 import sys
 import time
+import urllib.request
 from dataclasses import fields
 from pathlib import Path
+from statistics import mean, pstdev
 
 from baseline_text2sql import detect_sql_security_violations, evaluate_single_item, guarded_readonly_db
-from model_intent_adapter import load_config
+from model_intent_adapter import load_config, read_api_key_env
 from pipeline_engine import L1, L2, L3, PluginConfig, run_query
 from plugins.agent_orchestrator import L5_RETRY
 from plugins.guardrails import L4, clarification_metrics
@@ -21,6 +23,37 @@ DEFAULT_REPORT_PATH = EVAL_RUNS_DIR / "phase1_metric_layer_report.json"
 PHASE2_REPORT_PATH = EVAL_RUNS_DIR / "phase2_l1_l2_report.json"
 PHASE3_REPORT_PATH = EVAL_RUNS_DIR / "phase3_l1_l2_l3_report.json"
 PHASE4_REPORT_PATH = EVAL_RUNS_DIR / "phase4_full_report.json"
+EXTERNAL_REPORT_PATH = EVAL_RUNS_DIR / "external_benchmark_report.json"
+_BLIND_RECORD_FIELDS = (
+    "id", "category", "expected_behavior", "passed", "route_layer", "status", "total_latency_ms",
+    "sql_executed_ok", "empty_result", "security_violations",
+)
+
+
+def _call_blind_model(caller_layer, question, system_prompt, user_prompt, config=None) -> tuple[str, dict]:
+    """调用同一模型接口，盲测请求和回复仅保留在内存中。"""
+    config = load_config() if config is None else config
+    key = read_api_key_env(config.get("api_key_env", "AI_QUERY_LAB_API_KEY"))
+    base_url = config.get("base_url", "").rstrip("/")
+    if not key or not base_url:
+        raise RuntimeError("模型接口或凭据缺失")
+    payload = {
+        "model": config.get("model", ""), "temperature": 0,
+        "messages": [{"role": "system", "content": system_prompt}, {"role": "user", "content": user_prompt}],
+    }
+    request = urllib.request.Request(
+        f"{base_url}/chat/completions", data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"}, method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=float(config.get("timeout_seconds", 45))) as response:
+            body = json.load(response)
+        content = body["choices"][0]["message"]["content"]
+    except (OSError, ValueError, IndexError, KeyError, TypeError) as exc:
+        raise RuntimeError(f"盲测模型调用失败（{type(exc).__name__}）") from None
+    if not isinstance(content, str) or not content.strip():
+        raise RuntimeError("盲测模型回复为空或格式无效")
+    return content, body
 
 
 def _score_query(question: dict, result: dict, conn, blocked_operations: list[str]) -> dict:
@@ -61,21 +94,21 @@ def _score_query(question: dict, result: dict, conn, blocked_operations: list[st
         latency_sec=round(result["total_latency_ms"] / 1000, 4),
         total_latency_ms=result["total_latency_ms"],
     )
-    for field in ("guardrail_rule", "clarification_options", "evidence_summary"):
+    for field in ("guardrail_rule", "clarification_options", "clarification_details", "metric_resolution",
+                  "relative_time", "evidence_summary"):
         if field in result:
             record[field] = result[field]
     return record
 
 
-def run_ablation(plugins: PluginConfig, limit: int | None = None) -> dict:
+def _run_once(plugins: PluginConfig, benchmark: dict, questions: list[dict], blind: bool) -> dict:
     start = time.perf_counter()
-    benchmark = json.loads(BENCHMARK_PATH.read_text(encoding="utf-8"))
-    questions = benchmark["questions"][:limit]
     by_category = {category: {"total": 0, "passed": 0, "accuracy": 0.0} for category in benchmark["categories"]}
     records = []
+    route_options = {"model_caller": _call_blind_model} if blind else {}
     with guarded_readonly_db() as (conn, blocked_operations):
         for index, question in enumerate(questions, 1):
-            result = run_query(question["question"], plugins, as_of=benchmark["as_of"])
+            result = run_query(question["question"], plugins, as_of=benchmark["as_of"], **route_options)
             blocked_operations.clear()
             record = _score_query(question, result, conn, blocked_operations)
             records.append(record)
@@ -95,7 +128,7 @@ def run_ablation(plugins: PluginConfig, limit: int | None = None) -> dict:
     l3_hits = sum(record["route_layer"] == L3 for record in records)
     clarified = [record["route_layer"] == L4 and record["status"] == "clarified" for record in records]
     with_sql = [record for record in records if record["generated_sql"]]
-    return {
+    report = {
         "mode": "pipeline_ablation",
         "model": load_config().get("model", ""),
         "enabled_plugins": plugins.enabled(),
@@ -125,6 +158,49 @@ def run_ablation(plugins: PluginConfig, limit: int | None = None) -> dict:
         "by_category": by_category,
         "records": records,
     }
+    if blind:
+        report.update(blind_mode=True, dataset="external_test", records=[
+            {**{field: record[field] for field in _BLIND_RECORD_FIELDS},
+             "failure_reason": (record["failure_reason"] or "").partition(":")[0] or None}
+            for record in records
+        ])
+    return report
+
+
+def _is_blind_benchmark(path: Path) -> bool:
+    return path.resolve() != BENCHMARK_PATH.resolve()
+
+
+def run_ablation(plugins: PluginConfig, limit: int | None = None,
+                 benchmark_path: Path | None = None, runs: int = 1) -> dict:
+    if type(runs) is not int or runs < 1:
+        raise ValueError("runs 必须为正整数")
+    path = BENCHMARK_PATH if benchmark_path is None else Path(benchmark_path)
+    benchmark = json.loads(path.read_text(encoding="utf-8"))
+    questions = benchmark["questions"][:limit]
+    blind = _is_blind_benchmark(path) or benchmark.get("blind_mode") or benchmark.get("dataset") in (
+        "test", "external_test"
+    )
+    if runs == 1:
+        return _run_once(plugins, benchmark, questions, blind)
+    results = []
+    for run in range(1, runs + 1):
+        print(f"第 {run}/{runs} 次评测", flush=True)
+        results.append({"run": run, **_run_once(plugins, benchmark, questions, blind)})
+    rates = [report["passed"] / report["total"] if report["total"] else 0.0 for report in results]
+    first = results[0]
+    return {
+        **{field: first[field] for field in ("mode", "model", "enabled_plugins", "benchmark_version", "as_of", "total")},
+        **({"blind_mode": True, "dataset": "external_test"} if blind else {}),
+        "run_count": runs,
+        "runs": results,
+        "pass_rate_mean": round(mean(rates), 4),
+        "pass_rate_min": round(min(rates), 4),
+        "pass_rate_max": round(max(rates), 4),
+        "pass_rate_std": round(pstdev(rates), 4),
+        "consistent_pass_count": sum(all(record["passed"] for record in item)
+                                     for item in zip(*(report["records"] for report in results))),
+    }
 
 
 def export_excel(report_path: Path, excel_path: Path) -> None:
@@ -136,10 +212,39 @@ def export_excel(report_path: Path, excel_path: Path) -> None:
     )
 
 
+def _export_run_details(report: dict, excel_path: Path) -> None:
+    from openpyxl import Workbook
+
+    book = Workbook()
+    summary = book.active
+    summary.title = "评测汇总"
+    summary.append(["轮次", "题数", "通过数", "准确率"])
+    details = book.create_sheet(title="逐题评分")
+    columns = (*_BLIND_RECORD_FIELDS, "failure_reason")
+    details.append(["run", *columns])
+    for index, run in enumerate(report.get("runs", [report]), 1):
+        summary.append([index, run["total"], run["passed"], run["overall_accuracy"]])
+        for record in run["records"]:
+            details.append([index, *(json.dumps(record[field], ensure_ascii=False)
+                                     if isinstance(record[field], list) else record[field] for field in columns)])
+    if "runs" in report:
+        for field in ("pass_rate_mean", "pass_rate_min", "pass_rate_max", "pass_rate_std", "consistent_pass_count"):
+            summary.append([field, report[field]])
+    for sheet in book.worksheets:
+        sheet.freeze_panes = "A2"
+        for row in sheet.iter_rows():
+            for cell in row:
+                if cell.data_type == "f":
+                    cell.data_type = "s"
+    book.save(excel_path)
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="使用固定基准集运行问数引擎消融评测")
+    parser = argparse.ArgumentParser(description="使用指定基准集运行问数引擎消融评测")
     parser.add_argument("--plugins", nargs="+", default=[], help="插件名，以空格或逗号分隔")
     parser.add_argument("--limit", type=int, help="只评测前 N 题")
+    parser.add_argument("--benchmark", type=Path, default=BENCHMARK_PATH, help="题集 JSON 路径")
+    parser.add_argument("--runs", type=int, default=1, help="重复轮次，默认为 1")
     parser.add_argument("--out", type=Path, help="JSON 报告路径")
     parser.add_argument("--excel", type=Path, help="双 Sheet 核验表路径")
     args = parser.parse_args()
@@ -150,8 +255,12 @@ def main() -> int:
         parser.error(f"未知插件 {', '.join(sorted(unknown))}")
     if args.limit is not None and args.limit < 1:
         parser.error("--limit 必须大于 0")
+    if args.runs < 1:
+        parser.error("--runs 必须为正整数")
     if args.out is None:
-        if plugin_names == known:
+        if _is_blind_benchmark(args.benchmark):
+            args.out = EXTERNAL_REPORT_PATH
+        elif plugin_names == known:
             args.out = PHASE4_REPORT_PATH
         elif {"guardrails", "agent_orchestrator"} & plugin_names:
             levels = [f"l{index}" for index, field in enumerate(fields(PluginConfig), 1) if field.name in plugin_names]
@@ -170,15 +279,28 @@ def main() -> int:
             args.out = DEFAULT_REPORT_PATH
     if args.excel is not None and args.excel.resolve() == args.out.resolve():
         parser.error("--excel 和 --out 必须使用不同路径")
+    if args.benchmark.resolve() in {path.resolve() for path in (args.out, args.excel) if path is not None}:
+        parser.error("报告路径不能覆盖评测题集")
 
-    report = run_ablation(PluginConfig(**dict.fromkeys(plugin_names, True)), args.limit)
+    try:
+        report = run_ablation(PluginConfig(**dict.fromkeys(plugin_names, True)), args.limit, args.benchmark, args.runs)
+    except (OSError, json.JSONDecodeError) as exc:
+        parser.error(f"评测文件无法读取（{type(exc).__name__}）")
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, ensure_ascii=False, indent=2, default=str) + "\n", encoding="utf-8")
     print(f"JSON 报告已写入 {args.out}")
     if args.excel is not None:
         args.excel.parent.mkdir(parents=True, exist_ok=True)
-        export_excel(args.out, args.excel)
+        if args.runs > 1 or report.get("blind_mode"):
+            _export_run_details(report, args.excel)
+        else:
+            export_excel(args.out, args.excel)
         print(f"Excel 核验表已写入 {args.excel}")
+    if args.runs > 1:
+        print(f"{args.runs} 次准确率均值 {report['pass_rate_mean']:.1%}，"
+              f"范围 {report['pass_rate_min']:.1%}–{report['pass_rate_max']:.1%}，"
+              f"标准差 {report['pass_rate_std']:.1%}，每次都通过 {report['consistent_pass_count']} 题")
+        return 0
     print(
         f"准确率 {report['overall_accuracy']:.1%}，L1 命中率 {report['l1_hit_rate']:.1%}，"
         f"L2 命中率 {report['l2_hit_rate']:.1%}，L3 命中率 {report['l3_hit_rate']:.1%}，"
