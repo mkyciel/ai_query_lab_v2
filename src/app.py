@@ -52,6 +52,115 @@ def load_json(path: Path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+_BLIND_AGGREGATES = (
+    "total", "passed", "overall_accuracy", "accuracy", "by_category", "category_scores",
+    "run_count", "pass_rate_mean", "pass_rate_min", "pass_rate_max", "pass_rate_std", "consistent_pass_count",
+    "stability", "multi_run_stability", "coverage", "coverage_rate", "over_clarification_rate",
+    "error_attribution", "error_attribution_distribution", "error_distribution",
+    "tokens", "total_tokens", "token_usage", "llm_call_count", "latency_ms", "avg_latency_ms", "p50_latency_ms",
+    "p95_latency_ms", "total_latency_ms", "total_duration_sec",
+)
+_BLIND_PRIVATE_FIELDS = {"records", "question", "ground_truth_sql"}
+_DEV_ROUTE_METRICS = ("l1_hit_rate", "l2_hit_rate", "l3_hit_rate", "l4_clarify_count", "l4_reject_count",
+                      "l5_retry_count", "clarification_f1", "security_violation_count")
+
+
+def _v2_report_kind(path: Path, report: dict) -> str | None:
+    if (report.get("blind_mode") is True or report.get("dataset") in ("test", "external_test")
+            or path.name.startswith(("v2_test_", "test_"))):
+        return "test"
+    if isinstance(report.get("runs"), list) and any(
+        _v2_report_kind(path, run) == "test" for run in report["runs"] if isinstance(run, dict)
+    ):
+        return "test"
+    if str(report.get("benchmark_version", "")).startswith("2") or path.name.startswith(("v2_dev_", "dev_v2_")):
+        return "dev"
+    return None
+
+
+def _read_eval_report(path: Path) -> dict | None:
+    if not path.resolve().is_relative_to(EVAL_RUNS_DIR.resolve()):
+        return None
+    try:
+        report = load_json(path)
+    except (OSError, UnicodeError, json.JSONDecodeError):
+        return None
+    return report if isinstance(report, dict) else None
+
+
+def _aggregate_numbers(value):
+    if type(value) is int or isinstance(value, float) and math.isfinite(value):
+        return value
+    if isinstance(value, dict):
+        return {key: number for key, item in value.items() if key not in _BLIND_PRIVATE_FIELDS
+                and (number := _aggregate_numbers(item)) is not None}
+    if isinstance(value, list):
+        return [number for item in value if (number := _aggregate_numbers(item)) is not None]
+    return None
+
+
+def _blind_aggregates(report: dict) -> dict:
+    return {field: _aggregate_numbers(report[field]) for field in _BLIND_AGGREGATES if field in report}
+
+
+def _blind_run(report: dict) -> dict:
+    run = {key: report[key] for key in ("round_id", "run_id", "run", "date", "as_of", "benchmark_version")
+           if type(report.get(key)) in (str, int)}
+    run.update(_blind_aggregates(report))
+    if isinstance(report.get("summary"), dict):
+        run["summary"] = _blind_aggregates(report["summary"])
+    if isinstance(report.get("runs"), list):
+        run["runs"] = [_blind_run(item) for item in report["runs"] if isinstance(item, dict)]
+    return run
+
+
+def _dev_record_index(report: dict) -> dict:
+    by_id = {}
+    for run in [report, *report.get("runs", [])]:
+        for record in run.get("records", []):
+            if "id" in record:
+                by_id.setdefault(record["id"], record)
+    return by_id
+
+
+def _v2_eval_overview(reports: dict, test_runs: list) -> tuple[dict, dict]:
+    registered = EVAL_DIR / "dev_benchmark_v2.json"
+    benchmark = (load_json(registered) if registered.is_file()
+                 and registered.resolve() == EVAL_DIR.resolve() / registered.name else None)
+    indexes = {key: _dev_record_index(report) for key, report in reports.items()}
+    if benchmark is None and reports:
+        questions_by_id = {}
+        categories = {}
+        for records in indexes.values():
+            for question_id, record in records.items():
+                if "category" in record:
+                    categories[record["category"]] = None
+                if "question" not in record:
+                    continue
+                questions_by_id.setdefault(question_id, {field: record[field] for field in (
+                    "id", "question", "category", "pitfall_tag", "expected_behavior", "expected_answer_type",
+                    "expected_value", "ground_truth_sql",
+                ) if field in record})
+        first_report = next(iter(reports.values()))
+        benchmark = {"version": first_report.get("benchmark_version", "2.0"), "as_of": first_report.get("as_of"),
+                     "categories": list(categories), "questions": list(questions_by_id.values())}
+    rounds = []
+    for key, report in reports.items():
+        rounds.append({"round_id": report.get("round_id", key), "report_key": key,
+                       "report_file": f"eval/runs/{key}.json", **_blind_aggregates(report),
+                       **{field: report[field] for field in ("date", "enabled_plugins", "changes_from_prev",
+                                                           "delta_summary", "core_summary", *_DEV_ROUTE_METRICS)
+                          if field in report}})
+    questions = [{**question, **{key: index.get(question["id"]) for key, index in indexes.items()}}
+                 for question in (benchmark or {}).get("questions", [])]
+    dev = {"rounds": rounds, "benchmark": benchmark, "reports": reports, "questions": questions, "missing_reports": [],
+           "comparison_note": "按 v2.0 各轮评测展示实际路由与评分。" if reports
+           else "等待接入 Claude 制定的 v2.0 开发集并运行首版评测。"}
+    test_eval = {"runs": test_runs, "blind_mode": True,
+                 "note": "外部测试集盲测结果区仅展示汇总得分、覆盖率、错误归因及 Token 与时延。"}
+    return dev, test_eval
+
+
 def lab_eval_overview() -> dict:
     history = load_json(EVAL_HISTORY_PATH)
     seed = EVAL_DIR / "dev_benchmark_seed.json"
@@ -65,7 +174,8 @@ def lab_eval_overview() -> dict:
                           ("l1", "phase1_metric_layer_report.json"),
                           *route_report_files.items()):
         path = EVAL_RUNS_DIR / filename
-        reports[key] = load_json(path) if path.exists() else None
+        report = _read_eval_report(path)
+        reports[key] = report if report and _v2_report_kind(path, report) != "test" else None
         if reports[key] is None and key not in ("l3", "l4"):
             missing.append(filename)
         elif key in ("round0", "l0"):
@@ -90,10 +200,7 @@ def lab_eval_overview() -> dict:
         if report is None:
             continue
         path = EVAL_RUNS_DIR / route_report_files[key]
-        metric_fields = ("l1_hit_rate", "l2_hit_rate", "l3_hit_rate")
-        if key == "l4":
-            metric_fields += ("l4_clarify_count", "l4_reject_count", "l5_retry_count",
-                              "clarification_f1", "security_violation_count")
+        metric_fields = _DEV_ROUTE_METRICS if key == "l4" else _DEV_ROUTE_METRICS[:3]
         report_metrics = {field: report[field] for field in metric_fields if field in report}
         for item in rounds:
             if Path(item.get("report_file", "")).name == path.name:
@@ -102,32 +209,39 @@ def lab_eval_overview() -> dict:
         else:
             rounds.append({
                 "round_id": round_id,
-                "report_file": path.relative_to(PROJECT_ROOT).as_posix(),
+                "report_file": f"eval/runs/{path.name}",
                 "total": report["total"], "passed": report["passed"],
                 "overall_accuracy": report["overall_accuracy"], "by_category": report["by_category"],
                 **report_metrics, "delta_summary": summary, "changes_from_prev": changes, "core_summary": details,
             })
     known_reports = {"baseline_text2sql_report.json", "baseline_text2sql_report_v2.json",
                      "phase1_metric_layer_report.json", *route_report_files.values()}
-    # 只有开发集历史明确引用的报告，或以 dev_ 命名的开发集报告进入此区。
+    # 兼容历史引用和旧开发集命名，v2 报告单独归类。
     referenced = {Path(round_["report_file"]).name for round_ in rounds if round_.get("report_file")}
-    candidates = referenced | {path.name for path in EVAL_RUNS_DIR.glob("dev_*.json")}
-    for filename in sorted(candidates - known_reports):
-        path = EVAL_RUNS_DIR / filename
-        if path.suffix != ".json" or not path.resolve().is_relative_to(EVAL_RUNS_DIR.resolve()):
+    v2_reports, test_runs = {}, []
+    for path in sorted(EVAL_RUNS_DIR.glob("*.json")):
+        if path.name in known_reports:
             continue
-        if not path.exists():
-            missing.append(filename)
+        report = _read_eval_report(path)
+        if report is None:
             continue
-        report = load_json(path)
-        if report.get("blind_mode") or report.get("dataset") in ("test", "external_test"):
-            continue
-        reports[path.stem] = report
-        if filename not in referenced:
-            rounds.append({"round_id": report.get("round_id", path.stem),
-                           "report_file": path.relative_to(PROJECT_ROOT).as_posix(),
-                           **{field: report[field] for field in ("total", "passed", "overall_accuracy", "by_category")
-                              if field in report}})
+        kind = _v2_report_kind(path, report)
+        if kind == "test":
+            run = _blind_run(report)
+            run.setdefault("round_id", path.stem)
+            run["report_file"] = f"eval/runs/{path.name}"
+            test_runs.append(run)
+        elif kind == "dev":
+            v2_reports[path.stem] = report
+        elif path.name in referenced or path.name.startswith("dev_"):
+            reports[path.stem] = report
+            if path.name not in referenced:
+                rounds.append({"round_id": report.get("round_id", path.stem),
+                               "report_file": f"eval/runs/{path.name}",
+                               **{field: report[field] for field in ("total", "passed", "overall_accuracy", "by_category")
+                                  if field in report}})
+    missing.extend(filename for filename in sorted(referenced - known_reports)
+                   if filename.endswith(".json") and not (EVAL_RUNS_DIR / filename).exists())
     indexes = {key: {record["id"]: record for record in (report or {}).get("records", [])}
                for key, report in reports.items()}
     questions = [{**question, **{key: indexes[key].get(question["id"]) for key in ("l0", "l1", "l2", "l3", "l4")}}
@@ -136,11 +250,12 @@ def lab_eval_overview() -> dict:
                 "questions": questions, "missing_reports": missing,
                 "comparison_note": "历史 L0 为 45 题，当前基准与 L1 为 46 题；未出现在报告中的题目显示为未评测。"
                                    "各轮按原始分母展示，复判含评分与快照修订，不等同于纯插件增益。"}
-    return {**dev_eval, "dev_eval": dev_eval, "test_eval": {
-        "runs": [], "blind_mode": True,
-        "note": "外部测试集盲测结果区（仅展示汇总准确率、分类得分与错误归因分布，不保存或展示题目原文与标准 SQL）。"
-                "待 Phase B 评测框架接入后自动呈现。",
-    }}
+    v2_dev, test_eval = _v2_eval_overview(v2_reports, test_runs)
+    return {**dev_eval, "dev_eval": dev_eval, "test_eval": test_eval,
+            "default_version": "v2.0" if v2_dev["rounds"] or test_runs else "v1.0",
+            "versions": {"v1.0": {"label": "v1.0（历史归档）", "has_test_eval": False, "dev_eval": dev_eval},
+                         "v2.0": {"label": "v2.0（当前演进）", "has_test_eval": True,
+                                  "dev_eval": v2_dev, "test_eval": test_eval}}}
 
 
 def parse_plugins(value):
@@ -281,6 +396,8 @@ class Handler(BaseHTTPRequestHandler):
         governance_assets = {
             "/v2_governance.js": (WEB_DIR / "v2_governance.js", "text/javascript; charset=utf-8"),
             "/v2_governance.css": (WEB_DIR / "v2_governance.css", "text/css; charset=utf-8"),
+            "/trace_inspector.js": (WEB_DIR / "trace_inspector.js", "text/javascript; charset=utf-8"),
+            "/trace_inspector.css": (WEB_DIR / "trace_inspector.css", "text/css; charset=utf-8"),
         }
         if parsed.path in governance_assets and not parsed.params:
             file, content_type = governance_assets[parsed.path]

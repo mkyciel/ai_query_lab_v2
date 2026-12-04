@@ -13,7 +13,7 @@ from rdflib.exceptions import ParserError
 from rdflib.namespace import RDFS, XSD
 
 from baseline_text2sql import SENSITIVE_COLUMNS
-from llm_audit import L2, call_chat_completion_audited
+from llm_audit import L2, call_chat_completion_audited, capture_prompt_sections
 from metric_governance_v2 import describe_identifier as identifier
 from model_intent_adapter import parse_json
 from plugins.metric_layer import (
@@ -39,7 +39,9 @@ PLAN_FIELDS = {"can_answer_by_ontology", "target_class", "measures", "group_by",
 
 
 class UnsupportedObdaMapping(ValueError):
-    pass
+    def __init__(self, message, available_scd2_paths=()):
+        super().__init__(message)
+        self.available_scd2_paths = available_scd2_paths
 
 
 def load_ontology_context(*, assets=None) -> dict:
@@ -48,7 +50,12 @@ def load_ontology_context(*, assets=None) -> dict:
     else:
         ontology, mappings, _ = assets
     if "relations" in mappings or any("fields" in entry for entry in mappings["classes"].values()):
-        raise UnsupportedObdaMapping("L2 待 Phase C 适配 v2 资产")
+        fields = ("id", "label", "source", "target", "time_field", "valid_interval")
+        raise UnsupportedObdaMapping(
+            "L2 待 Phase C 适配 v2 资产",
+            [{key: relation.get(key) for key in fields} for relation in mappings.get("relations", [])
+             if relation.get("relation_kind") == "scd2_temporal"],
+        )
     if assets is None:
         ontology = Graph().parse(ONTOLOGY_V2_PATH, format="turtle")
     classes = {}
@@ -466,7 +473,10 @@ def _intent_prompt(context, as_of):
         name: [rel["from_class"], rel["to_class"], rel["cardinality"]]
         for name, rel in context["relationships"].items()
     }
-    return (
+    sections = {"本体类与公开属性": json.dumps(concepts, ensure_ascii=False),
+                "关系及基数": json.dumps(relationships, ensure_ascii=False),
+                "枚举及同义词": json.dumps(context["enum_aliases"], ensure_ascii=False)}
+    prompt = (
         "你是借贷数据本体查询规划器。只输出一个 JSON 对象，禁止生成 SQL 或答案数字。必须包含布尔字段 can_answer_by_ontology。"
         "若能完整回答，填写 target_class（统计粒度）、measures、group_by、filters、exists_filters、two_stage_entity、reason。"
         "空数组用 []，无实体键用 null。字段使用 Class.property。聚合计划格式如下：\n"
@@ -494,10 +504,11 @@ def _intent_prompt(context, as_of):
         "未明确笔均还是户均、渠道所属业务环节、高风险的来源和范围、注册队列的放款统计期间时返回 false。"
         "纯口径解释、数与制度混合、写操作、敏感列、预测以及本体范围外问题均返回 false。"
         "不可忽略原问题的任何条件，无法表达的计算返回 false 并写 reason。\n"
-        f"本体类与属性={json.dumps(concepts, ensure_ascii=False)}\n"
-        f"关系及基数={json.dumps(relationships, ensure_ascii=False)}\n"
-        f"枚举及同义词={json.dumps(context['enum_aliases'], ensure_ascii=False)}"
+        f"本体类与属性={sections['本体类与公开属性']}\n"
+        f"关系及基数={sections['关系及基数']}\n"
+        f"枚举及同义词={sections['枚举及同义词']}"
     )
+    return prompt, sections
 
 
 def _call_ontology_llm(question: str, system_prompt: str) -> str:
@@ -505,28 +516,50 @@ def _call_ontology_llm(question: str, system_prompt: str) -> str:
     return content
 
 
-def resolve_with_ontology_obda(question: str, conn, as_of: str = DEFAULT_AS_OF, llm_caller=None) -> dict:
+def resolve_with_ontology_obda(question: str, conn, as_of: str = DEFAULT_AS_OF, llm_caller=None, *,
+                               trace_details=None) -> dict:
     reason = _scope_reason(question)
     if reason:
         return {"matched": False, "reason": reason}
+    details = {} if trace_details is None else trace_details
+    items = details.setdefault("items", {})
     try:
         context = load_ontology_context()
+        items["已屏蔽敏感列数"] = len({(entry["table"], attr["column"])
+                                       for entry in context["classes"].values()
+                                       for attr in entry["attributes"].values() if attr["sensitive"]})
         caller = _call_ontology_llm if llm_caller is None else llm_caller
-        reply = caller(question, _intent_prompt(context, as_of))
+        system_prompt, sections = _intent_prompt(context, as_of)
+        with capture_prompt_sections(L2, sections):
+            reply = caller(question, system_prompt)
         plan = parse_json(reply) if isinstance(reply, str) else reply
     except UnsupportedObdaMapping as exc:
+        items["资产定义的 SCD2 关系（待适配）"] = list(exc.available_scd2_paths)
         return {"matched": False, "reason": str(exc)}
     except (OSError, RuntimeError, ValueError, LookupError, TypeError, SyntaxError, ParserError) as exc:
-        return {"matched": False, "reason": f"L2 本体或意图解析失败（{type(exc).__name__}）"}
+        return {"matched": False, "status": "error", "reason": f"L2 本体或意图解析失败（{type(exc).__name__}）"}
 
     if not isinstance(plan, dict) or type(plan.get("can_answer_by_ontology")) is not bool:
         return {"matched": False, "reason": "L2 意图缺少布尔字段 can_answer_by_ontology"}
+    items["模型规划意图"] = {label: plan.get(field) for label, field in (
+        ("目标类", "target_class"), ("度量", "measures"), ("分组", "group_by"),
+        ("筛选", "filters"), ("关联存在筛选", "exists_filters"),
+    )}
     if not plan["can_answer_by_ontology"]:
         reason = plan.get("reason")
         return {"matched": False, "reason": reason.strip()[:300] if isinstance(reason, str) and reason.strip()
                 else "问题需要澄清或超出 L2 查询范围"}
     try:
         sql, citation = compile_obda_sql(plan, as_of, context)
+        details["generated_sql"] = sql
+        items["参与的本体类"] = citation["ontology_classes"]
+        items["外键与 SCD2 关系路径"] = [
+            {**path, "关系类型": ["SCD2 时态关系" if context["relationships"][name].get("relation_kind") == "scd2_temporal"
+                                  else "外键关系" for name in path["relationships"]]}
+            for path in citation["relationship_paths"]
+        ]
+        items["防扇出守卫"] = ("下游关联通过 EXISTS 筛选，避免一对多关联重复计算。"
+                              if citation["fanout_guard"] else "仅允许不放大统计粒度的关联路径。")
         cursor = conn.execute(sql)
         if citation["answer_type"] == "table_grouped":
             columns = [column[0] for column in cursor.description]
@@ -538,6 +571,6 @@ def resolve_with_ontology_obda(question: str, conn, as_of: str = DEFAULT_AS_OF, 
     except (LookupError, TypeError) as exc:
         return {"matched": False, "reason": f"L2 映射定义不完整（{type(exc).__name__}）"}
     except sqlite3.Error as exc:
-        return {"matched": False, "reason": f"L2 本体 SQL 执行失败（{type(exc).__name__}）"}
+        return {"matched": False, "status": "error", "reason": f"L2 本体 SQL 执行失败（{type(exc).__name__}）"}
     return {"matched": True, "generated_sql": sql, "citation": citation,
             "reason": "本体计划通过属性与关系校验并执行成功", **result}
