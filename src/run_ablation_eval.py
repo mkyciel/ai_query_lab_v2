@@ -244,10 +244,11 @@ def run_ablation(plugins: PluginConfig, limit: int | None = None,
     }
 
 
-def export_excel(report_path: Path, excel_path: Path) -> None:
+def export_excel(report_path: Path, excel_path: Path, benchmark_path: Path = BENCHMARK_PATH) -> None:
     exporter = PROJECT_ROOT / "tools" / "export_phase0_excel.py"
     subprocess.run(
-        [sys.executable, str(exporter), "--report", str(report_path), "--out", str(excel_path)],
+        [sys.executable, str(exporter), "--report", str(report_path),
+         "--benchmark", str(benchmark_path), "--out", str(excel_path)],
         check=True,
         stdout=subprocess.DEVNULL,
     )
@@ -339,7 +340,7 @@ def main() -> int:
         if args.runs > 1 or report.get("blind_mode"):
             _export_run_details(report, args.excel)
         else:
-            export_excel(args.out, args.excel)
+            export_excel(args.out, args.excel, args.benchmark)
         print(f"Excel 核验表已写入 {args.excel}")
     if args.runs > 1:
         print(f"{args.runs} 次准确率均值 {report['pass_rate_mean']:.1%}，"

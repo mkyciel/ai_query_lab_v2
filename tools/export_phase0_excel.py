@@ -52,10 +52,11 @@ def style_sheet(ws, widths: list[int]) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--report", type=Path, default=REPORT_PATH)
+    parser.add_argument("--benchmark", type=Path, default=BENCHMARK_PATH)
     parser.add_argument("--out", type=Path, default=OUT_PATH)
     args = parser.parse_args()
 
-    bench = json.loads(BENCHMARK_PATH.read_text(encoding="utf-8"))
+    bench = json.loads(args.benchmark.read_text(encoding="utf-8"))
     report = json.loads(args.report.read_text(encoding="utf-8"))
     qmap = {q["id"]: q for q in bench["questions"]}
 
@@ -74,11 +75,11 @@ def main() -> None:
         ws1.append([
             q["id"],
             q["category"],
-            q["pitfall_tag"],
+            q.get("pitfall_tag", ""),
             q["question"],
             q["expected_behavior"],
-            q["expected_answer_type"],
-            fmt_val(q["expected_value"]),
+            q.get("expected_answer_type", ""),
+            fmt_val(q.get("expected_value")),
             q.get("tolerance", ""),
             q.get("ground_truth_sql") or "",
             ", ".join(q.get("expected_keywords", [])),
@@ -99,10 +100,19 @@ def main() -> None:
     for rec in report["records"]:
         q = qmap.get(rec["id"], {})
         passed_label = "PASS" if rec["passed"] else "FAIL"
+        raw_preview = rec.get("raw_response_preview") or ""
+        if not raw_preview:
+            for step in rec.get("trace", []):
+                calls = step.get("llm_calls") or []
+                if calls and calls[-1].get("raw_response"):
+                    raw_preview = str(calls[-1]["raw_response"])[:500]
+                    break
+        if not raw_preview:
+            raw_preview = str(rec.get("answer_text") or "")[:500]
         row = [
             rec["id"],
             rec["category"],
-            rec["question"],
+            rec.get("question") or q.get("question", ""),
             rec["expected_behavior"],
             passed_label,
             rec.get("failure_reason") or "",
@@ -112,7 +122,7 @@ def main() -> None:
             "是" if rec.get("empty_result") else "否",
             fmt_val(q.get("expected_value")),
             q.get("ground_truth_sql") or "",
-            rec.get("raw_response_preview") or "",
+            raw_preview,
             rec.get("latency_sec", ""),
             rec.get("route_layer") or ("" if ablation else L0),
         ]
