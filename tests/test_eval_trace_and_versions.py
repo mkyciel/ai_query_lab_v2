@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import app
 import llm_audit
 import run_ablation_eval as evaluator
+from baseline_text2sql import GLOBAL_CONTEXT_SOURCE
 from pipeline_engine import L0, L1, L2, L3, L4, L5, L5_RETRY, PluginConfig, run_query
 from plugins import hybrid_rag, metric_layer, ontology_obda
 
@@ -68,17 +69,24 @@ class EvalTraceTests(unittest.TestCase):
             return "SELECT 1"
 
         config = PluginConfig(guardrails=True)
-        result = run_query("上个月平均授信额度是多少？", config, llm_caller=caller)
+        result = run_query("上个月平均授信额度是多少？", config, as_of="2026-05-10", llm_caller=caller)
         guard, fallback = self.check_steps(result, [L4, L0])
         self.assertEqual(guard["status"], "passed")
         self.assertTrue(items(guard)["是否命中默认口径"])
         self.assertEqual(items(guard)["指标口径"]["公式"], result["metric_resolution"]["calculation"])
-        self.assertIn("上个月", items(guard)["相对时间换算"])
+        global_items = items(guard)[GLOBAL_CONTEXT_SOURCE]
+        self.assertEqual(global_items["业务观测日（as_of）"], "2026-05-10")
+        translated, = global_items["相对时间换算"]
+        self.assertIn("2026-04-01 至 2026-04-30", translated)
+        self.assertIn(translated, prompts[0][1])
+        self.assertEqual(result["relative_time"]["as_of"], "2026-05-10")
         guidance = guard["layer_context"]["injected_to_model"]
-        self.assertIn("2026-12-01 至 2026-12-31", guidance)
-        self.assertIn("2027-01-15", guidance)
         self.assertIn(guidance, prompts[0][1])
-        self.check_call(fallback, *prompts[0], "SELECT 1", [(L4, "默认指标口径"), (L4, "相对时间换算")])
+        call = self.check_call(fallback, *prompts[0], "SELECT 1", [
+            (L4, "默认指标口径"), (GLOBAL_CONTEXT_SOURCE, "全局业务观测日"), (GLOBAL_CONTEXT_SOURCE, "相对时间换算"),
+        ])
+        sections = {(section["source"], section["name"]) for section in call["injected_sections"]}
+        self.assertNotIn((L4, "相对时间换算"), sections)
         self.assertEqual((result["llm_call_count"], result["total_tokens"]), (1, None))
 
         result = run_query("首逾率是多少？", config, llm_caller=caller)
@@ -96,7 +104,7 @@ class EvalTraceTests(unittest.TestCase):
             "allowed_time_fields": {"register_time": "register_time"}, "allowed_dimensions": {},
             "base_where": [], "base_from": "dwd_user_info", "select_expr": "COUNT(*)", "answer_type": "scalar_number",
         }]}
-        question = "有多少注册用户？"
+        question = "上季度有多少注册用户？"
         reply = {"can_answer_by_metric": True, "metric_id": "users"}
         prompts = []
 
@@ -113,7 +121,8 @@ class EvalTraceTests(unittest.TestCase):
         self.assertEqual(items(step)["选中指标"]["口径公式"], "COUNT(*)")
         self.assertEqual(items(step)["选中指标"]["时间字段"], "register_time")
         self.assertEqual(step["layer_context"]["generated_sql"], result["generated_sql"])
-        self.check_call(step, *prompts[0], reply, [(L1, "候选指标")])
+        self.assertIn("2026-10-01 至 2026-12-31", prompts[0][1])
+        self.check_call(step, *prompts[0], reply, [(L1, "候选指标"), (GLOBAL_CONTEXT_SOURCE, "相对时间换算")])
 
     def test_ontology_captures_intent_paths_masking_and_fanout_guard(self):
         context = {"classes": {
@@ -177,7 +186,7 @@ class EvalTraceTests(unittest.TestCase):
                 self.check_call(step, *prompts[0], reply, [(L3, "手册章节"), (L3, "脱敏表结构")])
 
     def test_l0_and_retry_keep_both_prompts_sql_and_token_counts(self):
-        question = "注册用户数是多少？"
+        question = "去年注册用户数是多少？"
         first_sql = "SELECT COUNT(*) FROM missing_trace_table;"
         fixed_sql = "SELECT COUNT(*) FROM dwd_user_info;"
         prompts = {}
@@ -202,7 +211,10 @@ class EvalTraceTests(unittest.TestCase):
         self.assertEqual(items(retry)["修正 SQL"], fixed_sql)
         self.assertEqual(items(retry)["只读执行状态"], "执行成功")
         self.assertTrue(result["evidence_summary"]["是否触发重试"])
-        self.check_call(retry, *prompts[L5_RETRY], replies[L5_RETRY], [(L0, "首次执行反馈"), (L2, "本体枚举及同义词")])
+        self.assertIn("2026-01-01 至 2026-12-31", prompts[L5_RETRY][1])
+        self.check_call(retry, *prompts[L5_RETRY], replies[L5_RETRY], [
+            (L0, "首次执行反馈"), (L2, "本体枚举及同义词"), (GLOBAL_CONTEXT_SOURCE, "相对时间换算"),
+        ])
         self.assertEqual((result["llm_call_count"], result["total_tokens"]), (2, 54))
 
     def test_audited_and_failed_mock_calls_are_captured_and_redacted(self):
