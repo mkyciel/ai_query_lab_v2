@@ -410,7 +410,7 @@ function toggleQuestionDetail(event) {
   }
   const allRounds = devEval.rounds.map(({key, name}) => ({key, name, record: question.evaluations.get(key)}));
   const selected = allRounds.findLast(round => round.record) ?? allRounds[0];
-  container.innerHTML = inspector.renderRecordDetail({question, allRounds, version: evalVersion,
+  container.innerHTML = inspector.render({mode: 'eval', question, allRounds, version: evalVersion,
     record: selected?.record, roundName: selected?.name, selectedRoundKey: selected?.key});
   inspector.bind(container);
 }

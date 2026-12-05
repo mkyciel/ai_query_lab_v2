@@ -144,7 +144,7 @@ for (const label of ['本轮执行结论', '未通过', '最终 SQL', '失败原
   'L0 SQL 兜底', 'L5 反思重试', '放行', '重试成功', '已规划', '日期换算', '候选指标', '本体路径',
   '手册段落', '本步骤由本地规则/元数据直接判定，未调用大模型', '向后续大模型注入的信息',
   '输入 120 · 输出 15 · 总计 135 Token', '注入来源', '48 字符',
-  'System Prompt', 'User Prompt', 'Raw Response', '系统内容 ' + escaped, '提问内容 ' + escaped,
+  '系统提示词', '用户提示词', '模型原始回复', '系统内容 ' + escaped, '提问内容 ' + escaped,
   '原始回复 ' + escaped, '业务依据 ' + escaped, '标准查询 ' + escaped]) {
   assert.ok(html.includes(label), label);
 }
@@ -155,7 +155,7 @@ assert.doesNotMatch(html, /<img|历史归档记录/);
 
 const olderHtml = inspector.renderRecordDetail({record: {...old, trace: undefined}, question, version: 'v1.0'});
 assert.match(olderHtml, /未记录逐步执行轨迹/);
-assert.match(olderHtml, /未采集完整 Prompt 投喂报文/);
+assert.match(olderHtml, /未采集完整的模型提示词/);
 assert.match(olderHtml, /历史 SQL/);
 assert.match(olderHtml, /历史引用/);
 assert.match(olderHtml, /历史证据/);
@@ -178,27 +178,117 @@ const roundClick = (index, pressed = false) => onClick({target: {
     {dataset: {tiRound: String(index)}, getAttribute: () => String(pressed)} : null,
 }});
 const copyButton = {closest: () => ({querySelector: () => ({textContent: call.system_prompt})})};
+const disclosures = [{open: false}, {open: true}];
+const toggleDisclosures = action => onClick({target: {closest: selector => selector === '[data-ti-disclosures]' ?
+  {dataset: {tiDisclosures: action}, closest: () => ({querySelectorAll: scope => {
+    assert.equal(scope, '.ti-steps details');
+    return disclosures;
+  }})} : null}});
 
 (async () => {
   await onClick({target: {closest: selector => selector === '[data-ti-copy]' ? copyButton : null}});
   assert.deepEqual(clipboard, [call.system_prompt]);
   assert.equal(copyButton.textContent, '已复制');
   assert.equal(feedback.textContent, '已复制到剪贴板。');
+  const structuredCopy = {dataset: {tiCopy: '{"名称":"放款额"}'}};
+  await onClick({target: {closest: selector => selector === '[data-ti-copy]' ? structuredCopy : null}});
+  assert.equal(clipboard.at(-1), '{"名称":"放款额"}');
+  await toggleDisclosures('open');
+  assert.deepEqual(disclosures.map(item => item.open), [true, true]);
+  await toggleDisclosures('close');
+  assert.deepEqual(disclosures.map(item => item.open), [false, false]);
   await roundClick(0);
   assert.match(root.innerHTML, /data-ti-round="0" aria-pressed="true"/);
   assert.match(root.innerHTML, /历史步骤/);
   assert.match(root.innerHTML, /1,250 ms/);
   assert.match(root.innerHTML, /模型调用未记录/);
-  assert.doesNotMatch(root.innerHTML, /System Prompt/);
+  assert.doesNotMatch(root.innerHTML, /系统提示词/);
   await roundClick(0, true);
   await roundClick(2);
   assert.match(root.innerHTML, /该轮报告中没有此题/);
   assert.match(root.innerHTML, /标准参考依据/);
   await roundClick(1);
-  assert.match(root.innerHTML, /System Prompt/);
+  assert.match(root.innerHTML, /系统提示词/);
   assert.deepEqual(selections, ['archive', 'missing', 'latest']);
   assert.equal(focuses, 3);
 })().catch(error => { console.error(error); process.exitCode = 1; });
+""", "-")
+
+    def test_trace_inspector_modes_reference_and_injected_context(self):
+        self.run_node(r"""
+const assert = require('node:assert/strict');
+const {readFileSync} = require('node:fs');
+const vm = require('node:vm');
+const sandbox = {window: {}};
+vm.runInNewContext(readFileSync('src/web/trace_inspector.js', 'utf8'), sandbox);
+const inspector = sandbox.window.traceInspector;
+const question = {
+  pitfall_tag: 'time_role', expected_behavior: 'hybrid_sql_doc',
+  business_rationale: '以申请日归属月份', gold_values_all: {申请笔数: 489, 每人平均笔数: 2.224949},
+  expected_value: '只供单字段评分', ground_truth_sql: 'SELECT 1',
+};
+const call = {
+  model: '测试模型', caller_layer: 'L3_hybrid_rag', status: 'success', system_prompt: '完整系统内容',
+  user_prompt: '查询示例', raw_response: '模型回复内容', usage: {prompt_tokens: 8, completion_tokens: 2, total_tokens: 10},
+  injected_sections: [
+    {source: 'global_context', name: '当期观测日', char_count: 19},
+    {source: 'L3_hybrid_rag', label: '优先使用标签', name: '兼容名称不显示'},
+    {source: 'L3_hybrid_rag', label: '', name: '空标签回退名称'},
+  ],
+};
+const record = {status: 'ok', route_layer: 'L3_hybrid_rag', answer_text: '已执行查询',
+  citations: [{title: '业务手册引用'}], trace: [
+    {layer: 'global_context', layer_context: {injected_to_model: {as_of: '2027-01-15',
+      relative_time: {expression: '上月', start_date: '2026-12-01'}}}},
+    {layer: 'global_clock', as_of: '2027-01-16'},
+    {layer: 'L1_metric_layer', matched_metric: {名称: '申请笔数'}},
+    {layer: 'L2_ontology_obda', ontology_context: {relationship_paths: ['申请 → 客户']},
+      layer_context: {items: [{label: '枚举规则', value: '归一化枚举'}]}},
+    {layer: 'L3_hybrid_rag', retrieved_chunks: [
+      {doc_id: 'M-01', title: '额度规则', source: '业务手册', score: 0.93, excerpt: '摘要 <查阅>'},
+      {doc_id: 'M-02', title: '申请规则', score: 0.75, content: '片段正文'},
+    ], llm_calls: [call]},
+    {layer: 'L0_bare_text2sql', injected_context: '脱敏表结构\n仅允许读取公开字段'},
+  ]};
+const allRounds = [{key: 'a', name: '第一轮', record}, {key: 'b', name: '第二轮', record}];
+const options = {question, record, allRounds, version: 'v2.0'};
+const evalHtml = inspector.render({mode: 'eval', ...options});
+const reference = evalHtml.match(/<section class="ti-card ti-reference">[\s\S]*?<\/section>/)[0];
+assert.deepEqual([...reference.matchAll(/<dt>([^<]+)<\/dt>/g)].map(match => match[1]),
+  ['考点', '期望行为', '业务口径说明', '标准答案', '申请笔数', '每人平均笔数']);
+for (const label of ['时间字段选择', '同时给出数据结果与手册依据', '以申请日归属月份',
+  '<dd>489</dd>', '<dd>2.224949</dd>', '<summary>标准 SQL</summary>']) assert.ok(reference.includes(label), label);
+assert.doesNotMatch(reference, /只供单字段评分|hybrid_sql_doc|time_role/);
+const legacy = inspector.renderRecordDetail({question: {...question, gold_values_all: {}, expected_value: 0}, record});
+assert.match(legacy, /<dt>标准答案<\/dt><dd>0<\/dd>/);
+
+const query = inspector.renderExecutionTrace(record);
+for (const label of ['执行结果', '执行流水线', '业务引用', '全局运行上下文', '观测日', '2027-01-15',
+  '2027-01-16', '相对时间换算', '2026-12-01', '匹配的指标', '本体上下文', '申请 → 客户',
+  '归一化枚举', 'ti-chunk', '额度规则', '来源 业务手册 · M-01', '得分 0.93', '摘要 &lt;查阅&gt;',
+  '复制 片段摘要', '复制 片段正文', '当期观测日', '优先使用标签', '空标签回退名称', '脱敏表结构']) {
+  assert.ok(query.includes(label), label);
+}
+assert.doesNotMatch(query, /本轮执行结论|标准参考依据|切换评测轮次|兼容名称不显示|global_clock/);
+const noContext = inspector.renderExecutionTrace(record, {showInjectedContext: false, showResult: false});
+assert.match(noContext, /执行流水线/);
+assert.match(noContext, /完整系统内容/);
+assert.doesNotMatch(noContext, /执行结果|注入来源|当期观测日|2027-01-15|额度规则/);
+
+const audit = inspector.renderLlmCalls([call]);
+assert.match(audit, /模型调用明细/);
+assert.match(audit, /输入 8 · 输出 2 · 总计 10 Token/);
+assert.match(audit, /系统提示词[\s\S]*用户提示词[\s\S]*模型原始回复/);
+assert.match(audit, /全局运行上下文 · 当期观测日 · 19 字符/);
+assert.doesNotMatch(audit, /标准参考依据|执行流水线|业务引用|切换评测轮次/);
+assert.match(inspector.render({mode: 'audit', record}), /模型回复内容/);
+assert.doesNotMatch(inspector.renderLlmCalls([call], {showInjectedContext: false}), /注入来源/);
+const referenceOnly = inspector.render({mode: 'query', ...options, showReference: true,
+  showPipeline: false, showRounds: false, showResult: false, showCitations: false});
+assert.match(referenceOnly, /标准参考依据/);
+assert.doesNotMatch(referenceOnly, /执行结果|执行流水线|业务引用|切换评测轮次/);
+assert.match(inspector.render({mode: 'query', record, showPipeline: false}), /业务引用/);
+assert.match(inspector.render({mode: 'query', ...options, showRounds: true}), /切换评测轮次/);
 """, "-")
 
     def test_evaluation_versions_switch_and_only_render_blind_aggregates(self):
@@ -278,7 +368,8 @@ const versioned = {
     rounds: [{round_id: 'v2 首版', report_file: 'reports/dev_first.json'}],
     reports: {dev_first: {overall_accuracy: 1, records: [{id: 'DEV-1', question: '开发集示例',
       answer_text: '本轮作答', passed: true, trace: [{layer: 'L4_guardrails', llm_calls: []}]}]}},
-    questions: [{id: 'DEV-1', category: 'C1_standard_metric', expected_value: 15}],
+    questions: [{id: 'DEV-1', category: 'C1_standard_metric', expected_value: 15,
+      gold_values_all: {申请数: 15, 通过数: 12}}],
   }, test_eval: {runs, blind_mode: true, note: privateText}},
 };
 
@@ -307,7 +398,9 @@ const versioned = {
   assert.match(ui.get('eval-content').innerHTML, /100.0%/);
   assert.match(ui.get('question-rows').innerHTML, /DEV-1/);
   assert.match(ui.get('question-rows').innerHTML, /开发集示例/);
-  assert.match(ui.expandFirst(), /本轮作答/);
+  const detail = ui.expandFirst();
+  assert.match(detail, /本轮作答/);
+  assert.match(detail, /<dt>标准答案<\/dt>[\s\S]*<dt>通过数<\/dt><dd>12<\/dd>/);
   ui.showTest();
   assert.equal(ui.get('eval-content').hidden, true);
   assert.equal(ui.get('blind-content').hidden, false);
