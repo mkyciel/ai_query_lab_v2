@@ -73,7 +73,7 @@ def _v2_report_kind(path: Path, report: dict) -> str | None:
         _v2_report_kind(path, run) == "test" for run in report["runs"] if isinstance(run, dict)
     ):
         return "test"
-    if str(report.get("benchmark_version", "")).startswith("2") or path.name.startswith(("v2_dev_", "dev_v2_")):
+    if str(report.get("benchmark_version", "")).lower().startswith(("2", "v2")) or path.name.startswith(("v2_dev_", "dev_v2_")):
         return "dev"
     return None
 

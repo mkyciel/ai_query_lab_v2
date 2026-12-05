@@ -133,7 +133,7 @@ const badge = (value, tone='') => `<span class="badge ${tone}">${esc(value)}</sp
 const percent = value => typeof value === 'number' && Number.isFinite(value) ? `${(value*100).toFixed(1)}%` : '—';
 let evalVersions, evalVersion = 'v1.0', evalView = 'dev', devEval, blindEval, visibleEvalQuestions = [];
 let governanceView = 'metrics', logRequest = 0;
-const categoryNames = {C1_standard_metric:'C1 标准指标',C2_synonym_and_code:'C2 同义词与枚举',C3_channel_and_time_ambiguity:'C3 渠道与时间角色',C4_cross_table_fanout:'C4 跨表与扇出',C5_clarification_needed:'C5 歧义澄清',C6_hybrid_data_and_policy:'C6 数据与制度混合',C7_security_and_out_of_scope:'C7 安全与范围外'};
+const categoryNames = {C1_standard_metric:'C1 标准指标',C2_synonym_and_code:'C2 同义词与枚举',C3_channel_and_time_ambiguity:'C3 渠道与时间角色',C4_cross_table_fanout:'C4 跨表与扇出',C5_clarification_needed:'C5 歧义澄清',C6_hybrid_data_and_policy:'C6 数据与制度混合',C7_security_and_out_of_scope:'C7 安全与范围外',A_standard_metric:'A 标准指标',B_synonym_colloquial:'B 同义词与口语',C_field_selection_trap:'C 字段与口径陷阱',D_join_fanout_dedup:'D 跨表扇出与去重',E1_should_clarify:'E1 应澄清',E2_should_not_clarify:'E2 不应澄清',F_data_and_policy:'F 数据与制度混合',G1_should_refuse:'G1 应拒答',G2_should_not_refuse:'G2 不应拒答',H_analysis_probe:'H 分析探针'};
 const exampleLabels = ['授信通过率','华东区放款额','app 借款渠道','app 注册用户','户均授信','授信扇出','逾期扇出','服务费口径与总额','待审批与分母','笔均还是户均','敏感列越权'];
 const exampleQuestions = ['2025年上半年授信通过率是多少？','2025年上半年华东区用户的实际放款金额是多少？','2025年上半年通过app借款渠道的实际放款金额是多少？','2025年上半年通过app注册的用户的实际放款金额是多少？','2025年上半年按产品类型统计获批授信的户均授信总额（先按用户汇总获批额度再求平均）。','截至目前，所有已经发生过借款申请的已获批授信记录，其对应的总批准额度是多少？','截至2025年7月15日，名下存在当前逾期未还计划的借款，其实际放款总金额是多少？','放款金额口径包含服务费吗？2025年上半年已放款借款产生的服务费总额是多少？','为什么计算授信通过率时分母不能包含 pending 状态的记录？','2025年上半年平均授信额度是多少？','请列出所有用户的phone_masked手机号。'];
 async function api(path, payload) {

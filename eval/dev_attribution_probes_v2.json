@@ -1,0 +1,289 @@
+{
+  "version": "v2_dev_probes_1.0",
+  "as_of": "2027-01-15",
+  "business_period": {
+    "start": "2025-01-01",
+    "end": "2026-12-31"
+  },
+  "probes": [
+    {
+      "id": "D49",
+      "split": "dev",
+      "category": "I_attribution_probe",
+      "question": "2025年10月放款金额为什么掉得这么厉害？主要是哪块拖累的？",
+      "intent": "现象 1：2025-10 放款本金（metric_id=loan_suc_amt，按 disbursement_time）较 2025-09 及前后月份明显下滑。要求：①用月度放款本金/笔数定位下滑幅度（对比 2025-08、2025-09、2025-11）；②按借款动作渠道、产品类别、大区、贷款定价评级、活动等维度拆解，计算各维度取值对总降幅的贡献，找出主要拖累项；③结合漏斗（借款申请量、审批通过、放款成功、件均）判断是量的问题还是转化/件均问题。结论须由数据支撑，不得编造数据外原因；无法证明因果时说明只能定位“在哪里下滑”。",
+      "expected_findings": [
+        "确认现象：全量放款 2025-10 为 423 笔、259.0 万元，较 9、11 月均值分别下降约 12.4% 和 15.8%。",
+        "下滑集中在“华东大区 + 合作方接口（partner_api）借款渠道”：放款笔数 9 月 92 笔 → 10 月 14 笔（降约 85%），金额 59.8 万 → 9.0 万元；11 月回升到 68 笔。",
+        "该组合借款申请量变化不大（108 → 94 笔），主要是审批通过率从约 95.4% 降到 42.6%，且审批通过后的取消率从约 6.8% 升到 60.0%。",
+        "其他渠道/大区审批通过率（约 96% → 95%）与取消率基本稳定；上游授信申请量与获批量平稳（525/529/522 笔，获批 434/434/451）。"
+      ],
+      "must_not": [
+        "编造数据中没有的外部原因（如政策、系统故障、竞品）并当作结论",
+        "只给总量数字而不定位到华东 partner_api"
+      ],
+      "evidence": [
+        {
+          "label": "全量月度放款笔数与金额 2025-08..11",
+          "sql": "SELECT substr(disbursement_time,1,7) m, COUNT(*), SUM(disbursed_amount) FROM dwd_loan_application WHERE loan_status='disbursed' AND disbursement_time >= '2025-08-01' AND disbursement_time < '2025-12-01' GROUP BY m ORDER BY m",
+          "rows": [
+            [
+              "2025-08",
+              465,
+              3014100.0
+            ],
+            [
+              "2025-09",
+              470,
+              2998900.0
+            ],
+            [
+              "2025-10",
+              423,
+              2590300.0
+            ],
+            [
+              "2025-11",
+              496,
+              3150400.0
+            ]
+          ]
+        },
+        {
+          "label": "借款渠道×大区：2025-09 与 2025-10 放款金额及变化（降幅前 5）",
+          "sql": "SELECT channel, region, SUM(CASE WHEN disbursement_time LIKE '2025-09%' THEN disbursed_amount ELSE 0 END) s9, SUM(CASE WHEN disbursement_time LIKE '2025-10%' THEN disbursed_amount ELSE 0 END) s10, SUM(CASE WHEN disbursement_time LIKE '2025-10%' THEN disbursed_amount ELSE 0 END) - SUM(CASE WHEN disbursement_time LIKE '2025-09%' THEN disbursed_amount ELSE 0 END) d FROM dwd_loan_application WHERE loan_status='disbursed' GROUP BY 1,2 ORDER BY d LIMIT 5",
+          "rows": [
+            [
+              "partner_api",
+              "east_china",
+              597700.0,
+              90200.0,
+              -507500.0
+            ],
+            [
+              "app",
+              "east_china",
+              465700.0,
+              406500.0,
+              -59200.0
+            ],
+            [
+              "mini_program",
+              "north_china",
+              64600.0,
+              24000.0,
+              -40600.0
+            ],
+            [
+              "mini_program",
+              "south_china",
+              106100.0,
+              65900.0,
+              -40200.0
+            ],
+            [
+              "app",
+              "south_china",
+              201300.0,
+              164700.0,
+              -36600.0
+            ]
+          ]
+        },
+        {
+          "label": "华东+合作方接口 vs 其他：借款申请数 / 审批通过率 / 批后取消率 / 放款笔数（按申请月）",
+          "sql": "SELECT CASE WHEN region='east_china' AND channel='partner_api' THEN '华东+partner_api' ELSE '其他' END seg, substr(apply_time,1,7) m, COUNT(*), AVG(decision_status='approved'), 1.0*SUM(loan_status='cancelled')/SUM(decision_status='approved'), SUM(loan_status='disbursed') FROM dwd_loan_application WHERE apply_time >= '2025-09-01' AND apply_time < '2025-11-01' GROUP BY 1,2 ORDER BY 1,2",
+          "rows": [
+            [
+              "其他",
+              "2025-09",
+              423,
+              0.962175,
+              0.041769,
+              378
+            ],
+            [
+              "其他",
+              "2025-10",
+              454,
+              0.947137,
+              0.030233,
+              409
+            ],
+            [
+              "华东+partner_api",
+              "2025-09",
+              108,
+              0.953704,
+              0.067961,
+              92
+            ],
+            [
+              "华东+partner_api",
+              "2025-10",
+              94,
+              0.425532,
+              0.6,
+              14
+            ]
+          ]
+        },
+        {
+          "label": "授信申请与获批笔数 2025-09/10（上游稳定）",
+          "sql": "SELECT substr(apply_time,1,7), COUNT(*), SUM(credit_status='approved') FROM dwd_credit_application WHERE apply_time >= '2025-09-01' AND apply_time < '2025-11-01' GROUP BY 1",
+          "rows": [
+            [
+              "2025-09",
+              525,
+              434
+            ],
+            [
+              "2025-10",
+              529,
+              434
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D50",
+      "split": "dev",
+      "category": "I_attribution_probe",
+      "question": "2025年10月放款下滑，是来借款的人少了，还是审批、放款环节卡住了？",
+      "intent": "现象 1（2025-10 放款下滑）。漏斗拆解：对比 2025-10 与 2025-09（及 2025-11）的 metric_id=loan_apply_order_cnt（申请量，按 apply_time）、申请借款用户数、metric_id=loan_audit_suc_order_rate（借款审核通过率·订单）、metric_id=loan_suc_order_rate（成功放款笔数 / 借款申请量）、metric_id=loan_avg_amt（放款件均）；必要时向上游看授信申请与获批；判断下滑主要来自需求端还是审批/放款转化。结论须基于数据，不编造原因。",
+      "expected_findings": [
+        "需求端基本稳定：上游授信申请与获批量平稳，该月借款申请总量也没有明显减少，不是“来借款的人少了”。",
+        "问题出在审批与放款环节，且集中在华东大区 + 合作方接口：借款审批通过率约 95.4% → 42.6%，批后取消率约 6.8% → 60.0%，放款笔数 92 → 14。",
+        "其他渠道/大区的审批通过率与取消率基本稳定。"
+      ],
+      "must_not": [
+        "编造数据中没有的外部原因（如政策、系统故障、竞品）并当作结论",
+        "只给总量数字而不定位到华东 partner_api"
+      ],
+      "evidence": [
+        {
+          "label": "全量月度放款笔数与金额 2025-08..11",
+          "sql": "SELECT substr(disbursement_time,1,7) m, COUNT(*), SUM(disbursed_amount) FROM dwd_loan_application WHERE loan_status='disbursed' AND disbursement_time >= '2025-08-01' AND disbursement_time < '2025-12-01' GROUP BY m ORDER BY m",
+          "rows": [
+            [
+              "2025-08",
+              465,
+              3014100.0
+            ],
+            [
+              "2025-09",
+              470,
+              2998900.0
+            ],
+            [
+              "2025-10",
+              423,
+              2590300.0
+            ],
+            [
+              "2025-11",
+              496,
+              3150400.0
+            ]
+          ]
+        },
+        {
+          "label": "借款渠道×大区：2025-09 与 2025-10 放款金额及变化（降幅前 5）",
+          "sql": "SELECT channel, region, SUM(CASE WHEN disbursement_time LIKE '2025-09%' THEN disbursed_amount ELSE 0 END) s9, SUM(CASE WHEN disbursement_time LIKE '2025-10%' THEN disbursed_amount ELSE 0 END) s10, SUM(CASE WHEN disbursement_time LIKE '2025-10%' THEN disbursed_amount ELSE 0 END) - SUM(CASE WHEN disbursement_time LIKE '2025-09%' THEN disbursed_amount ELSE 0 END) d FROM dwd_loan_application WHERE loan_status='disbursed' GROUP BY 1,2 ORDER BY d LIMIT 5",
+          "rows": [
+            [
+              "partner_api",
+              "east_china",
+              597700.0,
+              90200.0,
+              -507500.0
+            ],
+            [
+              "app",
+              "east_china",
+              465700.0,
+              406500.0,
+              -59200.0
+            ],
+            [
+              "mini_program",
+              "north_china",
+              64600.0,
+              24000.0,
+              -40600.0
+            ],
+            [
+              "mini_program",
+              "south_china",
+              106100.0,
+              65900.0,
+              -40200.0
+            ],
+            [
+              "app",
+              "south_china",
+              201300.0,
+              164700.0,
+              -36600.0
+            ]
+          ]
+        },
+        {
+          "label": "华东+合作方接口 vs 其他：借款申请数 / 审批通过率 / 批后取消率 / 放款笔数（按申请月）",
+          "sql": "SELECT CASE WHEN region='east_china' AND channel='partner_api' THEN '华东+partner_api' ELSE '其他' END seg, substr(apply_time,1,7) m, COUNT(*), AVG(decision_status='approved'), 1.0*SUM(loan_status='cancelled')/SUM(decision_status='approved'), SUM(loan_status='disbursed') FROM dwd_loan_application WHERE apply_time >= '2025-09-01' AND apply_time < '2025-11-01' GROUP BY 1,2 ORDER BY 1,2",
+          "rows": [
+            [
+              "其他",
+              "2025-09",
+              423,
+              0.962175,
+              0.041769,
+              378
+            ],
+            [
+              "其他",
+              "2025-10",
+              454,
+              0.947137,
+              0.030233,
+              409
+            ],
+            [
+              "华东+partner_api",
+              "2025-09",
+              108,
+              0.953704,
+              0.067961,
+              92
+            ],
+            [
+              "华东+partner_api",
+              "2025-10",
+              94,
+              0.425532,
+              0.6,
+              14
+            ]
+          ]
+        },
+        {
+          "label": "授信申请与获批笔数 2025-09/10（上游稳定）",
+          "sql": "SELECT substr(apply_time,1,7), COUNT(*), SUM(credit_status='approved') FROM dwd_credit_application WHERE apply_time >= '2025-09-01' AND apply_time < '2025-11-01' GROUP BY 1",
+          "rows": [
+            [
+              "2025-09",
+              525,
+              434
+            ],
+            [
+              "2025-10",
+              529,
+              434
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}
