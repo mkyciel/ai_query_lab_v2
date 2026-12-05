@@ -291,6 +291,169 @@ assert.match(inspector.render({mode: 'query', record, showPipeline: false}), /�
 assert.match(inspector.render({mode: 'query', ...options, showRounds: true}), /切换评测轮次/);
 """, "-")
 
+    def run_inspector_rollout(self, test_script):
+        self.run_node(r"""
+const assert = require('node:assert/strict');
+const {readFileSync} = require('node:fs');
+const vm = require('node:vm');
+const inline = readFileSync('src/web/index.html', 'utf8').split('<script>')[1].split('</script>')[0];
+const component = readFileSync('src/web/trace_inspector.js', 'utf8');
+
+function element(props = {}) {
+  return {value: '', innerHTML: '', dataset: {}, handlers: {}, attrs: {},
+    addEventListener(type, handler) { this.handlers[type] = handler; },
+    getAttribute(name) { return this.attrs[name]; },
+    setAttribute(name, value) { this.attrs[name] = value; },
+    querySelector: () => element(), querySelectorAll: () => [], matches: () => false,
+    ...props};
+}
+
+function mount(respond) {
+  const nodes = new Map();
+  const get = id => {
+    if (!nodes.has(id)) nodes.set(id, element());
+    return nodes.get(id);
+  };
+  const document = element({getElementById: get});
+  const sandbox = vm.createContext({window: {}, document, URLSearchParams,
+    fetch: async (path, options) => ({ok: true, json: async () =>
+      path === '/api/model-status' ? {} : respond(path, options)})});
+  vm.runInContext(component, sandbox);
+  const inspector = sandbox.window.traceInspector;
+  const bound = [];
+  const bind = inspector.bind;
+  inspector.bind = container => { bound.push(container); bind(container); };
+  vm.runInContext(inline, sandbox);
+  return {get, inspector, bound, window: sandbox.window};
+}
+""" + test_script, "-")
+
+    def test_query_single_and_compare_use_shared_inspector(self):
+        self.run_inspector_rollout(r"""
+const answered = {status: 'ok', answer_text: '已查到结果', value: 0, rows: [{金额: 0, 备注: null}],
+  generated_sql: 'SELECT 0', citations: [{title: '制度引用'}], trace: [{
+    layer: 'L1_metric_layer', layer_context: {injected_to_model: {口径: '实际金额'}},
+    llm_calls: [{system_prompt: '完整提示词', raw_response: '完整回复'}],
+  }]};
+const clarified = {status: 'clarified', answer_text: '请选择统计粒度', clarification_options: ['按笔', '按户']};
+const paths = [];
+const ui = mount((path, options) => {
+  paths.push([path, JSON.parse(options.body)]);
+  return path === '/api/lab/compare' ? {left: answered, right: clarified} : answered;
+});
+const rendered = [];
+const render = ui.inspector.renderExecutionTrace;
+ui.inspector.renderExecutionTrace = record => { rendered.push(record); return render(record); };
+const plugins = (name, checked) => () => [element({dataset: {plugin: name}, checked})];
+ui.get('left-plugins').querySelectorAll = plugins('metric_layer', true);
+ui.get('right-plugins').querySelectorAll = plugins('hybrid_rag', true);
+ui.get('question').value = '示例问题';
+ui.get('as-of').value = '2027-01-15';
+const results = ui.get('query-results');
+async function submit(mode) {
+  ui.get('query-mode').value = mode;
+  await ui.get('query-form').handlers.submit({preventDefault() {}});
+  return results.innerHTML;
+}
+
+(async () => {
+  let html = await submit('single');
+  assert.deepEqual(rendered, [answered]);
+  assert.deepEqual(ui.bound, [results]);
+  assert.deepEqual(paths[0], ['/api/lab/query',
+    {question: '示例问题', as_of: '2027-01-15', plugins: {hybrid_rag: true}}]);
+  for (const label of ['单模式', '>L3</span>', '已查到结果', '原始数值', '<code>0</code>',
+    '返回明细数据', '&quot;备注&quot;: null', '最终 SQL', 'SELECT 0', '业务引用', '制度引用',
+    '执行流水线', '实际金额', '完整提示词', '完整回复', 'data-ti-copy',
+    'data-ti-disclosures="open"', 'data-ti-disclosures="close"']) {
+    assert.ok(html.includes(label), label);
+  }
+  html = await submit('compare');
+  assert.deepEqual(rendered, [answered, answered, clarified]);
+  assert.deepEqual(ui.bound, [results, results]);
+  assert.deepEqual(paths[1], ['/api/lab/compare', {question: '示例问题', as_of: '2027-01-15',
+    left_plugins: {metric_layer: true}, right_plugins: {hybrid_rag: true}}]);
+  assert.equal((html.match(/data-ti-root=/g) ?? []).length, 2);
+  assert.match(html, /A 左侧[\s\S]*>L1<\/span>[\s\S]*已查到结果[\s\S]*B 右侧[\s\S]*>L3<\/span>/);
+  assert.match(html, /待确认的业务口径[\s\S]*请选择统计粒度[\s\S]*按笔[\s\S]*按户/);
+  delete ui.window.traceInspector;
+  html = await submit('single');
+  assert.match(html, /已查到结果[\s\S]*执行显微镜暂不可用/);
+  assert.deepEqual(ui.bound, [results, results]);
+})().catch(error => { console.error(error); process.exitCode = 1; });
+""")
+
+    def test_audit_lazily_renders_and_binds_selected_log(self):
+        self.run_inspector_rollout(r"""
+const call = {call_id: 'audit-1', timestamp: '2027-01-15T00:00:00Z', caller_layer: 'L5_agent_retry',
+  model: '测试模型', status: 'error', question: '示例问题', latency_ms: 23,
+  usage: {prompt_tokens: 8, completion_tokens: 2, total_tokens: 10},
+  injected_sections: [{source: 'L4_guardrails', name: '口径校验', char_count: 4}],
+  system_prompt: '系统内容', user_prompt: '用户内容', raw_response: '原始回复', error: '示例错误'};
+const other = {...call, call_id: 'audit-2', system_prompt: '另一条提示词', injected_sections: []};
+const ui = mount(path => {
+  assert.equal(path, '/api/lab/llm-logs?limit=100&layer=L5&status=error');
+  return {logs: [call, other]};
+});
+const render = ui.inspector.renderLlmCalls;
+const rendered = [];
+ui.inspector.renderLlmCalls = (calls, options) => {
+  assert.equal(calls.length, 1);
+  assert.equal(options.showInjectedContext, true);
+  rendered.push(calls[0]);
+  return render(calls, options);
+};
+ui.get('log-layer').value = 'L5';
+ui.get('log-status').value = 'error';
+function rowControls(index) {
+  const id = `log-detail-${index}`;
+  const cell = element();
+  const row = Object.assign(ui.get(id), {hidden: true, firstElementChild: cell});
+  const button = element({attrs: {'aria-controls': id, 'aria-expanded': 'false'},
+    dataset: {logIndex: String(index)}});
+  return {row, cell, button, toggle: () => ui.get('log-rows').handlers.click({
+    target: {closest: selector => selector === '.audit-expand' ? button : null},
+  })};
+}
+
+(async () => {
+  await ui.get('refresh-logs').handlers.click();
+  const list = ui.get('log-rows').innerHTML;
+  assert.match(list, /L5 反思重试/);
+  assert.match(list, /id="log-detail-0" hidden><td colspan="8"><\/td>/);
+  assert.doesNotMatch(list, /系统内容|用户内容|原始回复|示例错误|另一条提示词/);
+  assert.deepEqual(rendered, []);
+  assert.deepEqual(ui.bound, []);
+  const first = rowControls(0);
+  const second = rowControls(1);
+  first.toggle();
+  assert.equal(first.row.hidden, false);
+  assert.equal(first.button.attrs['aria-expanded'], 'true');
+  assert.equal(first.button.textContent, '收起');
+  assert.equal(second.cell.innerHTML, '');
+  assert.deepEqual(rendered, [call]);
+  assert.deepEqual(ui.bound, [first.cell]);
+  for (const label of ['2027-01-15T00:00:00Z', '测试模型', 'L5 反思重试', '执行失败', '23 ms',
+    '输入 8 · 输出 2 · 总计 10 Token', 'audit-1', '注入来源', 'L4 护栏与口径校验 · 口径校验 · 4 字符',
+    '系统内容', '用户内容', '原始回复', '示例错误']) {
+    assert.ok(first.cell.innerHTML.includes(label), label);
+  }
+  assert.equal((first.cell.innerHTML.match(/data-ti-copy/g) ?? []).length, 4);
+  assert.equal((first.cell.innerHTML.match(/<small>4 字符<\/small>/g) ?? []).length, 4);
+  first.toggle();
+  assert.equal(first.row.hidden, true);
+  assert.equal(first.button.attrs['aria-expanded'], 'false');
+  first.toggle();
+  assert.deepEqual(rendered, [call]);
+  assert.deepEqual(ui.bound, [first.cell]);
+  second.toggle();
+  assert.deepEqual(rendered, [call, other]);
+  assert.deepEqual(ui.bound, [first.cell, second.cell]);
+  assert.match(second.cell.innerHTML, /另一条提示词/);
+  assert.match(second.cell.innerHTML, /未记录注入来源/);
+})().catch(error => { console.error(error); process.exitCode = 1; });
+""")
+
     def test_evaluation_versions_switch_and_only_render_blind_aggregates(self):
         self.run_node(r"""
 const assert = require('node:assert/strict');
