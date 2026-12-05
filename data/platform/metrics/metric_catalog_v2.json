@@ -39,7 +39,11 @@
       "business_definition": "以注册时间归属，一位用户计一次。",
       "default_time_field": "dwd_user_info.register_time",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "注册量",
+        "拉新人数",
+        "注册入口新增人数"
+      ],
       "domain": "获客营销",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -54,7 +58,8 @@
       "last_preview_value": 6000,
       "sql_tables": [
         "dwd_user_info"
-      ]
+      ],
+      "calculation_notes": "重复登录、后续授信及借款均不增加注册人数。"
     },
     {
       "metric_id": "mkt_ad_impression_cnt",
@@ -64,7 +69,10 @@
       "business_definition": "按投放统计日加总广告曝光次数。",
       "default_time_field": "dws_mkt_channel_cost_daily.stat_date",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "投放曝光次数",
+        "广告曝光量"
+      ],
       "domain": "获客营销",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -79,7 +87,8 @@
       "last_preview_value": 3982882,
       "sql_tables": [
         "dws_mkt_channel_cost_daily"
-      ]
+      ],
+      "calculation_notes": "投放规模按曝光次数累计，同一用户可能贡献多次曝光。"
     },
     {
       "metric_id": "mkt_ad_click_cnt",
@@ -89,7 +98,10 @@
       "business_definition": "按投放统计日加总广告点击次数。",
       "default_time_field": "dws_mkt_channel_cost_daily.stat_date",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "投放点击次数",
+        "广告点击量"
+      ],
       "domain": "获客营销",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -104,7 +116,8 @@
       "last_preview_value": 279566,
       "sql_tables": [
         "dws_mkt_channel_cost_daily"
-      ]
+      ],
+      "calculation_notes": "投放规模按点击次数累计，与去重点击用户数区分。"
     },
     {
       "metric_id": "mkt_ad_click_rate",
@@ -114,7 +127,11 @@
       "business_definition": "按日和注册渠道加总投放点击数，再除以总曝光数。",
       "default_time_field": "dws_mkt_channel_cost_daily.stat_date",
       "metric_type": "composite",
-      "aliases": [],
+      "aliases": [
+        "CTR",
+        "广告点击率",
+        "曝光点击比"
+      ],
       "domain": "获客营销",
       "answer_type": "scalar_rate",
       "primary_tables": [
@@ -132,7 +149,8 @@
       "last_preview_value": 0.07019188617689402,
       "sql_tables": [
         "dws_mkt_channel_cost_daily"
-      ]
+      ],
+      "calculation_notes": "跨投放日或渠道比较时，先分别加总曝光和点击，再求总量之比。"
     },
     {
       "metric_id": "mkt_acq_cost_amt",
@@ -142,7 +160,10 @@
       "business_definition": "按注册归因渠道和统计日加总广告费与渠道费。",
       "default_time_field": "dws_mkt_channel_cost_daily.stat_date",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "广告与渠道支出",
+        "投放总成本"
+      ],
       "domain": "获客营销",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -157,7 +178,8 @@
       "last_preview_value": 4365566.92,
       "sql_tables": [
         "dws_mkt_channel_cost_daily"
-      ]
+      ],
+      "calculation_notes": "费用按日投放归因统计，活动维表累计值不能拆分为期间费用。"
     },
     {
       "metric_id": "mkt_ad_reg_user_cnt",
@@ -167,7 +189,10 @@
       "business_definition": "按日期及注册归因渠道加总已去重的注册人数。",
       "default_time_field": "dws_mkt_channel_cost_daily.stat_date",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "归因注册人数",
+        "投放归因拉新人数"
+      ],
       "domain": "获客营销",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -182,7 +207,8 @@
       "last_preview_value": 6000,
       "sql_tables": [
         "dws_mkt_channel_cost_daily"
-      ]
+      ],
+      "calculation_notes": "按日及注册归因渠道使用已去重汇总。涉及跨组人级核对时回到注册明细。"
     },
     {
       "metric_id": "mkt_reg_cost_avg_amt",
@@ -192,7 +218,12 @@
       "business_definition": "广告费和渠道费合计除以去重注册用户数，按注册归因渠道统计。",
       "default_time_field": "dws_mkt_channel_cost_daily.stat_date",
       "metric_type": "composite",
-      "aliases": [],
+      "aliases": [
+        "CAC",
+        "获客费用",
+        "注册成本",
+        "注册获客成本"
+      ],
       "domain": "获客营销",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -209,7 +240,8 @@
       "last_preview_value": 727.59,
       "sql_tables": [
         "dws_mkt_channel_cost_daily"
-      ]
+      ],
+      "calculation_notes": "仅含广告费的获客口径应单列，避免与含渠道费的全成本比较。"
     },
     {
       "metric_id": "mkt_coupon_grant_cnt",
@@ -219,7 +251,10 @@
       "business_definition": "统计所有发放记录，包括尚未领取的券。",
       "default_time_field": "dwd_mkt_coupon_grant.grant_time",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "发券量",
+        "发券张数"
+      ],
       "domain": "获客营销",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -234,7 +269,8 @@
       "last_preview_value": 9000,
       "sql_tables": [
         "dwd_mkt_coupon_grant"
-      ]
+      ],
+      "calculation_notes": "以发放记录为粒度，未领取券也计一张。"
     },
     {
       "metric_id": "mkt_coupon_redeem_cnt",
@@ -244,7 +280,10 @@
       "business_definition": "按发放时间归属，统计已核销的券数。",
       "default_time_field": "dwd_mkt_coupon_grant.grant_time",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "用券张数",
+        "发券批次核销量"
+      ],
       "domain": "获客营销",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -261,7 +300,8 @@
       "last_preview_value": 657,
       "sql_tables": [
         "dwd_mkt_coupon_grant"
-      ]
+      ],
+      "calculation_notes": "按发券批次观察核销结果。核销发生期的补贴金额另按核销时间统计。"
     },
     {
       "metric_id": "mkt_coupon_redeem_rate",
@@ -271,7 +311,11 @@
       "business_definition": "按优惠券发放时间归属。已核销券数除以全部已发放券数，含未领取券。",
       "default_time_field": "dwd_mkt_coupon_grant.grant_time",
       "metric_type": "composite",
-      "aliases": [],
+      "aliases": [
+        "用券率",
+        "优惠券核销比例",
+        "发券核销率"
+      ],
       "domain": "获客营销",
       "answer_type": "scalar_rate",
       "primary_tables": [
@@ -289,7 +333,8 @@
       "last_preview_value": 0.073,
       "sql_tables": [
         "dwd_mkt_coupon_grant"
-      ]
+      ],
+      "calculation_notes": "按发放时间划批，全部已发券作分母，包含未领取、已领取未用及过期券。比较发券批次时统一观察窗口。"
     },
     {
       "metric_id": "mkt_campaign_loan_suc_user_cnt",
@@ -299,7 +344,10 @@
       "business_definition": "计成功放款且有活动归因的去重用户，同一用户跨活动仅计一次。",
       "default_time_field": "dwd_loan_application.disbursement_time",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "活动贡献借款人数",
+        "活动归因放款客户数"
+      ],
       "domain": "获客营销",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -317,7 +365,8 @@
       "last_preview_value": 765,
       "sql_tables": [
         "dwd_loan_application"
-      ]
+      ],
+      "calculation_notes": "按放款发生时段取有归因的借款明细，跨活动合计须重新按用户去重。"
     },
     {
       "metric_id": "credit_to_loan_user_rate",
@@ -328,7 +377,9 @@
       "default_time_field": "dwd_credit_application.apply_time",
       "metric_type": "composite",
       "aliases": [
-        "授信到放款转化率"
+        "授信到放款转化率",
+        "获批用户支用转化率",
+        "授信转化率（用户去重）"
       ],
       "domain": "获客营销",
       "answer_type": "scalar_rate",
@@ -348,7 +399,8 @@
       "sql_tables": [
         "dwd_credit_application",
         "dwd_loan_application"
-      ]
+      ],
+      "calculation_notes": "用额度按成功放款认定。同一用户多笔授信或支用仍只计一人。"
     },
     {
       "metric_id": "credit_apply_user_cnt",
@@ -358,7 +410,10 @@
       "business_definition": "按申请时间统计有授信申请的去重用户。",
       "default_time_field": "dwd_credit_application.apply_time",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "授信申请人数",
+        "授信进件客户数"
+      ],
       "domain": "授信准入",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -373,7 +428,8 @@
       "last_preview_value": 5200,
       "sql_tables": [
         "dwd_credit_application"
-      ]
+      ],
+      "calculation_notes": "同一用户提交多笔申请只计一人，待审申请也能使用户进入申请人群。"
     },
     {
       "metric_id": "credit_audit_user_cnt",
@@ -383,7 +439,10 @@
       "business_definition": "按申请时间统计至少一笔授信完成审批的去重用户。",
       "default_time_field": "dwd_credit_application.apply_time",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "授信已审人数",
+        "授信审核客户数"
+      ],
       "domain": "授信准入",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -400,7 +459,8 @@
       "last_preview_value": 5040,
       "sql_tables": [
         "dwd_credit_application"
-      ]
+      ],
+      "calculation_notes": "至少一笔通过或拒绝的用户计入。仅有待审申请的用户不计。"
     },
     {
       "metric_id": "credit_suc_user_cnt",
@@ -410,7 +470,10 @@
       "business_definition": "按申请时间统计至少一笔授信获批的去重用户。",
       "default_time_field": "dwd_credit_application.apply_time",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "授信获批人数",
+        "获批授信客户数"
+      ],
       "domain": "授信准入",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -427,7 +490,8 @@
       "last_preview_value": 4794,
       "sql_tables": [
         "dwd_credit_application"
-      ]
+      ],
+      "calculation_notes": "用户只须有一笔通过即可计入，多次获批按一人计算。"
     },
     {
       "metric_id": "credit_audit_user_rate",
@@ -438,7 +502,8 @@
       "default_time_field": "dwd_credit_application.apply_time",
       "metric_type": "composite",
       "aliases": [
-        "授信审核率"
+        "授信审核率",
+        "授信审核覆盖率（用户）"
       ],
       "domain": "授信准入",
       "answer_type": "scalar_rate",
@@ -457,7 +522,8 @@
       "last_preview_value": 0.9692307692307692,
       "sql_tables": [
         "dwd_credit_application"
-      ]
+      ],
+      "calculation_notes": "分子和分母各自按用户去重。用户只要有一笔完成审批，就进入已审核人群。"
     },
     {
       "metric_id": "credit_audit_suc_user_rate",
@@ -468,7 +534,8 @@
       "default_time_field": "dwd_credit_application.apply_time",
       "metric_type": "composite",
       "aliases": [
-        "授信审批通过率"
+        "授信审批通过率",
+        "授信批核率（用户）"
       ],
       "domain": "授信准入",
       "answer_type": "scalar_rate",
@@ -487,7 +554,8 @@
       "last_preview_value": 0.9511904761904761,
       "sql_tables": [
         "dwd_credit_application"
-      ]
+      ],
+      "calculation_notes": "分母只计已完成审批的去重用户。仅有待审记录的用户排除。"
     },
     {
       "metric_id": "credit_suc_user_rate",
@@ -498,7 +566,8 @@
       "default_time_field": "dwd_credit_application.apply_time",
       "metric_type": "composite",
       "aliases": [
-        "授信通过率"
+        "授信通过率",
+        "授信获批率（用户）"
       ],
       "domain": "授信准入",
       "answer_type": "scalar_rate",
@@ -517,7 +586,8 @@
       "last_preview_value": 0.921923076923077,
       "sql_tables": [
         "dwd_credit_application"
-      ]
+      ],
+      "calculation_notes": "以所有申请用户为母集，覆盖仅有待审申请的用户。"
     },
     {
       "metric_id": "credit_apply_order_cnt",
@@ -527,7 +597,10 @@
       "business_definition": "按授信申请时间统计所有进件，含待审批进件。",
       "default_time_field": "dwd_credit_application.apply_time",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "授信进件量",
+        "授信申请笔数"
+      ],
       "domain": "授信准入",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -542,7 +615,8 @@
       "last_preview_value": 14062,
       "sql_tables": [
         "dwd_credit_application"
-      ]
+      ],
+      "calculation_notes": "衡量进件工作量，审批积压的待审件计入总量，已审量另看。"
     },
     {
       "metric_id": "credit_audit_order_cnt",
@@ -552,7 +626,10 @@
       "business_definition": "按授信申请时间归属，统计已通过或拒绝的授信申请。",
       "default_time_field": "dwd_credit_application.apply_time",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "已审授信单量",
+        "授信审核笔数"
+      ],
       "domain": "授信准入",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -569,7 +646,8 @@
       "last_preview_value": 13474,
       "sql_tables": [
         "dwd_credit_application"
-      ]
+      ],
+      "calculation_notes": "已审合并已通过和已拒绝，待审批件排除。"
     },
     {
       "metric_id": "credit_suc_order_cnt",
@@ -579,7 +657,10 @@
       "business_definition": "按授信申请时间归属，统计审批通过的授信申请。",
       "default_time_field": "dwd_credit_application.apply_time",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "授信获批单量",
+        "授信通过笔数"
+      ],
       "domain": "授信准入",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -596,7 +677,8 @@
       "last_preview_value": 11049,
       "sql_tables": [
         "dwd_credit_application"
-      ]
+      ],
+      "calculation_notes": "以申请时间划批，只计算已获批的申请单。按审批期间算件均时须另用审批时间划批。"
     },
     {
       "metric_id": "credit_audit_order_rate",
@@ -607,7 +689,8 @@
       "default_time_field": "dwd_credit_application.apply_time",
       "metric_type": "composite",
       "aliases": [
-        "授信审核率"
+        "授信审核率",
+        "授信审核覆盖率（订单）"
       ],
       "domain": "授信准入",
       "answer_type": "scalar_rate",
@@ -626,7 +709,8 @@
       "last_preview_value": 0.9581851799175082,
       "sql_tables": [
         "dwd_credit_application"
-      ]
+      ],
+      "calculation_notes": "每笔进件独立计数，已审范围为通过与拒绝。"
     },
     {
       "metric_id": "credit_audit_suc_order_rate",
@@ -637,7 +721,9 @@
       "default_time_field": "dwd_credit_application.apply_time",
       "metric_type": "composite",
       "aliases": [
-        "授信审批通过率"
+        "授信审批通过率",
+        "授信批核率（订单）",
+        "授信审批批核率（笔数）"
       ],
       "domain": "授信准入",
       "answer_type": "scalar_rate",
@@ -656,7 +742,8 @@
       "last_preview_value": 0.8200237494433724,
       "sql_tables": [
         "dwd_credit_application"
-      ]
+      ],
+      "calculation_notes": "按申请批次观察审批结果，待审排除于分母。衡量当期完成审批时切换到审批时间并标注。"
     },
     {
       "metric_id": "credit_suc_order_rate",
@@ -667,7 +754,8 @@
       "default_time_field": "dwd_credit_application.apply_time",
       "metric_type": "composite",
       "aliases": [
-        "授信通过率"
+        "授信通过率",
+        "授信获批率（订单）"
       ],
       "domain": "授信准入",
       "answer_type": "scalar_rate",
@@ -686,7 +774,8 @@
       "last_preview_value": 0.7857346038970274,
       "sql_tables": [
         "dwd_credit_application"
-      ]
+      ],
+      "calculation_notes": "以全部申请作分母，待审批保留在分母。"
     },
     {
       "metric_id": "credit_suc_amt",
@@ -697,7 +786,10 @@
       "default_time_field": "dwd_credit_application.decision_time",
       "metric_type": "atomic",
       "aliases": [
-        "获批授信额度"
+        "获批授信额度",
+        "批下来的额度",
+        "授信额",
+        "信用额度"
       ],
       "domain": "授信准入",
       "answer_type": "scalar_number",
@@ -715,7 +807,8 @@
       "last_preview_value": 155333900.0,
       "sql_tables": [
         "dwd_credit_application"
-      ]
+      ],
+      "calculation_notes": "按审批时间统计实际批准额度。经借款筛选后按授信 ID 去重，和实放金额分开报告。"
     },
     {
       "metric_id": "credit_avg_amt",
@@ -746,7 +839,8 @@
       "sql_tables": [
         "dwd_credit_application"
       ],
-      "is_default": true
+      "is_default": true,
+      "calculation_notes": "金额与获批笔数使用同一审批期间。“平均授信额度”按获批笔数平均并四舍五入到分。"
     },
     {
       "metric_id": "credit_to_loan_order_rate",
@@ -757,7 +851,9 @@
       "default_time_field": "dwd_credit_application.apply_time",
       "metric_type": "composite",
       "aliases": [
-        "授信到放款转化率"
+        "授信到放款转化率",
+        "进件使用率",
+        "获批申请支用转化率"
       ],
       "domain": "授信准入",
       "answer_type": "scalar_rate",
@@ -777,7 +873,8 @@
       "sql_tables": [
         "dwd_credit_application",
         "dwd_loan_application"
-      ]
+      ],
+      "calculation_notes": "按获批进件衡量实际使用。同一进件多次借款只计一笔成功支用。"
     },
     {
       "metric_id": "credit_high_risk_apply_rate",
@@ -788,7 +885,9 @@
       "default_time_field": "dwd_credit_application.apply_time",
       "metric_type": "composite",
       "aliases": [
-        "授信进件高风险占比"
+        "授信进件高风险占比",
+        "授信进件高风险占比（历史拉链）",
+        "申请时点高风险进件占比"
       ],
       "domain": "授信准入",
       "answer_type": "scalar_rate",
@@ -807,7 +906,8 @@
       "sql_tables": [
         "dwd_credit_application",
         "dwd_user_risk_level_hist"
-      ]
+      ],
+      "calculation_notes": "还原进件当时的客户结构，按申请日关联有效区间。审批评级是另一项风险信息。"
     },
     {
       "metric_id": "credit_high_risk_curr_rate",
@@ -818,7 +918,9 @@
       "default_time_field": "dwd_credit_application.apply_time",
       "metric_type": "composite",
       "aliases": [
-        "授信进件高风险占比"
+        "授信进件高风险占比",
+        "授信进件高风险占比（最新分层）",
+        "当前等级高风险进件占比"
       ],
       "domain": "授信准入",
       "answer_type": "scalar_rate",
@@ -837,7 +939,8 @@
       "sql_tables": [
         "dwd_credit_application",
         "dwd_user_info"
-      ]
+      ],
+      "calculation_notes": "用观测日当前风险等级回标历史进件。按进件计数，同一客户可有多笔。"
     },
     {
       "metric_id": "loan_apply_user_cnt",
@@ -847,7 +950,10 @@
       "business_definition": "按申请时间统计有借款申请的去重用户。",
       "default_time_field": "dwd_loan_application.apply_time",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "借款申请人数",
+        "支用申请客户数"
+      ],
       "domain": "放款规模",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -862,7 +968,8 @@
       "last_preview_value": 4658,
       "sql_tables": [
         "dwd_loan_application"
-      ]
+      ],
+      "calculation_notes": "按申请时间归属，待审批、未通过或未放款的申请人也计入。"
     },
     {
       "metric_id": "loan_audit_user_cnt",
@@ -872,7 +979,10 @@
       "business_definition": "按申请时间统计至少一笔借款完成审批的去重用户。",
       "default_time_field": "dwd_loan_application.apply_time",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "借款已审人数",
+        "借款审核客户数"
+      ],
       "domain": "放款规模",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -889,7 +999,8 @@
       "last_preview_value": 4545,
       "sql_tables": [
         "dwd_loan_application"
-      ]
+      ],
+      "calculation_notes": "有一笔完成审批即可进入已审人群。仅有待审申请的借款人排除。"
     },
     {
       "metric_id": "loan_audit_suc_user_cnt",
@@ -899,7 +1010,10 @@
       "business_definition": "按申请时间统计至少一笔借款审批通过的去重用户。",
       "default_time_field": "dwd_loan_application.apply_time",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "借款审批通过人数",
+        "借款获批客户数"
+      ],
       "domain": "放款规模",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -916,7 +1030,8 @@
       "last_preview_value": 4503,
       "sql_tables": [
         "dwd_loan_application"
-      ]
+      ],
+      "calculation_notes": "只要求至少一笔借款获批。成功放款属于后续状态。"
     },
     {
       "metric_id": "loan_suc_user_cnt",
@@ -926,7 +1041,10 @@
       "business_definition": "按放款时间统计至少一笔实际放款成功的去重用户。",
       "default_time_field": "dwd_loan_application.disbursement_time",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "实放人数",
+        "实际放款客户数"
+      ],
       "domain": "放款规模",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -943,7 +1061,8 @@
       "last_preview_value": 4429,
       "sql_tables": [
         "dwd_loan_application"
-      ]
+      ],
+      "calculation_notes": "按实际放款时间归属，同一人在期间内多次成功放款仍计一人。"
     },
     {
       "metric_id": "loan_audit_user_rate",
@@ -954,7 +1073,8 @@
       "default_time_field": "dwd_loan_application.apply_time",
       "metric_type": "composite",
       "aliases": [
-        "借款审核率"
+        "借款审核率",
+        "借款审核覆盖率（用户）"
       ],
       "domain": "放款规模",
       "answer_type": "scalar_rate",
@@ -973,7 +1093,8 @@
       "last_preview_value": 0.9757406612279949,
       "sql_tables": [
         "dwd_loan_application"
-      ]
+      ],
+      "calculation_notes": "分子分母各自去重，已审核人群包括至少有一笔申请已通过或被拒绝的客户。"
     },
     {
       "metric_id": "loan_audit_suc_user_rate",
@@ -984,7 +1105,8 @@
       "default_time_field": "dwd_loan_application.apply_time",
       "metric_type": "composite",
       "aliases": [
-        "借款审核通过率"
+        "借款审核通过率",
+        "借款批核率（用户）"
       ],
       "domain": "放款规模",
       "answer_type": "scalar_rate",
@@ -1003,7 +1125,8 @@
       "last_preview_value": 0.9907590759075907,
       "sql_tables": [
         "dwd_loan_application"
-      ]
+      ],
+      "calculation_notes": "仅有待审申请的用户不计入分母。获批用户即使尚未放款也计入分子。"
     },
     {
       "metric_id": "loan_suc_user_rate",
@@ -1015,7 +1138,8 @@
       "metric_type": "composite",
       "aliases": [
         "借款通过率",
-        "放款通过率"
+        "放款通过率",
+        "借款实放转化率（用户）"
       ],
       "domain": "放款规模",
       "answer_type": "scalar_rate",
@@ -1034,7 +1158,8 @@
       "last_preview_value": 0.950837269214255,
       "sql_tables": [
         "dwd_loan_application"
-      ]
+      ],
+      "calculation_notes": "分子以成功放款为准，分母为申请用户全量。按申请批次分别去重。"
     },
     {
       "metric_id": "loan_apply_order_cnt",
@@ -1044,7 +1169,11 @@
       "business_definition": "按借款申请时间统计全部支用申请，含获批、拒绝和取消。",
       "default_time_field": "dwd_loan_application.apply_time",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "支用申请量",
+        "借款申请笔数",
+        "借款进件量"
+      ],
       "domain": "放款规模",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -1059,7 +1188,8 @@
       "last_preview_value": 12271,
       "sql_tables": [
         "dwd_loan_application"
-      ]
+      ],
+      "calculation_notes": "观察借款需求时同时纳入待审、拒绝、取消、已批待放和已放。"
     },
     {
       "metric_id": "loan_audit_order_cnt",
@@ -1069,7 +1199,10 @@
       "business_definition": "按申请时间统计已审批通过或拒绝的借款申请。",
       "default_time_field": "dwd_loan_application.apply_time",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "已审借款笔数",
+        "借款审核单量"
+      ],
       "domain": "放款规模",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -1086,7 +1219,8 @@
       "last_preview_value": 11740,
       "sql_tables": [
         "dwd_loan_application"
-      ]
+      ],
+      "calculation_notes": "已审批包含通过和拒绝，待审批件排除。"
     },
     {
       "metric_id": "loan_audit_suc_order_cnt",
@@ -1096,7 +1230,10 @@
       "business_definition": "按申请时间统计审批通过的借款申请。",
       "default_time_field": "dwd_loan_application.apply_time",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "获批借款笔数",
+        "借款审批通过单量"
+      ],
       "domain": "放款规模",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -1113,7 +1250,8 @@
       "last_preview_value": 11196,
       "sql_tables": [
         "dwd_loan_application"
-      ]
+      ],
+      "calculation_notes": "以审批通过为准，已批待放和已实放是不同的后续状态。"
     },
     {
       "metric_id": "loan_suc_order_cnt",
@@ -1123,7 +1261,11 @@
       "business_definition": "按放款时间统计已成功放款的借款明细笔数。",
       "default_time_field": "dwd_loan_application.disbursement_time",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "放款量",
+        "实放笔数",
+        "放款交易笔数"
+      ],
       "domain": "放款规模",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -1140,7 +1282,8 @@
       "last_preview_value": 10408,
       "sql_tables": [
         "dwd_loan_application"
-      ]
+      ],
+      "calculation_notes": "跨渠道核对时以借款 ID 保证一笔只计一次。经营日报口径另见数仓与本体管理。"
     },
     {
       "metric_id": "loan_audit_order_rate",
@@ -1151,7 +1294,8 @@
       "default_time_field": "dwd_loan_application.apply_time",
       "metric_type": "composite",
       "aliases": [
-        "借款审核率"
+        "借款审核率",
+        "借款审核覆盖率（订单）"
       ],
       "domain": "放款规模",
       "answer_type": "scalar_rate",
@@ -1170,7 +1314,8 @@
       "last_preview_value": 0.9567272430934725,
       "sql_tables": [
         "dwd_loan_application"
-      ]
+      ],
+      "calculation_notes": "分母包含待审申请。衡量审核作业覆盖范围，同一人多单分别计数。"
     },
     {
       "metric_id": "loan_audit_suc_order_rate",
@@ -1181,7 +1326,8 @@
       "default_time_field": "dwd_loan_application.apply_time",
       "metric_type": "composite",
       "aliases": [
-        "借款审核通过率"
+        "借款审核通过率",
+        "借款批核率（订单）"
       ],
       "domain": "放款规模",
       "answer_type": "scalar_rate",
@@ -1200,7 +1346,8 @@
       "last_preview_value": 0.9536626916524702,
       "sql_tables": [
         "dwd_loan_application"
-      ]
+      ],
+      "calculation_notes": "以已审批订单为分母，按审批结果计获批件。用于看风控审批本身。"
     },
     {
       "metric_id": "loan_suc_order_rate",
@@ -1212,7 +1359,8 @@
       "metric_type": "composite",
       "aliases": [
         "放款通过率",
-        "借款通过率"
+        "借款通过率",
+        "借款实放转化率（订单）"
       ],
       "domain": "放款规模",
       "answer_type": "scalar_rate",
@@ -1231,7 +1379,8 @@
       "last_preview_value": 0.8481786325482846,
       "sql_tables": [
         "dwd_loan_application"
-      ]
+      ],
+      "calculation_notes": "以申请时间圈同批进件，只将实际成功放款的订单计入分子，已批待放仍留在分母。"
     },
     {
       "metric_id": "loan_suc_amt",
@@ -1242,7 +1391,10 @@
       "default_time_field": "dwd_loan_application.disbursement_time",
       "metric_type": "atomic",
       "aliases": [
-        "放款金额"
+        "放款金额",
+        "实放额",
+        "合同放款本金",
+        "实际发放本金"
       ],
       "domain": "放款规模",
       "answer_type": "scalar_number",
@@ -1260,7 +1412,8 @@
       "last_preview_value": 64752500.0,
       "sql_tables": [
         "dwd_loan_application"
-      ]
+      ],
+      "calculation_notes": "常规按 DWD 成功放款明细的合同本金统计。经营日报口径另见数仓与本体管理中的 T+1 口径。"
     },
     {
       "metric_id": "loan_net_arrival_amt",
@@ -1270,7 +1423,11 @@
       "business_definition": "按资金到账时间归属，加总成功放款记录的实际转账金额。",
       "default_time_field": "dwd_loan_application.fund_arrival_time",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "到卡金额",
+        "实际净划款",
+        "扣费后到账金额"
+      ],
       "domain": "放款规模",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -1287,7 +1444,8 @@
       "last_preview_value": 64201354.55,
       "sql_tables": [
         "dwd_loan_application"
-      ]
+      ],
+      "calculation_notes": "按实际到账时间归属，跨月以到账当月为准。使用成功放款的 actual_transfer_amt。"
     },
     {
       "metric_id": "loan_avg_amt",
@@ -1298,7 +1456,10 @@
       "default_time_field": "dwd_loan_application.disbursement_time",
       "metric_type": "composite",
       "aliases": [
-        "放款件均"
+        "放款件均",
+        "单笔放款均额",
+        "一笔放多少",
+        "平均放款本金"
       ],
       "domain": "放款规模",
       "answer_type": "scalar_number",
@@ -1316,7 +1477,8 @@
       "last_preview_value": 6221.42,
       "sql_tables": [
         "dwd_loan_application"
-      ]
+      ],
+      "calculation_notes": "同一客户多笔已放款分别计入，件均以借款笔数作分母。"
     },
     {
       "metric_id": "loan_first_user_cnt",
@@ -1326,7 +1488,11 @@
       "business_definition": "按用户首次实际放款时间归属，每个用户最多计一次。",
       "default_time_field": "dwd_loan_application.disbursement_time",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "首贷人数",
+        "首借人数",
+        "借款新客数"
+      ],
       "domain": "放款规模",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -1344,7 +1510,8 @@
       "last_preview_value": 4429,
       "sql_tables": [
         "dwd_loan_application"
-      ]
+      ],
+      "calculation_notes": "以首次成功放款标记确认新客，只有注册或获批尚不构成首借。"
     },
     {
       "metric_id": "risk_open_principal_amt",
@@ -1355,7 +1522,9 @@
       "default_time_field": "dwd_repay_schedule.due_date",
       "metric_type": "atomic",
       "aliases": [
-        "在贷未偿本金合计"
+        "在贷未偿本金合计",
+        "在贷本金",
+        "在贷剩余余额"
       ],
       "domain": "存量与资产质量",
       "answer_type": "scalar_number",
@@ -1371,7 +1540,8 @@
       "last_preview_value": 10862649.17,
       "sql_tables": [
         "dwd_repay_schedule"
-      ]
+      ],
+      "calculation_notes": "包含未到期与逾期余额。扣除已发生的提前结清本金及部分回款，息费另计。"
     },
     {
       "metric_id": "risk_overdue_principal_amt",
@@ -1381,7 +1551,10 @@
       "business_definition": "快照日应还日已过且尚未偿还的分期本金合计。",
       "default_time_field": "dwd_repay_schedule.due_date",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "逾期本金欠款",
+        "逾期未还本金"
+      ],
       "domain": "存量与资产质量",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -1398,7 +1571,8 @@
       "last_preview_value": 2936230.76,
       "sql_tables": [
         "dwd_repay_schedule"
-      ]
+      ],
+      "calculation_notes": "仅剩利息或费用逾期的分期不贡献本金。"
     },
     {
       "metric_id": "risk_m1_overdue_amt",
@@ -1408,7 +1582,10 @@
       "business_definition": "在快照日加总逾期超过 30 天的分期未偿本金。",
       "default_time_field": "dwd_repay_schedule.due_date",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "M1+逾期剩余本金",
+        "超30天逾期未偿本金"
+      ],
       "domain": "存量与资产质量",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -1423,7 +1600,8 @@
       "last_preview_value": 2824587.48,
       "sql_tables": [
         "dwd_repay_schedule"
-      ]
+      ],
+      "calculation_notes": "按观测日分期逾期天数和实还本金重建余额，部分回款只扣本金部分。"
     },
     {
       "metric_id": "risk_m3_overdue_amt",
@@ -1433,7 +1611,10 @@
       "business_definition": "在快照日加总逾期超过 90 天的分期未偿本金。",
       "default_time_field": "dwd_repay_schedule.due_date",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "M3+逾期剩余本金",
+        "超90天逾期未偿本金"
+      ],
       "domain": "存量与资产质量",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -1448,7 +1629,8 @@
       "last_preview_value": 2271864.85,
       "sql_tables": [
         "dwd_repay_schedule"
-      ]
+      ],
+      "calculation_notes": "仅纳入观测日超过 90 天且尚有未偿本金的分期，已全额清偿贡献为零。"
     },
     {
       "metric_id": "risk_m1_amt_rate",
@@ -1460,7 +1642,8 @@
       "metric_type": "composite",
       "aliases": [
         "M1+ 逾期率",
-        "M1+逾期率（金额）"
+        "M1+逾期率（金额）",
+        "M1+金额逾期率"
       ],
       "domain": "存量与资产质量",
       "answer_type": "scalar_rate",
@@ -1479,7 +1662,8 @@
       "last_preview_value": 0.26002749750961535,
       "sql_tables": [
         "dwd_repay_schedule"
-      ]
+      ],
+      "calculation_notes": "分母包含尚未到期的在贷本金。只计未偿本金，扣除已收部分本金。"
     },
     {
       "metric_id": "risk_m1_order_rate",
@@ -1491,7 +1675,8 @@
       "metric_type": "composite",
       "aliases": [
         "M1+ 逾期率",
-        "M1+逾期率（借款笔数）"
+        "M1+逾期率（借款笔数）",
+        "M1+笔数逾期率"
       ],
       "domain": "存量与资产质量",
       "answer_type": "scalar_rate",
@@ -1509,7 +1694,8 @@
       "last_preview_value": 0.4828425407641762,
       "sql_tables": [
         "dwd_repay_schedule"
-      ]
+      ],
+      "calculation_notes": "一笔借款多期达到阈值只计一次，分母也按在贷借款去重。"
     },
     {
       "metric_id": "risk_m3_amt_rate",
@@ -1521,7 +1707,8 @@
       "metric_type": "composite",
       "aliases": [
         "M3+ 逾期率",
-        "M3+逾期率（金额）"
+        "M3+逾期率（金额）",
+        "M3+金额逾期率"
       ],
       "domain": "存量与资产质量",
       "answer_type": "scalar_rate",
@@ -1540,7 +1727,8 @@
       "last_preview_value": 0.20914463999024652,
       "sql_tables": [
         "dwd_repay_schedule"
-      ]
+      ],
+      "calculation_notes": "用于衡量长期逾期的资金敞口。已足额清偿的分期在快照日不贡献余额。"
     },
     {
       "metric_id": "risk_m3_order_rate",
@@ -1552,7 +1740,8 @@
       "metric_type": "composite",
       "aliases": [
         "M3+ 逾期率",
-        "M3+逾期率（借款笔数）"
+        "M3+逾期率（借款笔数）",
+        "M3+笔数逾期率"
       ],
       "domain": "存量与资产质量",
       "answer_type": "scalar_rate",
@@ -1570,7 +1759,8 @@
       "last_preview_value": 0.41859333171087854,
       "sql_tables": [
         "dwd_repay_schedule"
-      ]
+      ],
+      "calculation_notes": "用于比较长期逾期借款覆盖面。同一笔借款跨期多次达到阈值仍只计一次。"
     },
     {
       "metric_id": "risk_fpd7_order_rate",
@@ -1582,7 +1772,10 @@
       "metric_type": "composite",
       "aliases": [
         "FPD7 首逾率",
-        "FPD7首逾率（笔数）"
+        "FPD7首逾率（笔数）",
+        "首逾率",
+        "首逾",
+        "FPD7"
       ],
       "domain": "存量与资产质量",
       "answer_type": "scalar_rate",
@@ -1601,7 +1794,8 @@
       "sql_tables": [
         "dwd_loan_application",
         "dwd_repay_schedule"
-      ]
+      ],
+      "calculation_notes": "成功放款中首期应还日距观测日须超过 7 天。首期逾期超过 7 天后即使还清仍计入分子，未成熟新批次排除。"
     },
     {
       "metric_id": "risk_fpd30_amt_rate",
@@ -1613,7 +1807,10 @@
       "metric_type": "composite",
       "aliases": [
         "FPD30 首逾率",
-        "FPD30首逾率（放款金额）"
+        "FPD30首逾率（放款金额）",
+        "首逾率",
+        "首逾",
+        "FPD30"
       ],
       "domain": "存量与资产质量",
       "answer_type": "scalar_rate",
@@ -1632,7 +1829,8 @@
       "sql_tables": [
         "dwd_loan_application",
         "dwd_repay_schedule"
-      ]
+      ],
+      "calculation_notes": "成功放款中首期应还日距观测日须超过 30 天。衡量长期首逾资金敞口，分子分母均取整笔原始放款本金，首期欠款额与剩余本金另计。"
     },
     {
       "metric_id": "risk_ever_overdue_order_rate",
@@ -1642,7 +1840,10 @@
       "business_definition": "首期应还日已过的借款中，截至快照日曾有任何一期晚还或仍逾期的借款占比。",
       "default_time_field": "dwd_loan_application.disbursement_time",
       "metric_type": "composite",
-      "aliases": [],
+      "aliases": [
+        "曾逾期率",
+        "历史晚还率"
+      ],
       "domain": "存量与资产质量",
       "answer_type": "scalar_rate",
       "primary_tables": [
@@ -1660,7 +1861,8 @@
       "sql_tables": [
         "dwd_loan_application",
         "dwd_repay_schedule"
-      ]
+      ],
+      "calculation_notes": "此前晚还后已经清偿与当前仍逾期均计，分母只保留首期应还日早于观察日的成功放款。"
     },
     {
       "metric_id": "risk_roll_m0_m1_rate",
@@ -1671,7 +1873,10 @@
       "default_time_field": "dwd_repay_schedule.due_date",
       "metric_type": "composite",
       "aliases": [
-        "M0→M1月度迁徙率"
+        "M0→M1月度迁徙率",
+        "Roll Rate",
+        "M0到M1迁徙率",
+        "M0至M1账龄迁徙率"
       ],
       "domain": "账龄迁徙",
       "answer_type": "scalar_rate",
@@ -1691,7 +1896,8 @@
       "sql_tables": [
         "dwd_loan_application",
         "dwd_repay_schedule"
-      ]
+      ],
+      "calculation_notes": "M0 为最大未偿 DPD 0–30 天，M1 为 31–60 天。次月末必须仍在贷且恰好处于 M1，次月结清保留在起始分母。"
     },
     {
       "metric_id": "risk_roll_m1_m2_rate",
@@ -1702,7 +1908,10 @@
       "default_time_field": "dwd_repay_schedule.due_date",
       "metric_type": "composite",
       "aliases": [
-        "M1→M2月度迁徙率"
+        "M1→M2月度迁徙率",
+        "Roll Rate",
+        "M1到M2迁徙率",
+        "M1至M2月末迁徙率"
       ],
       "domain": "账龄迁徙",
       "answer_type": "scalar_rate",
@@ -1722,7 +1931,8 @@
       "sql_tables": [
         "dwd_loan_application",
         "dwd_repay_schedule"
-      ]
+      ],
+      "calculation_notes": "M2 为最大未偿 DPD 61–90 天。只用相邻完整月末，次月结清保留在起始分母，不能用当前状态回填历史。"
     },
     {
       "metric_id": "risk_vintage_mob3_m1_amt",
@@ -1732,7 +1942,10 @@
       "business_definition": "按放款批次月归属，取账龄第 3 月，计入逾期超过 30 天的未偿本金。",
       "default_time_field": "dws_risk_vintage_monthly.cohort_month",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "MOB3未偿逾期本金",
+        "三个月账龄M1+本金"
+      ],
       "domain": "账龄迁徙",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -1749,7 +1962,8 @@
       "last_preview_value": 1296016.28,
       "sql_tables": [
         "dws_risk_vintage_monthly"
-      ]
+      ],
+      "calculation_notes": "取同一批次放款月后第 3 个自然月末余额，已还本金不算存量。"
     },
     {
       "metric_id": "risk_vintage_mob3_loan_amt",
@@ -1759,7 +1973,10 @@
       "business_definition": "按放款批次月归属，取账龄第 3 月，计入该批次原始放款本金。",
       "default_time_field": "dws_risk_vintage_monthly.cohort_month",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "MOB3原始放款本金",
+        "三个月账龄批次本金"
+      ],
       "domain": "账龄迁徙",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -1776,7 +1993,8 @@
       "last_preview_value": 59325100.0,
       "sql_tables": [
         "dws_risk_vintage_monthly"
-      ]
+      ],
+      "calculation_notes": "只取已可观测的放款批次，按原放款本金记基数，与第 3 月末剩余本金区分。"
     },
     {
       "metric_id": "risk_vintage_mob3_m1_rate",
@@ -1787,7 +2005,9 @@
       "default_time_field": "dws_risk_vintage_monthly.cohort_month",
       "metric_type": "composite",
       "aliases": [
-        "VintageMOB3M1+本金率"
+        "VintageMOB3M1+本金率",
+        "Vintage MOB3逾期本金率",
+        "三个月账龄本金率"
       ],
       "domain": "账龄迁徙",
       "answer_type": "scalar_rate",
@@ -1806,7 +2026,8 @@
       "last_preview_value": 0.021846002450901895,
       "sql_tables": [
         "dws_risk_vintage_monthly"
-      ]
+      ],
+      "calculation_notes": "用于在统一三个月观察点比较放款批次，未达到 MOB3 的批次排除。"
     },
     {
       "metric_id": "risk_vintage_mob6_m1_amt",
@@ -1816,7 +2037,10 @@
       "business_definition": "按放款批次月归属，取账龄第 6 月，计入逾期超过 30 天的未偿本金。",
       "default_time_field": "dws_risk_vintage_monthly.cohort_month",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "MOB6未偿逾期本金",
+        "六个月账龄M1+本金"
+      ],
       "domain": "账龄迁徙",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -1833,7 +2057,8 @@
       "last_preview_value": 2183509.44,
       "sql_tables": [
         "dws_risk_vintage_monthly"
-      ]
+      ],
+      "calculation_notes": "取同一批次放款月后第 6 个自然月末余额，已还本金不算存量。"
     },
     {
       "metric_id": "risk_vintage_mob6_loan_amt",
@@ -1843,7 +2068,10 @@
       "business_definition": "按放款批次月归属，取账龄第 6 月，计入该批次原始放款本金。",
       "default_time_field": "dws_risk_vintage_monthly.cohort_month",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "MOB6原始放款本金",
+        "六个月账龄批次本金"
+      ],
       "domain": "账龄迁徙",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -1860,7 +2088,8 @@
       "last_preview_value": 51268400.0,
       "sql_tables": [
         "dws_risk_vintage_monthly"
-      ]
+      ],
+      "calculation_notes": "只取已可观测的放款批次，按原放款本金记基数，与第 6 月末剩余本金区分。"
     },
     {
       "metric_id": "risk_vintage_mob6_m1_rate",
@@ -1871,7 +2100,9 @@
       "default_time_field": "dws_risk_vintage_monthly.cohort_month",
       "metric_type": "composite",
       "aliases": [
-        "VintageMOB6M1+本金率"
+        "VintageMOB6M1+本金率",
+        "Vintage MOB6逾期本金率",
+        "六个月账龄本金率"
       ],
       "domain": "账龄迁徙",
       "answer_type": "scalar_rate",
@@ -1890,7 +2121,8 @@
       "last_preview_value": 0.04258977147716722,
       "sql_tables": [
         "dws_risk_vintage_monthly"
-      ]
+      ],
+      "calculation_notes": "六个月观察点未成熟的批次排除。原放款本金作基准，合计时用汇总分子除以汇总分母。"
     },
     {
       "metric_id": "repay_principal_amt",
@@ -1900,7 +2132,11 @@
       "business_definition": "截至快照日实际偿还的分期本金，含部分还款和由提前结清清偿的本金。",
       "default_time_field": "dwd_repay_schedule.paid_date",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "实收本金",
+        "已还本金",
+        "回收分期本金"
+      ],
       "domain": "还款结清展期",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -1915,7 +2151,8 @@
       "last_preview_value": 53889850.83,
       "sql_tables": [
         "dwd_repay_schedule"
-      ]
+      ],
+      "calculation_notes": "含部分还款和结清覆盖的本金。按期间拆实收时，部分付款用其实际部分付款日期，以免漏计或重复。"
     },
     {
       "metric_id": "repay_ontime_inst_cnt",
@@ -1925,7 +2162,10 @@
       "business_definition": "统计截至观测日已到期且最晚在到期日还清的分期。",
       "default_time_field": "dwd_repay_schedule.due_date",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "按时还清期数",
+        "分期准时还清量"
+      ],
       "domain": "还款结清展期",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -1943,7 +2183,8 @@
       "last_preview_value": 54198,
       "sql_tables": [
         "dwd_repay_schedule"
-      ]
+      ],
+      "calculation_notes": "先筛已到期分期，再以是否在到期日或之前全额还清判断是否计入。"
     },
     {
       "metric_id": "repay_due_inst_cnt",
@@ -1953,7 +2194,10 @@
       "business_definition": "统计截至观测日已到期的分期。",
       "default_time_field": "dwd_repay_schedule.due_date",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "到期分期数",
+        "应还到期期数"
+      ],
       "domain": "还款结清展期",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -1970,7 +2214,8 @@
       "last_preview_value": 67731,
       "sql_tables": [
         "dwd_repay_schedule"
-      ]
+      ],
+      "calculation_notes": "在观察日当天到期的分期也进分母，未来应还分期排除。"
     },
     {
       "metric_id": "repay_ontime_inst_rate",
@@ -1980,7 +2225,10 @@
       "business_definition": "快照日已到期分期中，在应还日或之前还清本金的期数占比，提前结清按实际结清日判断。",
       "default_time_field": "dwd_repay_schedule.due_date",
       "metric_type": "composite",
-      "aliases": [],
+      "aliases": [
+        "分期按时还清率",
+        "到期分期准时履约率"
+      ],
       "domain": "还款结清展期",
       "answer_type": "scalar_rate",
       "primary_tables": [
@@ -1998,7 +2246,8 @@
       "last_preview_value": 0.800194888603446,
       "sql_tables": [
         "dwd_repay_schedule"
-      ]
+      ],
+      "calculation_notes": "到期当天计入分母，是否按时须看本金全额清偿日，提前结清按实际清偿日期判断。"
     },
     {
       "metric_id": "repay_early_settle_order_rate",
@@ -2008,7 +2257,10 @@
       "business_definition": "首期已到期且产品支持提前结清的已放款借款中，完成提前结清的借款占比。",
       "default_time_field": "dwd_loan_application.disbursement_time",
       "metric_type": "composite",
-      "aliases": [],
+      "aliases": [
+        "提前全还率",
+        "提前结清借款占比"
+      ],
       "domain": "还款结清展期",
       "answer_type": "scalar_rate",
       "primary_tables": [
@@ -2031,7 +2283,8 @@
         "dwd_loan_application",
         "dwd_repay_early_settlement",
         "dwd_repay_schedule"
-      ]
+      ],
+      "calculation_notes": "比较有提前结清资格的借款。只提交结清申请尚未办结的借款不计入分子。"
     },
     {
       "metric_id": "repay_early_settle_amt",
@@ -2041,7 +2294,10 @@
       "business_definition": "按结清时间归属。加总实际提前结清款，含剩余本金与提前结清费用。",
       "default_time_field": "dwd_repay_early_settlement.settlement_time",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "提前结清款",
+        "提前结清实收额"
+      ],
       "domain": "还款结清展期",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -2058,7 +2314,8 @@
       "last_preview_value": 3366524.95,
       "sql_tables": [
         "dwd_repay_early_settlement"
-      ]
+      ],
+      "calculation_notes": "含当次结清剩余本金与结清费，豁免息费单列。与分期实收本金合并时防止重复入账。"
     },
     {
       "metric_id": "repay_extension_order_rate",
@@ -2068,7 +2325,10 @@
       "business_definition": "首期已到期且产品支持展期的已放款借款中，完成展期的借款占比。",
       "default_time_field": "dwd_loan_application.disbursement_time",
       "metric_type": "composite",
-      "aliases": [],
+      "aliases": [
+        "借款延期率",
+        "到期借款展期占比"
+      ],
       "domain": "还款结清展期",
       "answer_type": "scalar_rate",
       "primary_tables": [
@@ -2091,7 +2351,8 @@
         "dwd_loan_application",
         "dwd_repay_loan_extension",
         "dwd_repay_schedule"
-      ]
+      ],
+      "calculation_notes": "衡量有展期资格借款的实际展期，按是否已生效判定，请求日期与生效日期可不同。"
     },
     {
       "metric_id": "repay_extension_amt",
@@ -2101,7 +2362,11 @@
       "business_definition": "按展期生效时间归属。加总发生有效展期时重排的未到期本金。",
       "default_time_field": "dwd_repay_loan_extension.effective_time",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "展期本金",
+        "延期金额",
+        "重排本金"
+      ],
       "domain": "还款结清展期",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -2118,7 +2383,8 @@
       "last_preview_value": 1911352.96,
       "sql_tables": [
         "dwd_repay_loan_extension"
-      ]
+      ],
+      "calculation_notes": "按生效时间统计重排的未到期本金，展期费用可单列。"
     },
     {
       "metric_id": "coll_entry_principal_amt",
@@ -2128,7 +2394,10 @@
       "business_definition": "按入催日归属，加总案件入催时未偿本金。",
       "default_time_field": "dwd_coll_case.entry_date",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "催收入案本金",
+        "案件入催未偿本金"
+      ],
       "domain": "催收作业",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -2143,7 +2412,8 @@
       "last_preview_value": 4593848.16,
       "sql_tables": [
         "dwd_coll_case"
-      ]
+      ],
+      "calculation_notes": "本金取立案时点，不能用随后回款后的余额回填。"
     },
     {
       "metric_id": "coll_recovered_principal_amt",
@@ -2153,7 +2423,10 @@
       "business_definition": "按案件入催日归属，加总实际催回的本金。",
       "default_time_field": "dwd_coll_case.entry_date",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "催收实收本金",
+        "案件催回本金"
+      ],
       "domain": "催收作业",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -2168,7 +2441,8 @@
       "last_preview_value": 2038779.78,
       "sql_tables": [
         "dwd_coll_case"
-      ]
+      ],
+      "calculation_notes": "以归因给入催案件的实际回款本金为准，含部分回收，案件入催日期与回款日期区分。"
     },
     {
       "metric_id": "coll_recovery_amt_rate",
@@ -2179,7 +2453,9 @@
       "default_time_field": "dwd_coll_case.entry_date",
       "metric_type": "composite",
       "aliases": [
-        "催回率"
+        "催回率",
+        "本金回款率",
+        "部分催回金额率"
       ],
       "domain": "催收作业",
       "answer_type": "scalar_rate",
@@ -2198,7 +2474,8 @@
       "last_preview_value": 0.4438065232003663,
       "sql_tables": [
         "dwd_coll_case"
-      ]
+      ],
+      "calculation_notes": "按案件入催批次衡量本金回收，部分回款计入分子，息费总收款另看。"
     },
     {
       "metric_id": "coll_recovered_case_cnt",
@@ -2208,7 +2485,10 @@
       "business_definition": "统计已全额催回且结案的案件。",
       "default_time_field": "dwd_coll_case.entry_date",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "足额催回结案量",
+        "全额收回结案数"
+      ],
       "domain": "催收作业",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -2226,7 +2506,8 @@
       "last_preview_value": 1900,
       "sql_tables": [
         "dwd_coll_case"
-      ]
+      ],
+      "calculation_notes": "全额催回且结案两个条件都要满足。仅部分回收的结案排除。"
     },
     {
       "metric_id": "coll_entry_case_cnt",
@@ -2236,7 +2517,10 @@
       "business_definition": "统计全部入催案件，含尚未结案的案件。",
       "default_time_field": "dwd_coll_case.entry_date",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "案件入催量",
+        "催收案件总数"
+      ],
       "domain": "催收作业",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -2251,7 +2535,8 @@
       "last_preview_value": 5403,
       "sql_tables": [
         "dwd_coll_case"
-      ]
+      ],
+      "calculation_notes": "立案后即计入入催批次，未结案也计入。"
     },
     {
       "metric_id": "coll_recovery_case_rate",
@@ -2262,7 +2547,9 @@
       "default_time_field": "dwd_coll_case.entry_date",
       "metric_type": "composite",
       "aliases": [
-        "催回率"
+        "催回率",
+        "催回结案率",
+        "全额催回案件率"
       ],
       "domain": "催收作业",
       "answer_type": "scalar_rate",
@@ -2281,7 +2568,8 @@
       "last_preview_value": 0.3516564871367759,
       "sql_tables": [
         "dwd_coll_case"
-      ]
+      ],
+      "calculation_notes": "按案件入催日期归属。部分催回、非回收结案均不进分子。"
     },
     {
       "metric_id": "coll_entry_order_rate",
@@ -2291,7 +2579,10 @@
       "business_definition": "首期账龄在快照日已可达到 M1 的借款中，至少有一个分期入催案件的借款占比。",
       "default_time_field": "dwd_loan_application.disbursement_time",
       "metric_type": "composite",
-      "aliases": [],
+      "aliases": [
+        "入催率",
+        "借款进催占比"
+      ],
       "domain": "催收作业",
       "answer_type": "scalar_rate",
       "primary_tables": [
@@ -2312,7 +2603,8 @@
         "dwd_coll_case",
         "dwd_loan_application",
         "dwd_repay_schedule"
-      ]
+      ],
+      "calculation_notes": "首期应还日距观测日须超过 30 天才进入分母，同一借款有多个入催案件仍只计一笔借款。"
     },
     {
       "metric_id": "coll_ptp_kept_cnt",
@@ -2322,7 +2614,10 @@
       "business_definition": "统计已到期且足额履约的还款承诺。",
       "default_time_field": "dwd_coll_ptp.promise_due_date",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "足额兑现承诺数",
+        "PTP足额履约笔数"
+      ],
       "domain": "催收作业",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -2340,7 +2635,8 @@
       "last_preview_value": 1469,
       "sql_tables": [
         "dwd_coll_ptp"
-      ]
+      ],
+      "calculation_notes": "截至观测日已经到期且足额履约才纳入，部分履约和爽约另计。"
     },
     {
       "metric_id": "coll_ptp_mature_cnt",
@@ -2350,7 +2646,10 @@
       "business_definition": "统计已到期且结果为足额、部分履约或违约的还款承诺。",
       "default_time_field": "dwd_coll_ptp.promise_due_date",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "PTP到期已定果数",
+        "到期已定果承诺数"
+      ],
       "domain": "催收作业",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -2368,7 +2667,8 @@
       "last_preview_value": 4074,
       "sql_tables": [
         "dwd_coll_ptp"
-      ]
+      ],
+      "calculation_notes": "承诺须已到期且已定结果。部分履约及爽约计入，待定承诺排除。"
     },
     {
       "metric_id": "coll_ptp_kept_rate",
@@ -2379,7 +2679,9 @@
       "default_time_field": "dwd_coll_ptp.promise_due_date",
       "metric_type": "composite",
       "aliases": [
-        "PTP履约率"
+        "PTP履约率",
+        "PTP",
+        "承诺还款履约率"
       ],
       "domain": "催收作业",
       "answer_type": "scalar_rate",
@@ -2398,7 +2700,8 @@
       "last_preview_value": 0.3605792832596956,
       "sql_tables": [
         "dwd_coll_ptp"
-      ]
+      ],
+      "calculation_notes": "按承诺应还日归属。到期且结果已确定才进入分母，其中足额履约进分子，部分履约与爽约只进分母，待定排除。"
     },
     {
       "metric_id": "coll_call_connected_cnt",
@@ -2408,7 +2711,10 @@
       "business_definition": "统计已执行且接通的电话外呼。",
       "default_time_field": "dwd_coll_action.action_time",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "外呼接通量",
+        "已接通电话次数"
+      ],
       "domain": "催收作业",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -2427,7 +2733,8 @@
       "last_preview_value": 9785,
       "sql_tables": [
         "dwd_coll_action"
-      ]
+      ],
+      "calculation_notes": "按电话动作计数，只纳入已执行并实际接通的记录。"
     },
     {
       "metric_id": "coll_call_completed_cnt",
@@ -2437,7 +2744,10 @@
       "business_definition": "统计全部已执行的电话外呼。",
       "default_time_field": "dwd_coll_action.action_time",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "电话外呼执行量",
+        "实际外呼次数"
+      ],
       "domain": "催收作业",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -2455,7 +2765,8 @@
       "last_preview_value": 17308,
       "sql_tables": [
         "dwd_coll_action"
-      ]
+      ],
+      "calculation_notes": "只计已执行的电话动作，已执行但未接通的仍计入。"
     },
     {
       "metric_id": "coll_call_connect_rate",
@@ -2465,7 +2776,10 @@
       "business_definition": "按作业时间统计已执行电话动作的接通比例，动作以规范作业渠道识别。",
       "default_time_field": "dwd_coll_action.action_time",
       "metric_type": "composite",
-      "aliases": [],
+      "aliases": [
+        "电话外呼接通率",
+        "催收电话接通率"
+      ],
       "domain": "催收作业",
       "answer_type": "scalar_rate",
       "primary_tables": [
@@ -2483,7 +2797,8 @@
       "last_preview_value": 0.5653455049688005,
       "sql_tables": [
         "dwd_coll_action"
-      ]
+      ],
+      "calculation_notes": "用规范触达渠道识别电话动作，同一案件多次已执行外呼分别计数。"
     },
     {
       "metric_id": "rev_loan_weighted_rate_amt",
@@ -2493,7 +2808,10 @@
       "business_definition": "在逐笔放款上计算合同放款本金乘合同年化利率并求和。",
       "default_time_field": "dwd_loan_application.disbursement_time",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "合同年率本金乘积之和",
+        "放款本金加权年化合计"
+      ],
       "domain": "收益与定价",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -2510,7 +2828,8 @@
       "last_preview_value": 9616632.2,
       "sql_tables": [
         "dwd_loan_application"
-      ]
+      ],
+      "calculation_notes": "对每笔成功放款以合同本金乘小数年利率再求和，是加权年化利率的分子。"
     },
     {
       "metric_id": "rev_loan_weighted_annual_rate",
@@ -2520,7 +2839,11 @@
       "business_definition": "按放款日归属，以每笔放款合同本金加权的实际定价年化利率。",
       "default_time_field": "dwd_loan_application.disbursement_time",
       "metric_type": "composite",
-      "aliases": [],
+      "aliases": [
+        "合同年率加权均值",
+        "放款加权年利率",
+        "加权年化利率"
+      ],
       "domain": "收益与定价",
       "answer_type": "scalar_rate",
       "primary_tables": [
@@ -2538,7 +2861,8 @@
       "last_preview_value": 0.1485136820972163,
       "sql_tables": [
         "dwd_loan_application"
-      ]
+      ],
+      "calculation_notes": "分子为逐笔合同年利率乘原放款本金之和，分母为成功放款本金。未放款和基础报价排除，统一使用小数年利率。"
     },
     {
       "metric_id": "rev_upfront_fee_amt",
@@ -2548,7 +2872,10 @@
       "business_definition": "加总成功放款时实际扣收的前置费用。",
       "default_time_field": "dwd_loan_application.disbursement_time",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "实收前置服务费",
+        "放款实扣费用"
+      ],
       "domain": "收益与定价",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -2565,7 +2892,8 @@
       "last_preview_value": 551145.45,
       "sql_tables": [
         "dwd_loan_application"
-      ]
+      ],
+      "calculation_notes": "取成功放款时实扣费用，总合同服务费及分期收取费用另计。"
     },
     {
       "metric_id": "rev_repay_charge_amt",
@@ -2575,7 +2903,10 @@
       "business_definition": "加总快照日已收到的分期实还利息、费用与罚息。",
       "default_time_field": "dwd_repay_schedule.paid_date",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "分期实收息费",
+        "实收还款息费及罚息"
+      ],
       "domain": "收益与定价",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -2590,7 +2921,8 @@
       "last_preview_value": 3377737.76,
       "sql_tables": [
         "dwd_repay_schedule"
-      ]
+      ],
+      "calculation_notes": "含已实收的利息、费用与罚息，未来计划收款及分期偿还本金排除。"
     },
     {
       "metric_id": "rev_settle_penalty_amt",
@@ -2600,7 +2932,10 @@
       "business_definition": "加总已完成提前结清记录的实收违约金。",
       "default_time_field": "dwd_repay_early_settlement.settlement_time",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "结清实收违约金",
+        "提前结清实收费"
+      ],
       "domain": "收益与定价",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -2617,7 +2952,8 @@
       "last_preview_value": 44249.09,
       "sql_tables": [
         "dwd_repay_early_settlement"
-      ]
+      ],
+      "calculation_notes": "只纳入办理完成且实际收取的提前结清违约金，豁免费用排除。"
     },
     {
       "metric_id": "rev_coupon_subsidy_amt",
@@ -2627,7 +2963,10 @@
       "business_definition": "仅加总已核销券的实际补贴金额。",
       "default_time_field": "dwd_mkt_coupon_grant.redeem_time",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "实际核销券补贴额",
+        "核销补贴实付额"
+      ],
       "domain": "收益与定价",
       "answer_type": "scalar_number",
       "primary_tables": [
@@ -2644,7 +2983,8 @@
       "last_preview_value": 26678.11,
       "sql_tables": [
         "dwd_mkt_coupon_grant"
-      ]
+      ],
+      "calculation_notes": "按核销时间归属，仅纳入实付补贴，未核销券面值排除。"
     },
     {
       "metric_id": "rev_all_in_charge_rate",
@@ -2655,7 +2995,8 @@
       "default_time_field": "dwd_loan_application.disbursement_time",
       "metric_type": "composite",
       "aliases": [
-        "综合费率"
+        "综合费率",
+        "实收综合费率"
       ],
       "domain": "收益与定价",
       "answer_type": "scalar_rate",
@@ -2682,7 +3023,8 @@
         "dwd_mkt_coupon_grant",
         "dwd_repay_early_settlement",
         "dwd_repay_schedule"
-      ]
+      ],
+      "calculation_notes": "按放款批次观察截至观测日的已实收，保持各项收入和核销补贴处于同一批次与收款范围。不同账龄注明观察窗口。"
     },
     {
       "metric_id": "rev_coupon_subsidy_rate",
@@ -2692,7 +3034,10 @@
       "business_definition": "以核销时间统计实际优惠券补贴金额，除以同一观测范围内成功放款的合同本金。",
       "default_time_field": "dwd_mkt_coupon_grant.redeem_time",
       "metric_type": "composite",
-      "aliases": [],
+      "aliases": [
+        "券补贴率",
+        "核销补贴强度"
+      ],
       "domain": "收益与定价",
       "answer_type": "scalar_rate",
       "primary_tables": [
@@ -2712,7 +3057,8 @@
       "sql_tables": [
         "dwd_loan_application",
         "dwd_mkt_coupon_grant"
-      ]
+      ],
+      "calculation_notes": "使用实际核销补贴。券面值和预估营销投入分别核算，分母取同一观测范围的成功放款本金。"
     }
   ]
 }

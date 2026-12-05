@@ -26,7 +26,7 @@ COMPOSE_MODES = {"ratio", "formula", "custom_sql"}
 COMPUTED_FIELDS = {"compiled_sql", "last_preview_value", "sql_tables", "upstream_ids",
                    "downstream_ids", "root_tables", "formatted_value"}
 COMMON_FIELDS = {"metric_id", "name", "aliases", "metric_type", "domain", "department_owner",
-                 "conflict_group", "unit", "answer_type", "business_definition",
+                 "conflict_group", "unit", "answer_type", "business_definition", "calculation_notes",
                  "default_time_field", "primary_tables", "is_default"}
 ATOMIC_FIELDS = {"source_table", "aggregation", "measure_expr", "base_where", "custom_sql"}
 COMPOSITE_FIELDS = {"compose_mode", "numerator_id", "denominator_id", "formula", "depends_on", "custom_sql"}
@@ -161,11 +161,11 @@ def execute_scalar(conn: sqlite3.Connection, sql: str, tables) -> tuple[int | fl
         conn.set_authorizer(lambda *_: sqlite3.SQLITE_OK)
 
 
-def _text(metric, field, limit=4000):
+def _text(metric, field, limit=4000, *, optional=False):
     value = metric.get(field)
-    if (not isinstance(value, str) or not value.strip() or len(value) > limit
+    if (not isinstance(value, str) or (not optional and not value.strip()) or len(value) > limit
             or re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff]", value)):
-        raise GovernanceError(f"{field} 必须是有效的非空文本，长度不超过 {limit}。")
+        raise GovernanceError(f"{field} 必须是有效的{'非空' if not optional else ''}文本，长度不超过 {limit}。")
     return value.strip()
 
 
@@ -209,6 +209,10 @@ def _normalize_metric(source, catalog, schema):
         raise GovernanceError(f"指标包含未知字段：{'、'.join(sorted(unknown))}。")
     metric = {key: _text(source, key) for key in
               ("metric_id", "name", "department_owner", "unit", "business_definition", "default_time_field")}
+    if "calculation_notes" in source:
+        notes = _text(source, "calculation_notes", optional=True)
+        if notes:
+            metric["calculation_notes"] = notes
     if not METRIC_ID.fullmatch(metric["metric_id"]):
         raise GovernanceError("metric_id 必须为 2–64 位小写英文字母、数字或下划线，并以字母开头。")
     metric.update(metric_type=metric_type,
@@ -484,6 +488,8 @@ def export_catalog_markdown(catalog: dict) -> str:
                               f"负责部门为 {owner}。实库参考值为 **{value}**。"])
                 if metric["aliases"]:
                     lines.append("业务别名为 " + "、".join(map(_markdown_text, metric["aliases"])) + "。")
+                if metric.get("calculation_notes"):
+                    lines.extend(["", "**口径注意事项**", "", _markdown_text(metric["calculation_notes"]), ""])
                 lines.append(f"默认时间字段为 `{metric['default_time_field']}`。")
                 if metric_type == "composite":
                     mode = metric["compose_mode"]

@@ -15,7 +15,7 @@ from unittest.mock import patch
 from rdflib import Graph, Literal
 from rdflib.namespace import OWL, RDF, RDFS, SH
 
-import test_v2_metadata_governance as metadata_tests
+from tests import test_v2_metadata_governance as metadata_tests
 
 import app
 import ontology_governance_v2
@@ -100,6 +100,31 @@ class TestOntologyGovernance(unittest.TestCase):
         with self.assertRaisesRegex(GovernanceError, "敏感字段"):
             self.engine.preview_rule(rule("sql_assertion", params={"sql": "SELECT user_id, age FROM dwd_user_info"}))
         self.assertEqual(self.snapshot(), before)
+
+    def test_class_metadata_survives_publication_and_is_exposed_in_graph(self):
+        class_id = "DwdUserInfo"
+        props = ("field_relationships", "normalization_rules")
+        shutil.copy2(MAPPINGS_V2_PATH.with_name("ontology_mappings_v2.json"), self.engine.guidance_path)
+        guidance = self.engine.guidance_path.read_bytes()
+        before = self.engine.read_mappings()["classes"][class_id]
+        expected = {prop: before[prop] for prop in props}
+        self.assertTrue(all(expected.values()))
+        original = json.loads(self.paths[0].read_text())
+        embedded = {"title": "在途借款", "fields": ["loan_status"], "rule": "取借款当前状态。"}
+        original["classes"]["DwdLoanApplication"]["field_relationships"] = [embedded]
+        self.paths[0].write_text(json.dumps(original, ensure_ascii=False), encoding="utf-8")
+        result = self.engine.update_class(class_id, {"fields": {"gender": {"label": "用户性别"}}}, 1)
+        workspace = self.engine.get_ontology_workspace()
+        self.assertEqual(workspace["revision"], 2)
+        node = next(node for node in workspace["graph"]["nodes"] if node["id"] == class_id)
+        published = json.loads(workspace["sources"]["obda_json"])["classes"]
+        self.assertEqual(self.engine.guidance_path.read_bytes(), guidance)
+        self.assertEqual(published["DwdLoanApplication"]["field_relationships"], [embedded])
+        for prop in props:
+            self.assertEqual(result["class"][prop], expected[prop])
+            self.assertEqual(self.engine.read_mappings()["classes"][class_id][prop], expected[prop])
+            self.assertNotIn(prop, published[class_id])
+            self.assertEqual(node[prop], expected[prop])
 
     def test_relationship_crud_and_physical_fk_protection(self):
         physical = next(edge for edge in self.engine.get_ontology_workspace()["graph"]["edges"]

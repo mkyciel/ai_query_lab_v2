@@ -36,6 +36,7 @@ RULE_ID = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,63}", re.ASCII)
 RULE_KINDS = {"required", "range", "enum", "sql_assertion"}
 _ASSET_LOCK = Lock()
 _SOURCES = ("obda_json", "turtle", "shacl_turtle")
+_GUIDANCE_FIELDS = ("field_relationships", "normalization_rules")
 
 
 def _require(condition, message):
@@ -281,6 +282,7 @@ class OntologyGovernance:
                  shapes_path=SHAPES_V2_PATH):
         self.db_path = Path(db_path)
         self.paths = dict(zip(_SOURCES, map(Path, (mappings_path, ontology_path, shapes_path))))
+        self.guidance_path = self.paths["obda_json"].with_name("ontology_mappings_v2.json")
         self._lock = _ASSET_LOCK
         self._validation_cache = None
 
@@ -294,7 +296,24 @@ class OntologyGovernance:
 
     def read_mappings(self):
         with self._lock:
-            return self._mappings()
+            mappings = self._mappings()
+            self._apply_guidance(mappings)
+            return mappings
+
+    def _class_guidance(self):
+        try:
+            classes = json.loads(self.guidance_path.read_text(encoding="utf-8"))["classes"]
+        except FileNotFoundError:
+            return {}
+        return {key: {field: entry[field] for field in _GUIDANCE_FIELDS if field in entry}
+                for key, entry in classes.items()}
+
+    def _apply_guidance(self, mappings):
+        # 取数规则和 OBDA 结构独立存放。发布 OBDA 时只序列化其原始映射。
+        for class_id, guidance in self._class_guidance().items():
+            entry = mappings["classes"].get(class_id)
+            if entry is not None:
+                entry.update(guidance)
 
     def discover_schema_drift(self):
         with self._lock, closing(open_readonly_db(self.db_path)) as conn:
@@ -329,8 +348,14 @@ class OntologyGovernance:
                 self._validation_cache = (cache_key, validation)
             else:
                 validation = self._validation_cache[1]
+            self._apply_guidance(mappings)
             graph = build_ontology_graph_v2(conn, read_catalog() if catalog is None else catalog,
                                             validation=validation, mappings=mappings)
+            for node in graph["nodes"]:
+                entry = mappings["classes"][node["id"]]
+                for field in _GUIDANCE_FIELDS:
+                    if field in entry:
+                        node[field] = entry[field]
             graph["edges"] = list(map(_relation_view, graph["edges"]))
             try:
                 shapes = _graph().parse(data=sources["shacl_turtle"], format="turtle")
@@ -408,7 +433,7 @@ class OntologyGovernance:
                     field["replaced_by"] = replacement or None
                 if "enum" in patch:
                     self._update_enum(field, patch["enum"])
-            return {"class": entry}
+            return {"class": {**entry, **self._class_guidance().get(class_id, {})}}
         return self._save(expected_revision, edit)
 
     @staticmethod
