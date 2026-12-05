@@ -8,7 +8,6 @@ import sys
 import tempfile
 import unittest
 import unicodedata
-from collections import Counter
 from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
@@ -289,51 +288,116 @@ class TestPhaseADocumentationV2(unittest.TestCase):
                 for term in terms:
                     self.assertIn(term, body)
 
-    def test_handbook_chunks_cover_every_metric_and_conflict(self):
+    def test_three_metadata_sources_cover_governance_rules(self):
         source = self.handbook.read_text(encoding="utf-8")
         headings = re.findall(r"^## \[(DOC-\d+\.\d+)\] [^\n]+\n- 检索关键词：\S", source, re.M)
         chunks = chunk_handbook()
         chunk_ids = [chunk["doc_id"] for chunk in chunks]
         self.assertEqual(len(re.findall(r"^## ", source, re.M)), len(headings))
         self.assertEqual(chunk_ids, headings)
-        self.assertEqual(len(set(chunk_ids)), len(chunk_ids))
+        self.assertGreaterEqual(len(chunks), 10)
+        self.assertLessEqual(len(chunks), 14)
+        self.assertEqual(chunk_ids, [f"DOC-1.{section}" for section in range(1, 13)])
         self.assertTrue(all(chunk["keywords"] and chunk["content"] for chunk in chunks))
-        self.assertTrue({f"DOC-1.{section}" for section in range(1, 9)} <= set(chunk_ids))
-        self.assertTrue(set(range(2, 9)) <= {int(chunk_id.split("-")[1].split(".")[0]) for chunk_id in chunk_ids})
 
-        catalog = json.loads(verifier.METRIC_REFERENCE_V2_PATH.read_text(encoding="utf-8"))
-        by_title = Counter(chunk["title"] for chunk in chunks)
-        by_name = {chunk["title"]: chunk["content"] for chunk in chunks}
-        self.assertEqual(len(catalog["metrics"]), 95)
-        for metric in catalog["metrics"]:
-            with self.subTest(metric=metric["name"]):
-                self.assertEqual(by_title[metric["name"]], 1)
-                content = by_name[metric["name"]]
-                for term in (metric["domain"], metric["department_owner"], metric["default_time_field"], "分母",
-                             *metric["primary_tables"]):
-                    self.assertIn(term, content)
+        metrics_dir = PROJECT_ROOT / "data/platform/metrics"
+        catalog = json.loads((metrics_dir / "metric_catalog_v2.json").read_text(encoding="utf-8"))
+        reference = json.loads(verifier.METRIC_REFERENCE_V2_PATH.read_text(encoding="utf-8"))
+        metrics = {metric["metric_id"]: metric for metric in catalog["metrics"]}
+        handbook_titles = {chunk["title"] for chunk in chunks}
+        self.assertEqual(len(metrics), 95)
+        self.assertEqual(set(metrics), {metric["metric_id"] for metric in reference["metrics"]})
+        self.assertTrue(handbook_titles.isdisjoint(metric["name"] for metric in metrics.values()))
+        self.assertNotIn("跨部门冲突口径一览", handbook_titles)
+        self.assertNotRegex(source, r"(?m)^- (?:分子为|分母为|默认时间字段为|业务域与部门为)")
+        for metric in metrics.values():
+            with self.subTest(metric=metric["metric_id"]):
+                self.assertTrue(metric["aliases"])
+                self.assertTrue(all(alias.strip() for alias in metric["aliases"]))
+                self.assertTrue(metric["calculation_notes"].strip())
+                self.assertLessEqual(len(metric["calculation_notes"]), 4000)
+                self.assertTrue(metric["primary_tables"] and metric["default_time_field"])
+                self.assertTrue(metric["business_definition"] and metric["compiled_sql"])
 
-        labels = {
-            "delinquency_grain": "逾期率（金额 vs 笔数）",
-            "first_payment_default": "首逾率（FPD30 金额 vs FPD7 笔数）",
-            "conversion_grain": "转化率（用户去重 vs 进件笔数）",
-            "collection_recovery_grain": "催回率（金额 vs 案件数）",
-            "customer_risk_asof": "风险等级（申请时点拉链 vs 当前最新等级）",
-            "credit_audit_grain": "授信审核率（用户 vs 订单）",
-            "credit_approval_grain": "授信审批通过率（用户 vs 订单）",
-            "credit_pass_grain": "授信通过率（用户 vs 订单）",
-            "loan_audit_grain": "借款审核率（用户 vs 订单）",
-            "loan_approval_grain": "借款审核通过率（用户 vs 订单）",
-            "loan_pass_grain": "借款或放款通过率（用户 vs 订单）",
+        expected_rules = {
+            "mkt_reg_cost_avg_amt": ({"CAC"}, ("广告费", "渠道费")),
+            "mkt_ad_click_rate": ({"CTR"}, ("曝光", "总量之比")),
+            "mkt_coupon_redeem_rate": ({"发券核销率"}, ("发放时间", "全部已发券", "过期券")),
+            "risk_fpd7_order_rate": ({"FPD7", "首逾率"}, ("首期应还日", "超过 7 天", "未成熟")),
+            "risk_fpd30_amt_rate": ({"FPD30", "首逾率"}, ("超过 30 天", "原始放款本金")),
+            "risk_roll_m0_m1_rate": ({"Roll Rate"}, ("次月结清", "起始分母")),
+            "risk_roll_m1_m2_rate": ({"Roll Rate"}, ("次月结清", "起始分母")),
+            "coll_ptp_kept_rate": ({"PTP履约率"}, ("承诺应还日", "部分履约", "只进分母", "待定排除")),
+            "rev_loan_weighted_annual_rate": ({"加权年化利率"}, ("乘原放款本金", "成功放款本金")),
         }
-        group_rows = re.findall(r"^\| ([^|]+（[^|]+）) \| (.+?) \| (.+?) \|$",
-                                by_name["跨部门冲突口径一览"], re.M)
-        self.assertEqual(set(labels), set(catalog["conflict_groups"]))
-        self.assertCountEqual([name for name, _, _ in group_rows], labels.values())
-        for group, name in labels.items():
-            content = next(rule for label, rule, _ in group_rows if label == name)
-            owners = {metric["department_owner"] for metric in catalog["metrics"] if metric["conflict_group"] == group}
-            self.assertTrue(all(owner in content for owner in owners), name)
+        for metric_id, (aliases, terms) in expected_rules.items():
+            with self.subTest(metric=metric_id):
+                metric = metrics[metric_id]
+                self.assertTrue(aliases <= set(metric["aliases"]))
+                for term in terms:
+                    self.assertIn(term, metric["calculation_notes"])
+
+        groups = catalog["conflict_groups"]
+        self.assertEqual(groups, reference["conflict_groups"])
+        self.assertEqual(len(groups), 11)
+        for group in groups:
+            members = [metric for metric in metrics.values() if metric["conflict_group"] == group]
+            self.assertGreaterEqual(len(members), 2, group)
+            self.assertTrue(all(metric["department_owner"] and metric["aliases"] for metric in members), group)
+
+        ontology_dir = PROJECT_ROOT / "data/platform/ontology"
+        mappings = json.loads((ontology_dir / "obda_mappings_v2.json").read_text(encoding="utf-8"))["classes"]
+        guidance = json.loads((ontology_dir / "ontology_mappings_v2.json").read_text(encoding="utf-8"))["classes"]
+        self.assertEqual(len(mappings), 20)
+        self.assertLessEqual(guidance.keys(), mappings.keys())
+        required_fields = {
+            "DwdLoanApplication": {"loan_amount", "loan_amt", "disbursed_amount", "service_fee",
+                                   "upfront_fee", "principal_amt_v2", "actual_transfer_amt", "booked_amount"},
+            "DwsLoanSummaryDaily": {"stat_date", "run_cutoff_time"},
+            "DimMktCampaign": {"actual_spend", "reached_users", "clicked_users",
+                               "attributed_credit_users", "attributed_loan_users"},
+            "DwdUserRiskLevelHist": {"user_id", "valid_from", "valid_to", "risk_level"},
+            "DwdUserCityLevelHist": {"user_id", "valid_from", "valid_to", "city_level"},
+            "DwdCreditApplication": {"credit_apply_id"},
+            "DwdRepaySchedule": {"loan_apply_id"},
+            "DwdCollCase": {"loan_apply_id", "case_id"},
+            "DwdCollAction": {"case_id", "action_id"},
+        }
+        required_normalization = {
+            "DimMktCampaign": {"channel_code"},
+            "DwdUserInfo": {"gender"},
+            "DwdCollAction": {"action_type", "contact_channel"},
+        }
+        for class_id, entry in guidance.items():
+            with self.subTest(entity=class_id):
+                known_fields = mappings[class_id]["fields"].keys()
+                relationships = entry.get("field_relationships", [])
+                fields = {field for relationship in relationships for field in relationship["fields"]}
+                self.assertLessEqual(fields, known_fields)
+                self.assertTrue(all(item["title"] and item["rule"] and item["fields"] for item in relationships))
+                for rule in entry.get("normalization_rules", []):
+                    self.assertIn(rule["field"], known_fields)
+                    self.assertTrue(rule["rule"] and rule["dirty_examples"] and rule["note"])
+        for class_id, required in required_fields.items():
+            fields = {field for item in guidance[class_id]["field_relationships"] for field in item["fields"]}
+            self.assertLessEqual(required, fields, class_id)
+        for class_id, required in required_normalization.items():
+            fields = {rule["field"] for rule in guidance[class_id]["normalization_rules"]}
+            self.assertLessEqual(required, fields, class_id)
+        for class_id in ("DwdUserRiskLevelHist", "DwdUserCityLevelHist"):
+            rule = guidance[class_id]["field_relationships"][0]["rule"]
+            self.assertIn("valid_from <= date(业务时间) < valid_to", rule)
+        for class_id in ("DwdCreditApplication", "DwdRepaySchedule", "DwdCollCase", "DwdCollAction"):
+            self.assertTrue(any("1:N" in item["title"] for item in guidance[class_id]["field_relationships"]))
+        for chapter_id, terms in {
+            "DOC-1.9": ("固定队列", "次月结清", "部分履约"),
+            "DOC-1.10": ("经营日报", "T+1", "迟到"),
+            "DOC-1.11": ("全周期累计", "中英文", "规范字段"),
+            "DOC-1.12": ("CAC", "CTR", "FPD", "M1+", "M3+", "PTP", "SCD2", "批下来的额度", "到卡金额"),
+        }.items():
+            chapter = next(chunk for chunk in chunks if chunk["doc_id"] == chapter_id)
+            for term in terms:
+                self.assertIn(term, chapter["title"] + chapter["content"])
 
     def test_guardrail_file_covers_v2_period_and_masked_columns(self):
         config = json.loads(GUARDRAIL_RULES_PATH.read_text(encoding="utf-8"))

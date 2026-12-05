@@ -1,0 +1,232 @@
+{
+  "classes": {
+    "DwdLoanApplication": {
+      "field_relationships": [
+        {
+          "title": "八个金额字段及取数边界",
+          "fields": [
+            "loan_amount",
+            "loan_amt",
+            "disbursed_amount",
+            "service_fee",
+            "upfront_fee",
+            "principal_amt_v2",
+            "actual_transfer_amt",
+            "booked_amount"
+          ],
+          "rule": "loan_amount 为合同申请本金；旧列 loan_amt 含试算服务费，已废弃禁用。disbursed_amount 为合同放款本金，service_fee 为合同服务费总额，upfront_fee 是其中放款时先扣的部分，其余随还款计划收取。principal_amt_v2 = disbursed_amount - upfront_fee，表示合同净划款本金。核对实际到卡应使用 actual_transfer_amt 并按 fund_arrival_time 归属。booked_amount 为财务登账金额，可含暂记，不能替代实放本金或实际到卡额。"
+        },
+        {
+          "title": "常规放款默认查事实明细",
+          "fields": [
+            "loan_status",
+            "disbursement_time",
+            "fund_arrival_time",
+            "booking_time"
+          ],
+          "rule": "常规实际放款查本表，筛 loan_status = disbursed，按 disbursement_time 归属。做实际到账对账时按 fund_arrival_time。只有明确要求经营日报口径才用 dws_loan_summary_daily，其放款统计按财务登记和 T+1 截止时点。"
+        }
+      ]
+    },
+    "DwsLoanSummaryDaily": {
+      "field_relationships": [
+        {
+          "title": "经营日报统计日与 T+1 批次",
+          "fields": [
+            "stat_date",
+            "biz_channel",
+            "product_type",
+            "region",
+            "disbursed_cnt",
+            "disbursed_amt",
+            "run_cutoff_time"
+          ],
+          "rule": "仅在明确要求经营日报口径时使用，按统计日、业务动作渠道、产品和地区汇总。放款按财务登记日归属，取截至次日 06:00 可见的登记和状态。待审批借款只计入申请量，迟到放款可能未纳入当日报表，迟到取消可能保留暂记金额。本库全期核验差异约为笔数 0.53%、金额 0.57%，逐日及分组会有变化。常规实际放款查 dwd_loan_application，对账先统一日期角色、状态、产品和渠道。"
+        }
+      ]
+    },
+    "DimMktCampaign": {
+      "field_relationships": [
+        {
+          "title": "活动全周期累计快照",
+          "fields": [
+            "actual_spend",
+            "reached_users",
+            "clicked_users",
+            "attributed_credit_users",
+            "attributed_loan_users"
+          ],
+          "rule": "五个字段均为活动全周期累计快照。统计某业务时段的活动归因放款客户，按 dwd_loan_application 的 campaign_id、disbursement_time 和成功放款状态过滤，再按用户去重。统计期间投放成本，查 dws_mkt_channel_cost_daily 的投放日和注册归因渠道。"
+        }
+      ],
+      "normalization_rules": [
+        {
+          "field": "channel_code",
+          "rule": "lower(trim(channel_code))",
+          "dirty_examples": [
+            "APP",
+            "H5",
+            "MINI_PROGRAM",
+            "PARTNER_API"
+          ],
+          "note": "过滤、关联与分组前统一清洗，例如 APP 归入 app。"
+        }
+      ]
+    },
+    "DwdUserRiskLevelHist": {
+      "field_relationships": [
+        {
+          "title": "SCD2 用户风险等级时点关联",
+          "fields": [
+            "user_id",
+            "valid_from",
+            "valid_to",
+            "is_current",
+            "risk_level"
+          ],
+          "rule": "按 user_id 关联，满足 valid_from <= date(业务时间) < valid_to，授信申请时点用 apply_time。当前等级取 dwd_user_info.risk_level 或当前拉链版本。授信审批与借款定价评级分别取 dwd_credit_application.risk_grade 和 dwd_loan_application.risk_grade，不能替代用户分层。"
+        }
+      ]
+    },
+    "DwdUserCityLevelHist": {
+      "field_relationships": [
+        {
+          "title": "SCD2 用户城市等级时点关联",
+          "fields": [
+            "user_id",
+            "valid_from",
+            "valid_to",
+            "is_current",
+            "city_level",
+            "city_tier_old"
+          ],
+          "rule": "按 user_id 关联，满足 valid_from <= date(业务时间) < valid_to。历史分层用命中版本的 city_level，当前分层用当前版本或 dwd_user_info.city_level。city_tier_old 已废弃。"
+        }
+      ]
+    },
+    "DwdUserInfo": {
+      "field_relationships": [
+        {
+          "title": "注册入口与业务动作渠道",
+          "fields": [
+            "channel",
+            "reg_source_old"
+          ],
+          "rule": "用户表 channel 是注册入口。授信及借款各取相应事实表的 channel，并按动作归属；日投放费用对应注册归因渠道。reg_source_old 已废弃。"
+        },
+        {
+          "title": "当前分层与交易发生时点",
+          "fields": [
+            "risk_level",
+            "city_level"
+          ],
+          "rule": "这里的 risk_level 和 city_level 为当前等级；发生时点的等级取对应用户拉链。交易评级需用授信审批或借款定价使用的 risk_grade。"
+        }
+      ],
+      "normalization_rules": [
+        {
+          "field": "gender",
+          "rule": "先 lower(trim(gender))，再将男归入 male、女归入 female，未知值归入 unknown。",
+          "dirty_examples": [
+            "Male",
+            "男",
+            "Female",
+            "女",
+            "未知"
+          ],
+          "note": "unknown 可单列，不能计入男女任一分组。"
+        }
+      ]
+    },
+    "DwdCreditApplication": {
+      "field_relationships": [
+        {
+          "title": "授信到放款 1:N 防重",
+          "fields": [
+            "credit_apply_id",
+            "approved_amount",
+            "credit_status"
+          ],
+          "rule": "一笔授信可有多笔借款或成功放款。按 credit_apply_id 关联，先按授信汇总下游记录或用 EXISTS 筛选；汇总获批额度和进件转化时每笔授信只计一次。用户转化还须按用户去重。"
+        }
+      ]
+    },
+    "DwdRepaySchedule": {
+      "field_relationships": [
+        {
+          "title": "借款到还款计划 1:N 防重",
+          "fields": [
+            "loan_apply_id",
+            "repayment_id",
+            "installment_no"
+          ],
+          "rule": "一个 loan_apply_id 对应多期计划，可用 EXISTS 筛选、先按借款汇总分期，或按借款 ID 去重计数。汇总借款本金前必须恢复为一笔借款一行，不能在分期明细直接加总借款级本金。"
+        },
+        {
+          "title": "历史分期状态与金额",
+          "fields": [
+            "due_date",
+            "original_due_date",
+            "extension_date",
+            "paid_date",
+            "principal_due",
+            "paid_principal",
+            "partial_paid_date",
+            "partial_paid_principal"
+          ],
+          "rule": "每行是一笔借款的一期。历史观测日只扣当时已经发生的本金支付，部分回款按实际本金支付日期入账。展期生效前按原到期日，生效后按有效应还日。"
+        }
+      ]
+    },
+    "DwdCollCase": {
+      "field_relationships": [
+        {
+          "title": "借款到催收案件 1:N 防重",
+          "fields": [
+            "loan_apply_id",
+            "repayment_id",
+            "case_id",
+            "entry_principal"
+          ],
+          "rule": "一个借款可因不同分期进入多个催收案件。看借款入催时先用 EXISTS 或按 loan_apply_id 去重；看案件及入催本金时按 case_id 汇总，连作业表后保留一案一行再汇总本金。"
+        }
+      ]
+    },
+    "DwdCollAction": {
+      "field_relationships": [
+        {
+          "title": "催收案件到作业动作 1:N 防重",
+          "fields": [
+            "case_id",
+            "action_id",
+            "action_status",
+            "connected_flag",
+            "contact_channel"
+          ],
+          "rule": "一案可多次外呼及触达。统计已执行外呼和接通时按 action_id 计数；回捞案件、借款数量或案件本金时先按 case_id 汇总动作，再与案件或借款关联。"
+        }
+      ],
+      "normalization_rules": [
+        {
+          "field": "action_type",
+          "rule": "分析外呼和短信时优先用 contact_channel；仅清洗原始作业类型时统一大小写并映射中文。",
+          "dirty_examples": [
+            "短信",
+            "PHONE",
+            "IN_APP"
+          ],
+          "note": "短信 → sms，PHONE → phone，IN_APP → in_app。直接用原始动作类型筛规范编码会漏数。"
+        },
+        {
+          "field": "contact_channel",
+          "rule": "按规范值筛选，电话用 phone，短信用 sms，站内消息用 in_app。",
+          "dirty_examples": [
+            "action_type = PHONE",
+            "action_type = 短信"
+          ],
+          "note": "示例为原始 action_type 的异写，contact_channel 已归一。"
+        }
+      ]
+    }
+  }
+}

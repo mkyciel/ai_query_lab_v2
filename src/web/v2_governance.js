@@ -139,7 +139,8 @@
     return catalog().metrics.filter(metric =>
       (!type || metric.metric_type === type) && (!domain || metric.domain === domain) &&
       (!conflict || (conflict === '*' ? metric.conflict_group : metric.conflict_group === conflict)) &&
-      (!query || [metric.name, metric.metric_id, metric.department_owner, ...metric.aliases].join(' ').toLocaleLowerCase('zh-CN').includes(query))
+      (!query || [metric.name, metric.metric_id, metric.department_owner, metric.domain, ...metric.aliases,
+        metric.calculation_notes].join(' ').toLocaleLowerCase('zh-CN').includes(query))
     );
   }
 
@@ -231,6 +232,7 @@
         <dt>默认时间字段</dt><dd><code>${esc(metric.default_time_field)}</code></dd>
         ${conflict ? `<dt>冲突口径</dt><dd>${esc(conflict)}</dd>` : ''}
         ${metric.metric_type === 'composite' ? `<dt>计算方式</dt><dd>${esc(compositionText(metric, all))}</dd>` : ''}</dl>
+      ${metric.calculation_notes ? `<h4>口径注意事项</h4><p class="gov-calculation-notes">${esc(metric.calculation_notes)}</p>` : ''}
       ${sqlDetails('查看编译后的只读 SQL', metric.compiled_sql)}
     </section>`;
   }
@@ -348,6 +350,7 @@
     editor = {id: metric?.metric_id, revision: catalog().revision, preview: null, draft: {
       metric_id: '', name: '', aliases: '', metric_type: 'atomic', domain: catalog().domains[0],
       department_owner: '', unit: '笔', answer_type: 'scalar_number', conflict_group: '', business_definition: '',
+      calculation_notes: '',
       source_table: source, aggregation: 'COUNT', measure_expr: '*', base_where: '', custom_sql: '',
       compose_mode: 'ratio', formula: '', numerator_id: '', denominator_id: '',
       ...metric, aliases: metric?.aliases.join('，') || '', base_where: metric?.base_where?.join('\n') || '',
@@ -371,6 +374,7 @@
             ${editorSelect('答案类型', 'answer_type', option('scalar_number', '数值', d.answer_type) + option('scalar_rate', '百分比', d.answer_type))}
             <label class="gov-wide">冲突口径组<select data-input="conflict_group">${conflictOptions(d.conflict_group || '', true)}</select></label>
             ${editorArea('业务定义', 'business_definition', d.business_definition, 'required maxlength="4000" rows="3"', 'gov-wide')}
+            ${editorArea('口径注意事项（选填）', 'calculation_notes', d.calculation_notes, 'maxlength="4000" rows="4"', 'gov-wide')}
           </div>
           <div id="v2-editor-mode"></div>
           <div id="v2-preview-result" aria-live="polite"></div>
@@ -492,7 +496,7 @@
       metric_id: d.metric_id.trim(), name: d.name.trim(), aliases: d.aliases.split(/[,，]/).map(item => item.trim()).filter(Boolean),
       metric_type: d.metric_type, domain: d.domain, department_owner: d.department_owner.trim(), unit: d.unit.trim(),
       answer_type: d.answer_type, conflict_group: d.conflict_group || null, business_definition: d.business_definition.trim(),
-      default_time_field: d.default_time_field
+      default_time_field: d.default_time_field, calculation_notes: d.calculation_notes.trim()
     };
     if (d.metric_type === 'atomic') {
       return {...common, primary_tables: [...new Set([d.source_table, ...d.extra_tables])], source_table: d.source_table,
@@ -953,6 +957,23 @@
     ]));
   }
 
+  function fieldGuidance(node) {
+    const {field_relationships: relationships = [], normalization_rules: rules = []} = node;
+    if (!relationships.length && !rules.length) return '';
+    return `<div class="gov-field-guidance">
+      ${relationships.length ? `<section><h4>字段关系与取数注意事项</h4><ul>
+        ${relationships.map(item => `<li><strong>${esc(item.title)}</strong>
+          <p>${item.fields.map(field => `<code>${esc(field)}</code>`).join('、')}</p>
+          <p>${esc(item.rule || item.description)}</p></li>`).join('')}
+      </ul></section>` : ''}
+      ${rules.length ? `<section><h4>脏枚举清洗规则</h4><ul>
+        ${rules.map(item => `<li><strong><code>${esc(item.field)}</code></strong>
+          <p>${esc(item.rule)}</p><p>原始值示例 ${item.dirty_examples.map(value => `<code>${esc(value)}</code>`).join('、')}</p>
+          <p>${esc(item.note)}</p></li>`).join('')}
+      </ul></section>` : ''}
+    </div>`;
+  }
+
   function renderGraphDetail() {
     const host = $('#v2-graph-detail');
     const graph = ontology.graph;
@@ -989,6 +1010,7 @@
           ${tag(node.shacl_passed ? '校验通过' : '存在违例', node.shacl_passed ? 'gov-pass' : 'gov-fail')}</div>
         <p>${esc(node.description)}</p><p class="muted">${fmt(node.row_count)} 行 · ${node.field_count} 字段</p>
         <button type="button" class="gov-chip" data-gov-action="edit-class">编辑实体语义</button>
+        ${fieldGuidance(node)}
         <div class="gov-chips gov-field-filter" role="group" aria-label="字段状态">
           ${Object.entries({'': '全部', ...fieldStatus}).map(([status, label]) =>
             `<button type="button" class="gov-chip" data-gov-action="field-filter" data-id="${status}" aria-pressed="${selection.field === status}">${label}</button>`).join('')}
@@ -1445,7 +1467,7 @@
       <div class="gov-overview-list">${data.ontology_graph.nodes.map(node => `<details><summary><strong>${esc(node.name)}</strong>
         <code>${esc(node.table)}</code><span>${fmt(node.row_count)} 行 · ${node.field_count} 字段</span></summary>
         <p>${esc(node.description)}</p><button type="button" class="gov-chip" data-gov-action="show-class" data-id="${esc(node.id)}">在图谱查看</button>
-        ${fieldRows(node.fields)}</details>`).join('')}</div>
+        ${fieldGuidance(node)}${fieldRows(node.fields)}</details>`).join('')}</div>
       <details class="gov-optional"><summary>资产文件与更新时间</summary>${table(['文件', '更新时间'], Object.values(data.asset_files).map(file =>
         [esc(file.filename), esc(new Date(file.updated_at).toLocaleString('zh-CN', {hour12: false}))]))}</details>`);
   }
@@ -1465,17 +1487,19 @@
   function renderKnowledge() {
     const knowledge = state.data.v2_knowledge;
     const handbook = typeof knowledge === 'string' ? knowledge : knowledge?.handbook_markdown ?? knowledge?.markdown ?? knowledge?.handbook;
-    if (typeof handbook !== 'string') {
-      viewPanel('v2 知识库手册', '', '<p class="gov-empty">暂无 v2 口径手册。</p>');
-      return;
-    }
-    const [intro, ...chapters] = handbook.split(/\n(?=## )/);
-    viewPanel('v2 知识库手册', '查阅借贷风控规则和指标口径。', `<div class="gov-document gov-handbook">${markdownHtml(intro)}
-      <label>查找手册章节<input id="v2-handbook-search" type="search" placeholder="如 授信审批、催回率"></label>
+    const [intro, ...chapters] = typeof handbook === 'string' ? handbook.split(/\n(?=## )/) : [''];
+    viewPanel('业务制度与黑话库', '查阅跨流程总则、风控与催收方法。', `
+      <section class="gov-source-roles"><h4>三层单一事实源</h4><dl>
+        <dt>指标管理</dt><dd>指标名称、别名、公式、默认时间字段、冲突组和口径注意事项。</dd>
+        <dt>数仓与本体管理</dt><dd>物理表、字段含义、关联规则和脏枚举清洗。</dd>
+        <dt>业务制度与黑话库</dt><dd>跨表业务总则、分析方法与借贷术语。</dd>
+      </dl></section>
+      ${!chapters.length ? '<p class="gov-empty">暂无业务制度手册。</p>' : `<div class="gov-document gov-handbook">${markdownHtml(intro)}
+      <label>查找手册章节<input id="v2-handbook-search" type="search" placeholder="如 授信审批、观察期"></label>
       <div class="gov-overview-list">${chapters.map(chapter => {
         const [title, ...lines] = chapter.split('\n');
         return `<details data-handbook-chapter><summary>${esc(title.slice(3))}</summary>${markdownHtml(lines.join('\n'))}</details>`;
-      }).join('')}</div><p id="v2-handbook-empty" class="gov-empty" hidden>没有匹配的章节。</p></div>`);
+      }).join('')}</div><p id="v2-handbook-empty" class="gov-empty" hidden>没有匹配的章节。</p></div>`}`);
   }
 
   function renderGuardrailsView() {

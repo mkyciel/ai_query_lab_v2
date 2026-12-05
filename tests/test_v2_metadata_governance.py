@@ -497,6 +497,41 @@ class TestV2Http(GovernanceTestCase):
         self.assertEqual(self.request("DELETE", METRICS + "/test_users", {"expected_revision": self.engine.read()["revision"]})[0], 200)
         self.assertEqual(self.request("DELETE", METRICS + "/test_users", {"expected_revision": self.engine.read()["revision"]})[0], 404)
 
+    def test_calculation_notes_round_trip_validation_and_clear(self):
+        path = METRICS + "/test_users"
+        status, created = self.request("POST", METRICS, atomic())
+        self.assertEqual(status, 201)
+        self.assertNotIn("calculation_notes", created["metric"])
+        before = self.current("test_users")
+        notes = "以注册批次核对。\n重复登录另行统计。"
+        status, saved = self.request("PUT", path, {
+            "expected_revision": created["revision"], "calculation_notes": notes,
+        })
+        self.assertEqual(status, 200)
+        self.assertEqual(saved["metric"]["calculation_notes"], notes)
+        self.assertEqual(self.current("test_users"), {**before, "calculation_notes": notes})
+        status, exported = self.request("GET", METRICS + "/export")
+        self.assertEqual(status, 200)
+        self.assertIn(" ".join(notes.split()), exported["markdown"])
+        revision = saved["revision"]
+        for invalid in (None, ["不是纯文本"], "字" * 4001, "\x00"):
+            with self.subTest(invalid=type(invalid)):
+                status, error = self.request("PUT", path, {
+                    "expected_revision": revision, "calculation_notes": invalid,
+                })
+                self.assertEqual(status, 400)
+                self.assertIn("calculation_notes", error["message"])
+                self.assertEqual(self.engine.read()["revision"], revision)
+        status, saved = self.request("PUT", path, {"name": "改名后保留说明", "expected_revision": revision})
+        self.assertEqual(status, 200)
+        self.assertEqual(saved["metric"]["calculation_notes"], notes)
+        status, cleared = self.request("PUT", path, {
+            "expected_revision": saved["revision"], "calculation_notes": "",
+        })
+        self.assertEqual(status, 200)
+        self.assertNotIn("calculation_notes", cleared["metric"])
+        self.assertNotIn("calculation_notes", self.current("test_users"))
+
     def test_v2_rejects_malformed_lengths_json_and_path_ids(self):
         for raw in (b"", b"[]", b'{"name": NaN}', b'{"a": 1e1000}', b'{"a":1,"a":2}', b"\xff", b"{"):
             with self.subTest(raw=raw):
@@ -726,12 +761,14 @@ const remove = async id => {
   edit('name', '界面注册数');
   edit('department_owner', '增长运营');
   edit('business_definition', '统计目标用户的注册数。');
+  edit('calculation_notes', '只计首次注册，排除重复登录。');
   edit('base_where', 'user_id <= 3000');
   dialogAction('preview');
   const preview = dialog.querySelector('#v2-preview-result');
   await waitFor(() => preview.innerHTML.includes('3,000'), '原子试算失败');
   await submit('界面注册数');
   requireText(root.querySelector('#v2-metric-list'), 'aria-pressed="true" data-metric-card data-select-metric="ui_registered_count"');
+  requireText(root.querySelector('#v2-metric-detail'), '只计首次注册，排除重复登录。');
 
   action('create');
   edit('metric_type', 'composite', 'change');
@@ -766,6 +803,7 @@ const remove = async id => {
   requireText(root.querySelector('#v2-metric-detail'), '变更影响范围 · 2');
   action('edit');
   requireText(dialog, 'readonly');
+  requireText(dialog, '只计首次注册，排除重复登录。');
   edit('base_where', 'user_id <= 1500');
   dialogAction('preview');
   const compare = dialog.querySelector('#v2-preview-downstream');
@@ -781,6 +819,13 @@ const remove = async id => {
   requireText(blocker, 'ui_registered_formula');
   dialogAction('close');
 
+  await window.v2Governance.open('knowledge');
+  requireText(root, '三层单一事实源');
+  requireText(root, 'DOC-1.12');
+  await window.v2Governance.open('physical');
+  requireText(root, '字段关系与取数注意事项');
+  requireText(root, 'lower(trim(channel_code))');
+
   await window.v2Governance.open('ontology');
   await waitFor(() => root.innerHTML.includes('现场运行全库 SHACL 校验'), '本体图谱未加载');
   if ((root.innerHTML.match(/data-graph-node=/g) || []).length !== 20) throw new Error('图谱节点数错误');
@@ -795,6 +840,8 @@ const remove = async id => {
   root.fire('click', new Element({graphNode: 'DwdUserInfo'}));
   requireText(detail, '关联指标');
   requireText(detail, 'ui_registered_count');
+  requireText(detail, '脏枚举清洗规则');
+  requireText(detail, 'Male');
   action('field-filter', 'sensitive');
   requireText(detail, 'id_card_masked');
   action('zoom-in');
