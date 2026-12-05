@@ -93,6 +93,8 @@
   gap: 12px;
 }
 
+.trace-inspector .ti-comparison > :only-child { grid-column: 1 / -1; }
+
 .trace-inspector .ti-card,
 .trace-inspector .ti-step-card,
 .trace-inspector .ti-call {
@@ -160,6 +162,22 @@
 
 .trace-inspector .ti-timeline { margin-top: 17px; }
 
+.trace-inspector .ti-timeline-heading,
+.trace-inspector .ti-step-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.trace-inspector .ti-timeline-heading {
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.trace-inspector .ti-timeline-heading h4 { margin: 0; }
+.trace-inspector .ti-step-actions button { padding: 3px 9px; font-size: 12px; }
+
 .trace-inspector .ti-steps {
   margin: 0;
   padding: 0 0 0 21px;
@@ -173,6 +191,7 @@
   padding-bottom: 10px;
 }
 
+.trace-inspector .ti-layer-global { --ti-accent: #375485; --ti-tint: #e9eefb; }
 .trace-inspector .ti-layer-l1 { --ti-accent: #087e64; --ti-tint: #e6f6ef; }
 .trace-inspector .ti-layer-l2 { --ti-accent: #315ae7; --ti-tint: #edf2ff; }
 .trace-inspector .ti-layer-l3 { --ti-accent: #067786; --ti-tint: #e6f5f7; }
@@ -234,6 +253,27 @@
 
 .trace-inspector .ti-fields dt { color: var(--ti-muted); }
 .trace-inspector .ti-fields dd { margin: 0; }
+.trace-inspector .ti-fields .ti-fields { margin: 3px 0; }
+.trace-inspector .ti-context-items {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 265px), 1fr));
+}
+
+.trace-inspector .ti-context-items > .ti-copy-block,
+.trace-inspector .ti-chunk {
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid var(--ti-line);
+  border-radius: 7px;
+  background: #fff;
+}
+
+.trace-inspector .ti-context-items > .ti-copy-block:has(.ti-chunk) { grid-column: 1 / -1; }
+.trace-inspector .ti-structured { margin-top: 5px; }
+.trace-inspector .ti-chunk summary .ti-badge { margin-inline-start: 5px; }
+.trace-inspector .ti-chunk summary + .ti-copy-block,
+.trace-inspector .ti-injection > .ti-copy-block + .ti-copy-block { margin-top: 8px; }
 .trace-inspector ul { margin: 3px 0; padding-left: 20px; }
 .trace-inspector .ti-disclosure { margin: 9px 0 0; }
 .trace-inspector .ti-disclosure > :is(.ti-copy-block, ul) { margin-top: 8px; }
@@ -241,7 +281,16 @@
 .trace-inspector .ti-sources { margin-top: 8px; }
 .trace-inspector .ti-call > .ti-copy-block { margin-top: 10px; }
 .trace-inspector .ti-copy-heading button { margin-left: auto; padding: 2px 8px; font-size: 12px; }
-.trace-inspector .ti-copy-block pre { margin: 5px 0 0; }
+.trace-inspector .ti-copy-block pre {
+  max-height: 380px;
+  margin: 5px 0 0;
+  padding: 7px 9px;
+  overflow: auto;
+  white-space: pre-wrap;
+  background: #f5f7fb;
+  border: 1px solid var(--ti-line);
+  border-radius: 6px;
+}
 
 .trace-inspector .ti-sr {
   position: absolute;
