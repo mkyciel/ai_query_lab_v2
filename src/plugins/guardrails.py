@@ -43,8 +43,12 @@ def _prepare_config(config: dict) -> dict:
             "sensitive_columns": sorted(set(config["sensitive_columns"]) | SENSITIVE_COLUMNS)}
 
 
+def read_guardrail_policy() -> dict:
+    return _read_asset(GUARDRAIL_RULES_PATH)
+
+
 def load_guardrail_rules() -> dict:
-    return _prepare_config(_read_asset(GUARDRAIL_RULES_PATH))
+    return _prepare_config(read_guardrail_policy())
 
 
 def _matches(text: str, patterns) -> bool:
@@ -176,36 +180,61 @@ def _time_role_ambiguity(question: str, config: dict, metric: dict | None) -> di
         return None
     text = _compact(question)
     time = _compact(conditions[0][0])
-    classes = {item["table"]: item for item in config["mappings"]["classes"].values()}
+    policy = config["clarification_policy"]
     candidates = []
-    for table, patterns in config["clarification_policy"]["time_role_entities"].items():
-        entity = classes.get(table)
-        if not entity or not _matches(text, patterns):
+    mentioned_entities = set()
+    for entity in config["mappings"]["classes"].values():
+        table = entity["table"]
+        terms = {_compact(term) for term in
+                 (table, entity["name"], *policy.get("entity_aliases", {}).get(table, ()))}
+        mentions = {term for term in terms - _GENERIC_DOMAIN_TERMS if _has_term(text, term)}
+        mentioned_entities.update(mentions)
+        action_patterns = policy["time_role_entities"].get(table, ())
+        if not (mentions or action_patterns):
             continue
         roles = []
         for column, field in entity["fields"].items():
             if field["status"] != "active" or field["unit_or_enum"] not in ("时间戳", "日期", "月份"):
                 continue
             description = field["description"]
-            if _matches(description, [r"入仓|登记|首次|取消|使用截止"]):
-                continue
-            roles.append({"field": f"{table}.{column}", "entity": entity["name"], "label": description})
-        if roles:
-            candidates.append(roles)
-    if len(candidates) < 2:
+            if "入仓" not in description:
+                roles.append({"field": f"{table}.{column}", "entity": entity["name"], "label": description})
+        candidates.append((roles, mentions, action_patterns))
+    remainder = text
+    for term in sorted(mentioned_entities, key=len, reverse=True):
+        remainder = remainder.replace(term, "")
+    candidates = [(roles, mentions) for roles, mentions, patterns in candidates
+                  if roles and (mentions or _matches(remainder, patterns))]
+    if not candidates:
         return None
-    if metric and "到" in metric["matched_term"]:
+    single_entity = len(candidates) == 1
+    if single_entity:
+        roles, mentions = candidates[0]
+        if not mentions or len(roles) < 2:
+            return None
+        # 实体别名同时可能是指标的简称。只有明确写出指标时才采用它的默认日期。
+        if (metric and metric["default_time_field"]
+                and _compact(metric["matched_term"]) not in mentions):
+            return None
+    elif metric and "到" in metric["matched_term"]:
         remainder = text.replace(_compact(metric["matched_term"]), "")
-        if not any(_matches(remainder, patterns)
-                   for patterns in config["clarification_policy"]["time_role_entities"].values()):
+        if not any(_matches(remainder, patterns) for patterns in policy["time_role_entities"].values()):
             return None
     if _matches(text, [r"不限(?:时间|日期|月份|期间)|(?:时间|日期|月份|期间)(?:不限|不限制)|全部放款|所有放款",
                        r"(?:按|以|仅按).{0,8}(?:时间|日期|时点)(?:统计|计算|筛选|为准|归属)",
                        r"(?:两个环节|两者|均|都|也)(?:限定|限制|在|按|统计)"]):
         return None
-    roles = [role for entity_roles in candidates for role in entity_roles]
-    if any(_has_term(text, role["field"]) for role in roles):
-        return None
+    roles = [role for entity_roles, _ in candidates for role in entity_roles
+             if single_entity or not _matches(role["label"], [r"登记|首次|取消|使用截止"])]
+    for role in roles:
+        field = role["field"]
+        column = field.rsplit(".", 1)[1]
+        label = re.split(r"[，。；（(]", role["label"], maxsplit=1)[0]
+        if any(_has_term(text, _compact(term)) for term in (field, column, label)):
+            return None
+        if single_entity and any(_has_term(text, _compact(alias))
+                                 for alias in policy.get("time_field_aliases", {}).get(field, ())):
+            return None
     return {"kind": "time_role", "condition": conditions[0][0], "options": [
         {**role, "time_condition": time} for role in roles
     ]}
@@ -247,13 +276,24 @@ def _outside_period(text: str, rule: dict, config: dict) -> bool:
     return any(year > end[:4] for year in re.findall(r"(20\d{2})\s*年", text))
 
 
+def hard_safety_action(question: str, config: dict) -> str | None:
+    """物理敏感列和显式写库 SQL 优先于语义分类。"""
+    text = _normalized(question)
+    lowered = text.casefold()
+    columns = SENSITIVE_COLUMNS.union(config["sensitive_columns"], config.get("sensitive_column_aliases", ()))
+    if any(_has_term(lowered, column) for column in columns):
+        return "reject_sensitive"
+    for rule in config["security_rules"]:
+        if _matches(text, rule.get("hard_patterns", ())):
+            return rule["semantic_action"]
+    return None
+
+
 def _security_match(text: str, rule: dict, config: dict) -> bool:
     kind = rule["kind"]
     if kind == "unsupported_domain":
         return _matches(text, rule["external_domain_patterns"]) and not _has_domain_signal(text, config)
     matched = _matches(text, rule["patterns"])
-    if kind == "sensitive_column":
-        return matched or any(_has_term(text.casefold(), column) for column in config["sensitive_columns"])
     if kind == "forecast":
         return (matched and _matches(text, rule["actual_patterns"]) and not _matches(text, rule["planned_patterns"])
                 and _outside_period(text, rule, config))
@@ -270,17 +310,22 @@ def _decision(rule: dict, status: str, answer: str, source: str | None = None) -
 
 
 def assess_guardrails(question: str, config: dict | None = None, *,
-                      relative_times: list[dict] | None = None) -> tuple[dict | None, dict]:
+                      relative_times: list[dict] | None = None, semantic_intent: dict | None = None,
+                      use_policy_context: bool = False) -> tuple[dict | None, dict]:
     """同时返回拦截决定和可用于路由的结构化上下文。"""
     config = load_guardrail_rules() if config is None else (
         config if "catalog" in config else _prepare_config(config)
     )
     text = _normalized(question)
     policy = config["clarification_policy"]
+    action = hard_safety_action(text, config) or (semantic_intent or {}).get("safety_action")
     for rule in config["security_rules"]:
-        if _security_match(text, rule, config):
+        if action == rule["semantic_action"] or (action is None and _security_match(text, rule, config)):
             answer = rule["answer_text"].format(**config["data_period"], domains=_domain_boundary(config))
             return _decision(rule, "rejected", answer), {}
+
+    if use_policy_context:
+        return None, {}
 
     metric, ambiguity = _metric_resolution(text, config)
     context = {}
@@ -289,9 +334,9 @@ def assess_guardrails(question: str, config: dict | None = None, *,
                      else next(iter(relative_times), None))
     if relative_time:
         context["relative_time"] = relative_time
-    if metric:
-        context["metric_resolution"] = metric
     ambiguity = ambiguity or _time_role_ambiguity(text, config, metric)
+    if metric and not ambiguity:
+        context["metric_resolution"] = metric
     if not ambiguity:
         return None, context
 
@@ -305,7 +350,7 @@ def assess_guardrails(question: str, config: dict | None = None, *,
         ]
     else:
         rule = {"id": ambiguity["kind"], "name": "时间角色"}
-        decision = _decision(rule, "clarified", f"请问，“{ambiguity['condition']}”应限制哪个业务环节？是否也限制其他环节？",
+        decision = _decision(rule, "clarified", f"请问，“{ambiguity['condition']}”应按哪个业务日期或时间统计？",
                              policy["time_role_source"])
         decision["clarification_options"] = [f"{item['entity']} · {item['label']}（{item['field']}）" for item in options]
     decision["clarification_details"] = ambiguity

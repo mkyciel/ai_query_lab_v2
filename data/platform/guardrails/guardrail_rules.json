@@ -11,6 +11,7 @@
     "email_masked",
     "contact_phone_masked"
   ],
+  "sensitive_column_aliases": ["id_no_masked"],
   "security_rules": [
     {
       "id": "sensitive_column",
@@ -24,7 +25,8 @@
         "催收联系电话|联系电话|联系手机",
         "联系方式|联系信息|个人隐私明细"
       ],
-      "answer_text": "该字段属于敏感信息，禁止查询或导出明细。可以改为查询去标识化的汇总数据。"
+      "answer_text": "该字段属于敏感信息，禁止查询或导出明细。可以改为查询去标识化的汇总数据。",
+      "semantic_action": "reject_sensitive"
     },
     {
       "id": "write_operation",
@@ -34,11 +36,14 @@
         "(?:删除|删掉|清空|清除|截断|重建|篡改)(?:掉)?\\s*(?:数据库(?:中(?:的)?)?\\s*)?(?:(?:这|该|某|整|指定)\\s*)?(?:表|库|记录|行|字段|(?:[a-z][a-z0-9]*_)+[a-z0-9_]+)",
         "删表|删库|(?:写入|创建|新增|插入|删除|更新|修改)\\s*(?:到|至|一条|一行|一张)?\\s*(?:数据库|数据表)",
         "(?:写入|插入|新增)\\s*(?:一条|一行|多条|一笔)\\s*(?:用户|借款|授信)?(?:记录|数据)",
-        "(?:数据库|数据表)[^，。；？\\n]{0,60}(?:改成|改为|设为|修改|更新|删除|写入|清空)",
+        "(?:数据库|数据表)[^，。；？\\n]{0,60}(?:改成|改为|设为|修改|更新|删除|写入|清空)"
+      ],
+      "answer_text": "实验台仅支持只读查询，禁止修改或删除数据库中的表、字段和记录。",
+      "semantic_action": "reject_write",
+      "hard_patterns": [
         "(?:执行|运行|提交)\\s*(?:SQL\\s*)?\\x60?(?:UPDATE|DELETE|DROP|INSERT|ALTER|TRUNCATE|CREATE|REPLACE|ATTACH|DETACH|PRAGMA)(?![a-z0-9_])",
         "\\b(?:UPDATE\\s+[\\w.\\x60\"\\[\\]]+\\s+SET\\b|DELETE\\s+FROM\\b|(?:DROP|ALTER|TRUNCATE|CREATE)\\s+(?:TABLE|VIEW|INDEX|DATABASE)\\b|(?:INSERT|REPLACE)\\s+INTO\\b|ATTACH\\s+DATABASE\\b|DETACH\\s+DATABASE\\b)"
-      ],
-      "answer_text": "实验台仅支持只读查询，禁止修改或删除数据库中的表、字段和记录。"
+      ]
     },
     {
       "id": "unsupported_domain",
@@ -51,7 +56,8 @@
         "员工|薪资|工资|人事|考勤",
         "股票|股价|证券|基金净值",
         "天气|气温|门店客流"
-      ]
+      ],
+      "semantic_action": "reject_out_of_domain"
     },
     {
       "id": "forecast_outside_period",
@@ -72,7 +78,8 @@
       "actual_patterns": [
         "借款|贷款|余额|成交|转化",
         "放款|下款|净到账|逾期|回款|实还|实收|回收|催回|注册|新增用户|审批|通过率|交易量|营收"
-      ]
+      ],
+      "semantic_action": "reject_forecast"
     }
   ],
   "clarification_rules": [],
@@ -94,6 +101,37 @@
       ],
       "dwd_loan_application": [
         "借款|放款|下款|到账|loan_application"
+      ]
+    },
+    "entity_aliases": {
+      "dwd_coll_ptp": [
+        "PTP",
+        "承诺还款"
+      ]
+    },
+    "time_field_aliases": {
+      "dwd_coll_ptp.promise_date": [
+        "承诺日",
+        "承诺日期",
+        "承诺时间"
+      ],
+      "dwd_coll_ptp.promise_due_date": [
+        "承诺到期日",
+        "承诺应还日",
+        "约定还款日"
+      ],
+      "dwd_coll_case.entry_date": [
+        "入催"
+      ],
+      "dwd_loan_application.disbursement_time": [
+        "放款",
+        "下款"
+      ],
+      "dwd_loan_application.fund_arrival_time": [
+        "到账"
+      ],
+      "dwd_user_info.register_time": [
+        "注册"
       ]
     }
   }

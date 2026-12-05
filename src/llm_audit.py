@@ -21,7 +21,8 @@ from project_paths import LLM_LOGS_DIR
 L0 = "L0_bare_text2sql"
 L1 = "L1_metric_layer"
 L2 = "L2_ontology_obda"
-LAYERS = (L0, L1, L2)
+L4_ROUTER = "L4_semantic_router"
+LAYERS = (L0, L1, L2, L4_ROUTER)
 LOG_STATUSES = ("success", "error")
 _APPEND_LOCK = Lock()
 _CAPTURES = ContextVar("llm_call_captures", default=())
@@ -189,6 +190,7 @@ def call_chat_completion_audited(
         raise RuntimeError(_redact(record["error"], api_key)) from None
     finally:
         record["latency_ms"] = round((time.perf_counter() - timer) * 1000, 2)
+        record["injected_sections"] = list(_PROMPT_SECTIONS.get())
         safe_record = _redact(record, api_key)
         _capture_record(safe_record)
         _append_record(started.date().isoformat(), safe_record)

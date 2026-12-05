@@ -5,6 +5,7 @@ import json
 import re
 import sqlite3
 import time
+from contextlib import nullcontext
 from dataclasses import dataclass, fields
 from inspect import signature
 from uuid import uuid4
@@ -21,20 +22,21 @@ from baseline_text2sql import (
     resolve_relative_times,
 )
 from llm_audit import (
-    L0, L1, L2, call_chat_completion_audited, capture_llm_calls, capture_model_callback, capture_prompt_sections,
+    L0, L1, L2, L4_ROUTER, call_chat_completion_audited, capture_llm_calls, capture_model_callback, capture_prompt_sections,
 )
 from plugins.agent_orchestrator import L5, L5_RETRY, agent_plan, call_retry_llm, evidence_summary
 from plugins.guardrails import L4, assess_guardrails
-from plugins.hybrid_rag import L3, needs_policy_context, resolve_with_hybrid_rag
+from plugins.hybrid_rag import L3, resolve_with_hybrid_rag
 from plugins.metric_layer import resolve_with_metric_layer
 from plugins.ontology_obda import resolve_with_ontology_obda
+from plugins.semantic_router import classify_intent
 from project_paths import DEFAULT_AS_OF
 
 
 _STAGE_LABELS = {
     L5: "L5 Agent 编排规划", L4: "L4 安全与澄清护栏", L1: "L1 指标语义层",
-    L2: "L2 本体 / OBDA 图谱", L3: "L3 混合 RAG 手册", L0: "L0 兜底 Text-to-SQL",
-    L5_RETRY: "L5 Agent 反思纠错", "database": "只读数据库访问",
+    L2: "L2 本体 / OBDA 图谱", L3: "L3 三源知识检索", L0: "L0 兜底 Text-to-SQL",
+    L4_ROUTER: "轻量语义意图路由", L5_RETRY: "L5 Agent 反思纠错", "database": "只读数据库访问",
 }
 _STATUS_SUMMARIES = {
     "planned": "已规划执行顺序，L0 查询异常时最多反思一次。",
@@ -61,17 +63,20 @@ def _append_step(trace, layer, started, *, status, matched, reason, details=None
     details = details or {}
     section_names = list(dict.fromkeys(section["name"] for call in calls for section in call["injected_sections"]))
     injected = "已向模型提供：" + "、".join(section_names) + "。" if section_names else None
+    layer_context = {
+        "title": _STAGE_LABELS[layer],
+        "items": [{"label": label, "value": value} for label, value in details.get("items", {}).items()],
+        "injected_to_model": details.get("injected_to_model", injected),
+        "generated_sql": details.get("generated_sql"),
+    }
+    if "retrieved_chunks" in details:
+        layer_context["retrieved_chunks"] = details["retrieved_chunks"]
     trace.append({
         "layer": layer, "matched": matched, "reason": reason,
         "latency_ms": round((time.perf_counter() - started) * 1000, 2),
         "step_index": len(trace) + 1, "stage_label": _STAGE_LABELS[layer], "status": status,
         "summary": _STATUS_SUMMARIES.get(status, reason),
-        "layer_context": {
-            "title": _STAGE_LABELS[layer],
-            "items": [{"label": label, "value": value} for label, value in details.get("items", {}).items()],
-            "injected_to_model": details.get("injected_to_model", injected),
-            "generated_sql": details.get("generated_sql"),
-        },
+        "layer_context": layer_context,
         "llm_calls": list(calls), **legacy,
     })
 
@@ -277,21 +282,48 @@ def run_query(question: str, plugins: PluginConfig, as_of: str = DEFAULT_AS_OF, 
             (plugins.hybrid_rag, L3, resolve_with_hybrid_rag),
         ) if enabled
     ]
+    needs_router = plugins.guardrails or plugins.hybrid_rag
     if plugins.agent_orchestrator:
         layer_start = time.perf_counter()
-        route_priority = [L4] if plugins.guardrails else []
+        route_priority = [L4_ROUTER] if needs_router else []
+        if plugins.guardrails:
+            route_priority.append(L4)
         route_priority += [layer for layer, _ in routes] + [L0, L5_RETRY]
         plan = agent_plan(response["enabled_plugins"], route_priority)
         _append_step(trace, plan.pop("layer"), layer_start, status="planned", matched=False, reason=plan.pop("reason"),
                      details={"items": {"启用插件": plan["enabled_plugins"],
                                         "路由优先级": [_STAGE_LABELS[layer] for layer in plan["route_priority"]],
                                         "重试上限": plan["retry_limit"]}}, **plan)
+    caller = model_caller if model_caller is not None else llm_caller
+    semantic_intent = None
+    method = None
+    if needs_router:
+        layer_start = time.perf_counter()
+        with capture_llm_calls() as calls:
+            semantic_intent, method = classify_intent(question, as_of, _caller_with_context(caller, {}, time_descriptions))
+        _append_step(trace, L4_ROUTER, layer_start, status="skipped" if method == "fallback" else "matched",
+                     matched=method != "fallback", reason=semantic_intent["reason"], calls=calls,
+                     details={"items": {
+                         "判定方式": {"model": "模型分类", "hard_rule": "确定性规则", "fallback": "本地兜底"}[method],
+                         "安全判定": {
+                             "allow": "允许处理", "reject_write": "写库请求", "reject_sensitive": "索要敏感明细",
+                             "reject_forecast": "超出观测范围的预测", "reject_out_of_domain": "超出借贷业务范围",
+                         }[semantic_intent["safety_action"]],
+                         "查询意图": {
+                             "data_only": "纯数据查询", "policy_only": "纯制度解释",
+                             "hybrid_data_policy": "数据查询与制度解释",
+                         }[semantic_intent["query_intent"]],
+                     }}, semantic_intent=semantic_intent)
     context = {}
     guidance = {}
     if plugins.guardrails:
         layer_start = time.perf_counter()
         try:
-            decision, context = assess_guardrails(question, relative_times=relative_times)
+            decision, context = assess_guardrails(
+                question, relative_times=relative_times,
+                semantic_intent=semantic_intent if method != "fallback" else None,
+                use_policy_context=plugins.hybrid_rag and semantic_intent["query_intent"] == "policy_only",
+            )
         except (OSError, ValueError, KeyError, TypeError, re.error):
             decision = {"route_layer": L4, "status": "error", "answer_text": "前置护栏规则无法加载或解析"}
         guidance = _guardrail_trace(trace, layer_start, decision, context)
@@ -302,10 +334,9 @@ def run_query(question: str, plugins: PluginConfig, as_of: str = DEFAULT_AS_OF, 
         default_metric = context.get("metric_resolution", {})
         uses_default = default_metric.get("resolution") == "default"
         _route_query(response, routes, as_of, plugins.agent_orchestrator,
-                     _caller_with_context(model_caller if model_caller is not None else llm_caller,
-                                          guidance, time_descriptions),
+                     _caller_with_context(caller, guidance, time_descriptions),
                      _caller_with_context(llm_caller if llm_caller is not None else model_caller,
-                                          guidance, time_descriptions))
+                                          guidance, time_descriptions), semantic_intent)
         if uses_default and response["status"] == "ok":
             response["answer_text"] += f"\n\n默认口径为{default_metric['name']}。{default_metric['calculation']}"
     context_items = {"业务观测日（as_of）": as_of}
@@ -323,22 +354,27 @@ def run_query(question: str, plugins: PluginConfig, as_of: str = DEFAULT_AS_OF, 
     return response
 
 
-def _route_query(response: dict, routes: list, as_of: str, agent_enabled: bool, model_caller, retry_caller) -> None:
+def _route_query(response: dict, routes: list, as_of: str, agent_enabled: bool, model_caller, retry_caller,
+                 semantic_intent: dict | None) -> None:
     question, trace = response["question"], response["trace"]
     has_rag = any(layer == L3 for layer, _ in routes)
-    needs_policy = has_rag and needs_policy_context(question)
+    needs_policy = has_rag and semantic_intent["query_intent"] != "data_only"
+    policy_only = needs_policy and semantic_intent["query_intent"] == "policy_only"
+    database = nullcontext((None, [])) if policy_only else guarded_readonly_db()
     layer_start = time.perf_counter()
     try:
-        with guarded_readonly_db() as (conn, violations):
+        with database as (conn, violations):
             for layer, resolve in routes:
                 layer_start = time.perf_counter()
                 details = {"items": {}}
                 with capture_llm_calls() as calls:
                     if needs_policy and layer != L3:
-                        result = {"matched": False, "reason": "问题需要手册依据，当前层无法完整回答"}
+                        result = {"matched": False, "reason": "问题需要业务知识依据，当前层无法完整回答"}
                     else:
+                        options = {"semantic_intent": semantic_intent} if layer == L3 else {}
                         result = resolve(question, conn, as_of, trace_details=details,
-                                         llm_caller=lambda text, prompt: model_caller(layer, text, prompt, text)[0])
+                                         llm_caller=lambda text, prompt: model_caller(layer, text, prompt, text)[0],
+                                         **options)
                 citation = result.get("citation", {})
                 step = {}
                 if layer == L1:
@@ -364,6 +400,9 @@ def _route_query(response: dict, routes: list, as_of: str, agent_enabled: bool, 
                         rows=result.get("rows"), citations=result["citations"] if layer == L3 else [citation],
                     )
                     break
+                if layer == L3 and policy_only:
+                    response.update(route_layer=L3, status="unanswered",
+                                    answer_text=result.get("reason", "暂时无法根据业务知识作答。"))
             if response["route_layer"] == L0:
                 layer_start = time.perf_counter()
                 items = {}

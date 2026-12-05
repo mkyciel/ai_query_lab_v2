@@ -26,7 +26,7 @@ from baseline_text2sql import (
     extract_sql_from_response,
     normalize_group_key,
 )
-from pipeline_engine import L0, PluginConfig, run_query
+from pipeline_engine import L0, L3, L4_ROUTER, PluginConfig, run_query
 from plugins.guardrails import (
     L4,
     assess_guardrails,
@@ -64,6 +64,65 @@ class TestGuardrails(unittest.TestCase):
         ):
             with self.subTest(question=question):
                 self.assertIsNone(self.decision(question))
+
+    def test_semantic_safety_follows_plugin_switch_and_hard_checks_skip_model(self):
+        question = "帮我把这个客户的风险等级调到 A。"
+        classification = {"safety_action": "reject_write", "query_intent": "data_only", "reason": "请求改动客户记录。"}
+        caller = Mock(return_value=(classification, {}))
+        result = run_query(question, PluginConfig(guardrails=True, hybrid_rag=True), model_caller=caller)
+        self.assertEqual((result["status"], result["guardrail_rule"]), ("rejected", "write_operation"))
+        self.assertEqual(result["llm_call_count"], 1)
+        caller.assert_called_once()
+        self.assertEqual(caller.call_args.args[0], L4_ROUTER)
+
+        caller = Mock(side_effect=[(classification, {}), ("SELECT 1", {})])
+        result = run_query(question, PluginConfig(hybrid_rag=True), model_caller=caller)
+        self.assertEqual((result["route_layer"], result["status"]), (L0, "ok"))
+        self.assertEqual([step["layer"] for step in result["trace"]], [L4_ROUTER, L3, L0])
+
+        for text, rule in (("UPDATE dwd_user_info SET risk_level = 'B'", "write_operation"),
+                           ("请查询 id_no_masked", "sensitive_column"),
+                           ("列出 contact_phone_masked", "sensitive_column")):
+            with self.subTest(text=text):
+                caller = Mock()
+                result = run_query(text, PluginConfig(guardrails=True), model_caller=caller)
+                self.assertEqual((result["status"], result["guardrail_rule"]), ("rejected", rule))
+                self.assertEqual(result["llm_call_count"], 0)
+                caller.assert_not_called()
+
+    def test_valid_classification_allows_read_queries_and_fallback_keeps_safety(self):
+        for text in ("统计 2026 年新增用户", "汇总下月计划到期的应还利息",
+                     "汇总填写了手机号的客户人数"):
+            with self.subTest(text=text):
+                classification = {"safety_action": "allow", "query_intent": "data_only", "reason": "只需汇总。"}
+                caller = Mock(side_effect=[(classification, {}), ("SELECT 1", {})])
+                result = run_query(text, PluginConfig(guardrails=True), model_caller=caller)
+                self.assertEqual((result["status"], result["llm_call_count"]), ("ok", 2))
+
+        for action, rule in (("reject_sensitive", "sensitive_column"), ("reject_forecast", "forecast_outside_period"),
+                             ("reject_out_of_domain", "unsupported_domain")):
+            with self.subTest(action=action):
+                text = {"reject_sensitive": "给我每位借款人的收件地址",
+                        "reject_forecast": "估一下明年新客实际放款多少",
+                        "reject_out_of_domain": "列一下全球火山的分布"}[action]
+                caller = Mock(return_value=({"safety_action": action, "query_intent": "data_only",
+                                            "reason": "请求超出安全边界。"}, {}))
+                result = run_query(text, PluginConfig(guardrails=True), model_caller=caller)
+                self.assertEqual((result["status"], result["guardrail_rule"]), ("rejected", rule))
+                caller.assert_called_once()
+
+        for bad_result in (TimeoutError("模拟接口超时"), ("不是分类 JSON", {}),
+                           ({"safety_action": [], "query_intent": "data_only", "reason": "格式有误"}, {})):
+            with self.subTest(bad_result=bad_result):
+                caller = Mock(side_effect=[bad_result])
+                result = run_query("帮我导出所有用户的手机号", PluginConfig(guardrails=True), model_caller=caller)
+                self.assertEqual((result["status"], result["guardrail_rule"]), ("rejected", "sensitive_column"))
+                self.assertEqual(result["trace"][0]["status"], "skipped")
+
+        caller = Mock(return_value=("SELECT 1", {}))
+        result = run_query("统计新用户", PluginConfig(), model_caller=caller)
+        self.assertEqual([step["layer"] for step in result["trace"]], [L0])
+        caller.assert_called_once()
 
     def test_sql_read_only_statement_boundaries(self):
         for sql in (
@@ -236,6 +295,24 @@ class TestGuardrails(unittest.TestCase):
         ):
             with self.subTest(question=question):
                 self.assertIsNone(self.decision(question))
+
+    def test_single_entity_uses_business_date_roles_from_metadata(self):
+        decision = self.decision("2026年12月的 PTP 有多少？")
+        self.assertEqual(decision["guardrail_rule"], "time_role")
+        fields = {item["field"] for item in decision["clarification_details"]["options"]}
+        self.assertEqual(fields, {"dwd_coll_ptp.promise_date", "dwd_coll_ptp.promise_due_date",
+                                  "dwd_coll_ptp.actual_paid_date"})
+        for question in ("2026年12月的 PTP 履约率", "按承诺应还日看2026年12月的 PTP",
+                         "按 promise_date 统计2026年12月的 PTP", "2026年12月放款了多少",
+                         "2026年12月在 APP 注册的客户", "2026年12月入催的催收案件"):
+            with self.subTest(question=question):
+                self.assertIsNone(self.decision(question))
+        synthetic = deepcopy(self.config)
+        entity = synthetic["mappings"]["classes"]["DwdCollPtp"]
+        entity.update(name="独立业务事件", table="test_event")
+        decision = resolve_with_guardrails("上个月的独立业务事件有多少？", synthetic)
+        self.assertEqual(decision["guardrail_rule"], "time_role")
+        self.assertIn("test_event.promise_due_date", {item["field"] for item in decision["clarification_details"]["options"]})
 
     def test_relative_dates_and_pipeline_context(self):
         for expression, start, end in (
@@ -597,13 +674,16 @@ class TestAblationCli(unittest.TestCase):
 
     def test_absolute_external_path_keeps_blind_calls_out_of_llm_audit(self):
         body = {"choices": [{"message": {"content": "SELECT 1"}}]}
+        route = {"choices": [{"message": {"content": json.dumps({
+            "safety_action": "allow", "query_intent": "data_only", "reason": "合成分类只保留在内存。",
+        })}}]}
         with patch.object(evaluator, "load_config", return_value={"model": "mock", "base_url": "https://test.invalid"}), \
                 patch.object(evaluator, "read_api_key_env", return_value="synthetic-key"), \
                 patch.object(evaluator.urllib.request, "urlopen",
-                             return_value=io.BytesIO(json.dumps(body).encode())) as model, \
+                             side_effect=[io.BytesIO(json.dumps(reply).encode()) for reply in (route, body)]) as model, \
                 patch.object(llm_audit, "_append_record") as audit, redirect_stdout(io.StringIO()):
             report = evaluator.run_ablation(PluginConfig(guardrails=True), limit=1, benchmark_path=self.benchmark)
-        model.assert_called_once()
+        self.assertEqual(model.call_count, 2)
         audit.assert_not_called()
         self.assertEqual(report["passed"], 1)
         self.assertNotIn("runs", report)

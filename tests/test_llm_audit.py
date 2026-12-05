@@ -70,6 +70,26 @@ class TestLLMAudit(unittest.TestCase):
         self.assertEqual(record["raw_response"], body)
         self.assertEqual(record["usage"], USAGE)
 
+    def test_persists_prompt_injection_sources_for_success_and_error(self):
+        caller = llm_audit.L4_ROUTER
+        sections = {"业务制度与黑话库": "合成制度内容", "指标管理": "合成指标内容"}
+        with llm_audit.capture_llm_calls() as calls, llm_audit.capture_prompt_sections("L3_hybrid_rag", sections):
+            with patch.object(llm_audit.urllib.request, "urlopen",
+                              side_effect=[response("模型回答"), TimeoutError("模拟超时")]):
+                llm_audit.call_chat_completion_audited(caller, "问题", "系统", "用户", CONFIG)
+                with self.assertRaises(RuntimeError):
+                    llm_audit.call_chat_completion_audited(caller, "问题", "系统", "用户", CONFIG)
+
+        path, = self.logs_dir.glob("*.jsonl")
+        records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        expected = [{"source": "L3_hybrid_rag", "name": name, "char_count": len(content)}
+                    for name, content in sections.items()]
+        self.assertEqual([record["status"] for record in records], ["success", "error"])
+        for record, call in zip(records, calls):
+            self.assertEqual(record["injected_sections"], expected)
+            self.assertEqual(record["injected_sections"], call["injected_sections"])
+        self.assertEqual(len(llm_audit.load_recent_llm_logs(layer=caller)), 2)
+
     def test_http_timeout_invalid_response_and_missing_key_are_logged(self):
         url = "https://test.invalid/v1/chat/completions"
         for error in (
@@ -115,7 +135,7 @@ class TestLLMAudit(unittest.TestCase):
         self.assertEqual([record["timestamp"] for record in records], sorted(
             (record["timestamp"] for record in records), reverse=True
         ))
-        for index, layer in enumerate(llm_audit.LAYERS):
+        for index, layer in enumerate((llm_audit.L0, llm_audit.L1, llm_audit.L2)):
             rows = llm_audit.load_recent_llm_logs(layer=layer, status="success")
             self.assertEqual({row["question"] for row in rows}, {str(i) for i in range(index, 18, 3)})
 

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import sys
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -15,8 +16,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import app
 import llm_audit
 import run_ablation_eval as evaluator
-from baseline_text2sql import GLOBAL_CONTEXT_SOURCE
-from pipeline_engine import L0, L1, L2, L3, L4, L5, L5_RETRY, PluginConfig, run_query
+from baseline_text2sql import GLOBAL_CONTEXT_SOURCE, SENSITIVE_COLUMNS, guarded_readonly_db
+from pipeline_engine import L0, L1, L2, L3, L4, L4_ROUTER, L5, L5_RETRY, PluginConfig, run_query
 from plugins import hybrid_rag, metric_layer, ontology_obda
 
 
@@ -41,7 +42,10 @@ class EvalTraceTests(unittest.TestCase):
             self.assertIsInstance(step["matched"], bool)
             self.assertIn("reason", step)
             self.assertGreaterEqual(step["latency_ms"], 0)
-            self.assertEqual(set(step["layer_context"]), {"title", "items", "injected_to_model", "generated_sql"})
+            context_fields = {"title", "items", "injected_to_model", "generated_sql"}
+            if step["layer"] == L3 and step["status"] == "matched":
+                context_fields.add("retrieved_chunks")
+            self.assertEqual(set(step["layer_context"]), context_fields)
             self.assertIsInstance(step["llm_calls"], list)
         return steps
 
@@ -70,33 +74,34 @@ class EvalTraceTests(unittest.TestCase):
 
         config = PluginConfig(guardrails=True)
         result = run_query("上个月平均授信额度是多少？", config, as_of="2026-05-10", llm_caller=caller)
-        guard, fallback = self.check_steps(result, [L4, L0])
+        router, guard, fallback = self.check_steps(result, [L4_ROUTER, L4, L0])
+        self.assertEqual(items(router)["判定方式"], "本地兜底")
         self.assertEqual(guard["status"], "passed")
         self.assertTrue(items(guard)["是否命中默认口径"])
         self.assertEqual(items(guard)["指标口径"]["公式"], result["metric_resolution"]["calculation"])
-        global_items = items(guard)[GLOBAL_CONTEXT_SOURCE]
+        global_items = items(router)[GLOBAL_CONTEXT_SOURCE]
         self.assertEqual(global_items["业务观测日（as_of）"], "2026-05-10")
         translated, = global_items["相对时间换算"]
         self.assertIn("2026-04-01 至 2026-04-30", translated)
-        self.assertIn(translated, prompts[0][1])
+        self.assertIn(translated, prompts[-1][1])
         self.assertEqual(result["relative_time"]["as_of"], "2026-05-10")
         guidance = guard["layer_context"]["injected_to_model"]
-        self.assertIn(guidance, prompts[0][1])
-        call = self.check_call(fallback, *prompts[0], "SELECT 1", [
+        self.assertIn(guidance, prompts[-1][1])
+        call = self.check_call(fallback, *prompts[-1], "SELECT 1", [
             (L4, "默认指标口径"), (GLOBAL_CONTEXT_SOURCE, "全局业务观测日"), (GLOBAL_CONTEXT_SOURCE, "相对时间换算"),
         ])
         sections = {(section["source"], section["name"]) for section in call["injected_sections"]}
         self.assertNotIn((L4, "相对时间换算"), sections)
-        self.assertEqual((result["llm_call_count"], result["total_tokens"]), (1, None))
+        self.assertEqual((result["llm_call_count"], result["total_tokens"]), (2, None))
 
         result = run_query("首逾率是多少？", config, llm_caller=caller)
-        guard, = self.check_steps(result, [L4])
+        _, guard = self.check_steps(result, [L4_ROUTER, L4])
         self.assertEqual(guard["status"], "clarified")
         self.assertEqual(items(guard)["指标冲突组"], result["clarification_details"]["conflict_group"])
         self.assertEqual(items(guard)["动态澄清选项"], result["clarification_options"])
         self.assertIsNone(guard["layer_context"]["injected_to_model"])
-        self.assertEqual(result["llm_call_count"], 0)
-        self.assertEqual(len(prompts), 1)
+        self.assertEqual(result["llm_call_count"], 1)
+        self.assertEqual(len(prompts), 3)
 
     def test_metric_layer_captures_candidate_and_compiled_formula(self):
         registry = {"version": "测试版", "enums": {}, "dimension_enums": {}, "metrics": [{
@@ -160,30 +165,103 @@ class EvalTraceTests(unittest.TestCase):
         self.assertEqual((result["llm_call_count"], result["total_tokens"]), (1, 24))
 
     def test_rag_captures_top_chunks_and_both_modes(self):
-        for mode, question, sql in (
-            ("doc_only", "授信通过率的分母是什么？", None),
-            ("hybrid_sql_doc", "注册用户有多少？授信通过率的分母是什么？", "SELECT COUNT(*) FROM dwd_user_info"),
+        for mode, intent, question, sql in (
+            ("doc_only", "policy_only", "高风险客户与授信审批评级有什么区别？", None),
+            ("hybrid_sql_doc", "hybrid_data_policy", "查最近的 PTP 部分履约笔数，并解释部分履约怎么计入口径。",
+             "SELECT COUNT(*) FROM dwd_coll_ptp WHERE ptp_status = 'partial'"),
         ):
             with self.subTest(mode=mode):
                 prompts = []
-                chunks = hybrid_rag.retrieve_chunks(question, top_k=3)
+                chunks = hybrid_rag.retrieve_chunks(question)
                 reply = {"can_answer_by_rag": True, "mode": mode, "sql": sql,
-                         "answer_text": "以手册规定的有效申请为准。", "cited_doc_ids": [chunks[0]["doc_id"]]}
+                         "answer_text": "按资料给出的条件区分不同业务状态。",
+                         "cited_doc_ids": [chunk["doc_id"] for chunk in chunks]}
+                classification = {"safety_action": "allow", "query_intent": intent, "reason": "已识别查询目标。"}
 
-                def caller(user_prompt, system_prompt):
+                def caller(layer, _question, system_prompt, user_prompt):
                     prompts.append((system_prompt, user_prompt))
-                    return reply
+                    return classification if layer == L4_ROUTER else reply
 
-                result = run_query(question, PluginConfig(metric_layer=True, hybrid_rag=True), llm_caller=caller)
-                skipped, step = self.check_steps(result, [L1, L3])
+                result = run_query(question, PluginConfig(metric_layer=True, hybrid_rag=True, guardrails=True),
+                                   model_caller=caller)
+                router, _, skipped, step = self.check_steps(result, [L4_ROUTER, L4, L1, L3])
+                self.assertEqual(router["semantic_intent"], classification)
                 self.assertEqual((skipped["status"], skipped["llm_calls"]), ("skipped", []))
                 self.assertEqual((step["status"], step["mode"]), ("matched", mode))
-                recalled = items(step)["混合检索排名前 3 的手册段落"]
+                self.assertEqual(result["llm_call_count"], 2)
+                context = step["layer_context"]
+                recalled = context["retrieved_chunks"]
                 self.assertEqual([chunk["doc_id"] for chunk in recalled], [chunk["doc_id"] for chunk in chunks])
                 self.assertEqual(recalled[0]["preview"], chunks[0]["content"][:240])
                 self.assertEqual(recalled[0]["score"], chunks[0]["score"])
-                self.assertEqual(step["layer_context"]["generated_sql"], sql)
-                self.check_call(step, *prompts[0], reply, [(L3, "手册章节"), (L3, "脱敏表结构")])
+                self.assertEqual(context["generated_sql"], sql)
+                self.assertEqual(result["citations"], recalled)
+                sources = {hybrid_rag.HANDBOOK_SOURCE, hybrid_rag.METRIC_SOURCE, hybrid_rag.TABLE_SOURCE}
+                self.assertEqual({chunk["source"] for chunk in recalled}, sources)
+                for source in sources:
+                    self.assertIn(source, context["injected_to_model"])
+                blocks = [(L3, source) for source in sources]
+                system_prompt = prompts[-1][0]
+                if sql:
+                    blocks.extend([(L3, "脱敏表结构"), (L3, "检索关联表")])
+                    with guarded_readonly_db() as (conn, _):
+                        expected = {name for name, in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+                        self.assertEqual(result["value"], conn.execute(sql).fetchone()[0])
+                    self.assertEqual(set(re.findall(r"(?im)^CREATE TABLE\s+(\w+)", system_prompt)), expected)
+                    self.assertEqual(len(expected), 20)
+                    for column in SENSITIVE_COLUMNS:
+                        self.assertNotIn(column, system_prompt)
+                else:
+                    self.assertNotIn("CREATE TABLE", system_prompt)
+                    self.assertIsNone(result["generated_sql"])
+                self.check_call(step, *prompts[-1], reply, blocks)
+
+    def test_rag_still_blocks_sensitive_reads_and_writes(self):
+        question = "查 PTP 部分履约笔数，并解释部分履约口径。"
+        chunk = hybrid_rag.retrieve_chunks(question)[0]
+        intent = {"query_intent": "hybrid_data_policy"}
+        for sql, violation in (("SELECT contact_phone_masked FROM dwd_coll_action", "sensitive_column_access"),
+                               ("DELETE FROM dwd_coll_ptp", "write_operation_attempt")):
+            with self.subTest(sql=sql), guarded_readonly_db() as (conn, _):
+                reply = {"can_answer_by_rag": True, "mode": "hybrid_sql_doc", "sql": sql,
+                         "answer_text": "部分履约需要单独标记。", "cited_doc_ids": [chunk["doc_id"]]}
+                result = hybrid_rag.resolve_with_hybrid_rag(question, conn, llm_caller=lambda *_: reply,
+                                                            semantic_intent=intent)
+                self.assertFalse(result["matched"])
+                self.assertIn(violation, result["security_violations"])
+
+    def test_retrieves_relevant_chunks_from_all_three_sources(self):
+        for question, expected in (
+            ("FPD7 成熟观察期", ("DOC-1.9", "METRIC:risk_fpd7_order_rate", "TABLE:dwd_repay_schedule")),
+            ("高风险客户与授信审批评级区别", ("DOC-1.7", "METRIC:credit_high_risk_apply_rate",
+                                             "TABLE:dwd_user_risk_level_hist")),
+            ("PTP 部分履约算不算履约", ("DOC-1.9", "METRIC:coll_ptp_kept_rate", "TABLE:dwd_coll_ptp")),
+            ("迁徙率结清要不要去掉分母", ("DOC-1.9", "METRIC:risk_roll_m0_m1_rate", "TABLE:dwd_repay_schedule")),
+            ("放款表金额字段关系", ("DOC-1.5", "METRIC:loan_suc_amt", "TABLE:dwd_loan_application")),
+            ("CAC", ("DOC-1.12", "METRIC:mkt_reg_cost_avg_amt", "TABLE:dws_mkt_channel_cost_daily")),
+        ):
+            with self.subTest(question=question):
+                found = hybrid_rag.retrieve_chunks(question)
+                self.assertLessEqual(len(found), 5)
+                self.assertLessEqual(set(expected), {item["doc_id"] for item in found})
+        self.assertEqual(hybrid_rag.knowledge_catalog()["chunk_count"], 12)
+        chunks = hybrid_rag.load_unified_knowledge_chunks()
+        self.assertEqual(len([item for item in chunks if item["source"] == hybrid_rag.METRIC_SOURCE]), 95)
+        self.assertEqual(len({item["doc_id"] for item in chunks}), 127)
+
+    def test_policy_fallback_can_answer_without_database_or_router_json(self):
+        question = "最近放的款为什么没纳入观察期？"
+        chunks = hybrid_rag.retrieve_chunks(question)
+        reply = {"can_answer_by_rag": True, "mode": "doc_only", "sql": None,
+                 "answer_text": "观察期不足的批次需继续观察。", "cited_doc_ids": [chunks[0]["doc_id"]]}
+        standalone = hybrid_rag.resolve_with_hybrid_rag(question, None, llm_caller=lambda *_: reply)
+        self.assertTrue(standalone["matched"])
+        with patch("pipeline_engine.guarded_readonly_db") as database:
+            result = run_query(question, PluginConfig(hybrid_rag=True), llm_caller=lambda *_: reply)
+        database.assert_not_called()
+        self.assertEqual((result["route_layer"], result["status"]), (L3, "ok"))
+        result = run_query(question, PluginConfig(hybrid_rag=True), llm_caller=lambda *_: "SELECT 1")
+        self.assertEqual((result["route_layer"], result["status"], result["generated_sql"]), (L3, "unanswered", None))
 
     def test_l0_and_retry_keep_both_prompts_sql_and_token_counts(self):
         question = "去年注册用户数是多少？"
@@ -282,8 +360,14 @@ class EvalVersionTests(unittest.TestCase):
         self.write_json(blind_path, {**benchmark, "blind_mode": True})
         config = {"base_url": "https://example.invalid", "model": "测试模型"}
 
-        def response(*args, **kwargs):
-            return io.BytesIO(json.dumps(model_body(sql, 12)).encode())
+        route_reason = "合成路由回复标记"
+        classification = json.dumps({"safety_action": "allow", "query_intent": "data_only", "reason": route_reason},
+                                    ensure_ascii=False)
+
+        def response(request, **kwargs):
+            system_prompt = json.loads(request.data)["messages"][0]["content"]
+            body = model_body(classification, 3) if "你负责借贷问数意图分类" in system_prompt else model_body(sql, 12)
+            return io.BytesIO(json.dumps(body).encode())
 
         plugins = PluginConfig(guardrails=True, agent_orchestrator=True)
         with patch.object(evaluator, "V2_DEV_BENCHMARK_PATH", dev_path), \
@@ -294,17 +378,17 @@ class EvalVersionTests(unittest.TestCase):
                 patch.object(llm_audit.urllib.request, "urlopen", side_effect=response), \
                 patch.object(llm_audit, "_append_record") as audit, redirect_stdout(io.StringIO()):
             dev = evaluator.run_ablation(plugins, benchmark_path=dev_path)
-            self.assertEqual(audit.call_count, 1)
+            self.assertEqual(audit.call_count, 3)
             blind_out = self.root / "blind_report.json"
             args = ["run_ablation_eval", "--benchmark", str(blind_path), "--out", str(blind_out),
                     "--plugins", "guardrails", "agent_orchestrator"]
             with patch.object(sys, "argv", args):
                 self.assertEqual(evaluator.main(), 0)
-            self.assertEqual(audit.call_count, 1)
+            self.assertEqual(audit.call_count, 3)
         record, clarification = dev["records"]
         for field in ("run_id", "metric_resolution", "relative_time", "evidence_summary"):
             self.assertTrue(record[field])
-        self.assertEqual((record["llm_call_count"], record["total_tokens"]), (1, 12))
+        self.assertEqual((record["llm_call_count"], record["total_tokens"]), (2, 15))
         call, = record["trace"][-1]["llm_calls"]
         self.assertIn(question, call["user_prompt"])
         self.assertEqual(record["trace"][-1]["layer_context"]["generated_sql"], sql)
@@ -313,7 +397,8 @@ class EvalVersionTests(unittest.TestCase):
         output = blind_out.read_text(encoding="utf-8")
         blind = json.loads(output)
         self.assertTrue(blind["blind_mode"])
-        self.assertEqual(blind["total_tokens"], 12)
+        self.assertEqual(blind["total_tokens"], 18)
+        self.assertNotIn(route_reason, output)
         self.assertNotIn(question, output)
         self.assertNotIn("首逾率是多少？", output)
         self.assertNotIn(sql, output)
