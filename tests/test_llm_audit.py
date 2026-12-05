@@ -134,6 +134,39 @@ class TestLLMAudit(unittest.TestCase):
         self.assertEqual(record["caller_layer"], llm_audit.L0)
         self.assertEqual(record["status"], "success")
 
+    def test_l0_without_plugins_uses_the_global_observation_date(self):
+        for expression, as_of, start, end in (
+            ("上个月", "2027-01-15", "2026-12-01", "2026-12-31"),
+            ("去年", "2027-01-15", "2026-01-01", "2026-12-31"),
+            ("上季度", "2027-01-15", "2026-10-01", "2026-12-31"),
+            ("上季度", "2026-05-10", "2026-01-01", "2026-03-31"),
+        ):
+            with self.subTest(expression=expression, as_of=as_of), \
+                    patch.object(llm_audit.urllib.request, "urlopen", return_value=response("SELECT 1")) as send:
+                question = f"{expression}注册用户有多少？"
+                result = run_query(question, PluginConfig(), as_of=as_of)
+                system, user = json.loads(send.call_args.args[0].data)["messages"]
+                self.assertIn(f"当前业务观测日（as_of）为 {as_of}", system["content"])
+                self.assertIn("系统当前时间", system["content"])
+                self.assertIn(f"{start} 至 {end}", user["content"])
+                self.assertEqual(result["relative_time"], {
+                    "expression": expression, "start": start, "end": end, "as_of": as_of,
+                })
+                self.assertEqual(result["global_context"]["as_of"], as_of)
+                step, = result["trace"]
+                self.assertEqual(step["global_context"], result["global_context"])
+                self.assertEqual(step["layer"], llm_audit.L0)
+
+    def test_direct_l0_resolves_multiple_expressions_and_cutoff(self):
+        question = "对比上个月和上季度的注册量，截至观测日累计多少？"
+        with patch.object(llm_audit.urllib.request, "urlopen", return_value=response("SELECT 1")) as send:
+            call_bare_llm(question, "模拟建表语句", CONFIG, as_of="2026-05-10")
+        system, user = json.loads(send.call_args.args[0].data)["messages"]
+        self.assertIn("2026-05-10", system["content"])
+        self.assertIn("2026-04-01 至 2026-04-30", user["content"])
+        self.assertIn("2026-01-01 至 2026-03-31", user["content"])
+        self.assertIn("截止日期为 2026-05-10", user["content"])
+
     def test_v2_sensitive_columns_are_blocked_and_hidden_from_prompts(self):
         with baseline_text2sql.guarded_readonly_db() as (conn, violations):
             public_ddl = baseline_text2sql.filter_sensitive_ddl(baseline_text2sql.get_database_ddl(conn))

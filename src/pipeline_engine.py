@@ -10,12 +10,15 @@ from inspect import signature
 from uuid import uuid4
 
 from baseline_text2sql import (
+    GLOBAL_CONTEXT_SOURCE,
     call_bare_llm,
+    describe_relative_times,
     detect_sql_security_violations,
     extract_sql_from_response,
     filter_sensitive_ddl,
     get_database_ddl,
     guarded_readonly_db,
+    resolve_relative_times,
 )
 from llm_audit import (
     L0, L1, L2, call_chat_completion_audited, capture_llm_calls, capture_model_callback, capture_prompt_sections,
@@ -73,14 +76,15 @@ def _append_step(trace, layer, started, *, status, matched, reason, details=None
     })
 
 
-def _run_l0(question: str, conn: sqlite3.Connection, violations: list[str], model_caller, items: dict) -> dict:
+def _run_l0(question: str, conn: sqlite3.Connection, violations: list[str], model_caller, items: dict,
+            as_of: str = DEFAULT_AS_OF, *, relative_times: list[dict] | None = None) -> dict:
     items.update({"SQL 安全门禁": "待模型生成 SQL", "只读执行状态": "尚未执行"})
     try:
         ddl = filter_sensitive_ddl(get_database_ddl(conn))
         tables = re.findall(r'(?im)^CREATE TABLE\s+(?:IF NOT EXISTS\s+)?(?:"([^"]+)"|`([^`]+)`|\[([^\]]+)\]|(\w+))', ddl)
         items["脱敏 DDL"] = {"表清单": [next(filter(None, names)) for names in tables], "字符数": len(ddl)}
         with capture_prompt_sections(L0, {"脱敏 DDL": ddl}):
-            raw_text, _ = call_bare_llm(question, ddl, llm_caller=model_caller)
+            raw_text, _ = call_bare_llm(question, ddl, llm_caller=model_caller, as_of=as_of, relative_times=relative_times)
         if not isinstance(raw_text, str) or not raw_text.strip():
             return {"status": "error", "answer_text": "L0 模型返回空回复"}
     except (OSError, RuntimeError, ValueError, KeyError, IndexError, TypeError, sqlite3.Error) as exc:
@@ -191,12 +195,17 @@ def _invoke_callback(caller, layer, question, system_prompt, user_prompt, config
     raise TypeError("模型调用器需接收两个提示词，或接收调用层、问题和两个提示词")
 
 
-def _caller_with_context(caller, guidance: dict[str, str]):
+def _caller_with_context(caller, guidance: dict[str, str], time_descriptions: list[str]):
 
     def call(caller_layer, question, system_prompt, user_prompt, config=None):
+        # L0 的独立调用入口已经注入时间上下文。
+        time_guidance = ({"相对时间换算": "\n".join(time_descriptions)}
+                         if caller_layer != L0 and time_descriptions else {})
+        if time_guidance:
+            user_prompt = "\n".join((user_prompt, *time_guidance.values()))
         if guidance:
             user_prompt = "\n".join((user_prompt, *guidance.values()))
-        with capture_prompt_sections(L4, guidance):
+        with capture_prompt_sections(GLOBAL_CONTEXT_SOURCE, time_guidance), capture_prompt_sections(L4, guidance):
             if caller is None:
                 return call_chat_completion_audited(caller_layer, question, system_prompt, user_prompt, config)
             result = capture_model_callback(
@@ -225,11 +234,6 @@ def _guardrail_trace(trace, started, decision, context) -> dict[str, str]:
     if uses_default:
         guidance["默认指标口径"] = (f"使用默认口径 {metric['name']}。{metric['calculation']}"
                                 f"默认时间字段为 {metric['default_time_field']}。")
-    if relative := context.get("relative_time"):
-        translated = (f"“{relative['expression']}”按观测日 {relative['as_of']} 换算为 "
-                      f"{relative['start']} 至 {relative['end']}，含起止日期。")
-        items["相对时间换算"] = translated
-        guidance["相对时间换算"] = translated
     if clarify := decision.get("clarification_details"):
         if "conflict_group" in clarify:
             items["指标冲突组"] = clarify["conflict_group"]
@@ -245,6 +249,9 @@ def _guardrail_trace(trace, started, decision, context) -> dict[str, str]:
 def run_query(question: str, plugins: PluginConfig, as_of: str = DEFAULT_AS_OF, *,
               llm_caller=None, model_caller=None) -> dict:
     start = time.perf_counter()
+    relative_times = resolve_relative_times(question, as_of)
+    time_descriptions = describe_relative_times(relative_times)
+    global_context = {"as_of": as_of, "relative_times": relative_times}
     response = {
         "run_id": uuid4().hex[:12],
         "question": question,
@@ -256,9 +263,12 @@ def run_query(question: str, plugins: PluginConfig, as_of: str = DEFAULT_AS_OF, 
         "value": None,
         "rows": None,
         "citations": [],
+        "global_context": global_context,
         "trace": [],
         "total_latency_ms": 0.0,
     }
+    if relative_times:
+        response["relative_time"] = relative_times[0]
     trace = response["trace"]
     routes = [
         (layer, resolve) for enabled, layer, resolve in (
@@ -281,7 +291,7 @@ def run_query(question: str, plugins: PluginConfig, as_of: str = DEFAULT_AS_OF, 
     if plugins.guardrails:
         layer_start = time.perf_counter()
         try:
-            decision, context = assess_guardrails(question)
+            decision, context = assess_guardrails(question, relative_times=relative_times)
         except (OSError, ValueError, KeyError, TypeError, re.error):
             decision = {"route_layer": L4, "status": "error", "answer_text": "前置护栏规则无法加载或解析"}
         guidance = _guardrail_trace(trace, layer_start, decision, context)
@@ -292,10 +302,17 @@ def run_query(question: str, plugins: PluginConfig, as_of: str = DEFAULT_AS_OF, 
         default_metric = context.get("metric_resolution", {})
         uses_default = default_metric.get("resolution") == "default"
         _route_query(response, routes, as_of, plugins.agent_orchestrator,
-                     _caller_with_context(model_caller if model_caller is not None else llm_caller, guidance),
-                     _caller_with_context(llm_caller if llm_caller is not None else model_caller, guidance))
+                     _caller_with_context(model_caller if model_caller is not None else llm_caller,
+                                          guidance, time_descriptions),
+                     _caller_with_context(llm_caller if llm_caller is not None else model_caller,
+                                          guidance, time_descriptions))
         if uses_default and response["status"] == "ok":
             response["answer_text"] += f"\n\n默认口径为{default_metric['name']}。{default_metric['calculation']}"
+    context_items = {"业务观测日（as_of）": as_of}
+    if time_descriptions:
+        context_items["相对时间换算"] = time_descriptions
+    trace[0]["global_context"] = global_context
+    trace[0]["layer_context"]["items"].insert(0, {"label": GLOBAL_CONTEXT_SOURCE, "value": context_items})
     response["total_latency_ms"] = round((time.perf_counter() - start) * 1000, 2)
     calls = [call for step in trace for call in step["llm_calls"]]
     token_counts = [call["usage"].get("total_tokens") for call in calls if isinstance(call["usage"], dict)]
@@ -351,7 +368,8 @@ def _route_query(response: dict, routes: list, as_of: str, agent_enabled: bool, 
                 layer_start = time.perf_counter()
                 items = {}
                 with capture_llm_calls() as calls:
-                    response.update(_run_l0(question, conn, violations, model_caller, items))
+                    response.update(_run_l0(question, conn, violations, model_caller, items, as_of,
+                                            relative_times=response["global_context"]["relative_times"]))
                 retry_reason = response.pop("_retry_reason", None)
                 status = response["status"]
                 reason = response["answer_text"]

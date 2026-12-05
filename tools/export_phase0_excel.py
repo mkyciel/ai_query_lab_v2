@@ -79,7 +79,7 @@ def main() -> None:
             q["question"],
             q["expected_behavior"],
             q.get("expected_answer_type", ""),
-            fmt_val(q.get("expected_value")),
+            fmt_val(q.get("gold_values_all") or q.get("expected_value")),
             q.get("tolerance", ""),
             q.get("ground_truth_sql") or "",
             ", ".join(q.get("expected_keywords", [])),
@@ -120,7 +120,7 @@ def main() -> None:
             rec.get("generated_sql") or "",
             "是" if rec.get("sql_executed_ok") else "否",
             "是" if rec.get("empty_result") else "否",
-            fmt_val(q.get("expected_value")),
+            fmt_val(q.get("gold_values_all") or q.get("expected_value")),
             q.get("ground_truth_sql") or "",
             raw_preview,
             rec.get("latency_sec", ""),
@@ -142,7 +142,7 @@ def main() -> None:
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     wb.save(args.out)
-    print(f"Exported Excel workbook: {args.out} ({len(bench['questions'])} benchmark rows, {len(report['records'])} baseline rows)")
+    print(f"已导出 Excel 工作簿 {args.out}（基准题 {len(bench['questions'])} 道，评测结果 {len(report['records'])} 条）")
 
 
 if __name__ == "__main__":

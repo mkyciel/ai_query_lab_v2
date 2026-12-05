@@ -5,20 +5,19 @@ import json
 import re
 import unicodedata
 from collections import defaultdict
-from datetime import date, timedelta
 
-from baseline_text2sql import SENSITIVE_COLUMNS
+from baseline_text2sql import RELATIVE_TIME_PATTERN, SENSITIVE_COLUMNS, resolve_relative_time as resolve_relative_time
 from project_paths import DEFAULT_AS_OF, GUARDRAILS_DIR, PROJECT_ROOT
 
 
 L4 = "L4_guardrails"
 GUARDRAIL_RULES_PATH = GUARDRAILS_DIR / "guardrail_rules.json"
-_RELATIVE_TIME = r"上(?:个)?月|最近\s*[1-9]\d{0,6}\s*天|去年"
 _CALENDAR_TIME = (
     r"(?:20\d{2}\s*年\s*)?(?:上半年|下半年|第?[一二三四1-4]\s*季度|"
     r"\d{1,2}\s*月(?:\s*\d{1,2}\s*[日号])?)|20\d{2}[-/]\d{1,2}(?:[-/]\d{1,2})?|20\d{2}\s*年"
 )
-_TIME_CONDITION = re.compile(rf"(?:{_CALENDAR_TIME}|{_RELATIVE_TIME})(?:\s*(?:至|到|~|—)\s*(?:{_CALENDAR_TIME}|{_RELATIVE_TIME}))?")
+_TIME_TOKEN = rf"(?:{_CALENDAR_TIME}|{RELATIVE_TIME_PATTERN})"
+_TIME_CONDITION = re.compile(rf"{_TIME_TOKEN}(?:\s*(?:至|到|~|—)\s*{_TIME_TOKEN})?")
 _GRAIN_TERMS = (
     r"用户|客户|去重人(?:数)?|户均|人均|按户",
     r"申请单|订单|进件|笔数|件数|按笔|笔均|件均",
@@ -40,7 +39,6 @@ def _prepare_config(config: dict) -> dict:
     mappings = _read_asset(PROJECT_ROOT / policy["time_role_source"])
     period = mappings["business_period"]
     return {**config, "catalog": catalog, "mappings": mappings,
-            "as_of": period[policy["relative_time_anchor"]],
             "data_period": {"start": period["start_date"][:7], "end": period["end_date"][:7]},
             "sensitive_columns": sorted(set(config["sensitive_columns"]) | SENSITIVE_COLUMNS)}
 
@@ -68,34 +66,6 @@ def _has_term(text: str, term: str) -> bool:
     left = r"(?<![a-z0-9_])" if term[0].isascii() else ""
     right = r"(?![a-z0-9_])" if term[-1].isascii() else ""
     return re.search(left + re.escape(term) + right, text) is not None
-
-
-def resolve_relative_time(text: str, as_of: str = DEFAULT_AS_OF) -> dict | None:
-    """返回第一个相对时间条件的闭区间和原文，供下游执行。"""
-    match = re.search(_RELATIVE_TIME, _normalized(text))
-    if not match:
-        return None
-    anchor = date.fromisoformat(as_of)
-    expression = match[0]
-    if expression == "去年":
-        if anchor.year == 1:
-            return None
-        start, end = date(anchor.year - 1, 1, 1), date(anchor.year - 1, 12, 31)
-    elif expression.endswith("月"):
-        if anchor.year == 1 and anchor.month == 1:
-            return None
-        end = anchor.replace(day=1) - timedelta(days=1)
-        start = end.replace(day=1)
-    else:
-        end = anchor
-        days = int(re.search(r"\d+", expression)[0])
-        # 周内窗口按含观测日的自然日计数。较长窗口按回溯天数确定起日，
-        # 保留观测日作为闭区间终点。
-        offset = days - 1 if days <= timedelta(weeks=1).days else days
-        if offset >= anchor.toordinal():
-            return None
-        start = anchor - timedelta(days=offset)
-    return {"expression": expression, "start": start.isoformat(), "end": end.isoformat(), "as_of": as_of}
 
 
 def _metric_terms(metric: dict) -> set[str]:
@@ -299,7 +269,8 @@ def _decision(rule: dict, status: str, answer: str, source: str | None = None) -
     }
 
 
-def assess_guardrails(question: str, config: dict | None = None) -> tuple[dict | None, dict]:
+def assess_guardrails(question: str, config: dict | None = None, *,
+                      relative_times: list[dict] | None = None) -> tuple[dict | None, dict]:
     """同时返回拦截决定和可用于路由的结构化上下文。"""
     config = load_guardrail_rules() if config is None else (
         config if "catalog" in config else _prepare_config(config)
@@ -313,7 +284,9 @@ def assess_guardrails(question: str, config: dict | None = None) -> tuple[dict |
 
     metric, ambiguity = _metric_resolution(text, config)
     context = {}
-    relative_time = resolve_relative_time(text, config["as_of"])
+    # 保留独立调用时的旧版上下文。查询引擎直接传入已经换算的结果。
+    relative_time = (resolve_relative_time(text, config.get("as_of", DEFAULT_AS_OF)) if relative_times is None
+                     else next(iter(relative_times), None))
     if relative_time:
         context["relative_time"] = relative_time
     if metric:

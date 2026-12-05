@@ -241,6 +241,7 @@ class TestGuardrails(unittest.TestCase):
         for expression, start, end in (
             ("上个月", "2026-12-01", "2026-12-31"), ("最近 30 天", "2026-12-16", "2027-01-15"),
             ("最近 7 天", "2027-01-09", "2027-01-15"), ("去年", "2026-01-01", "2026-12-31"),
+            ("上月", "2026-12-01", "2026-12-31"), ("上季度", "2026-10-01", "2026-12-31"),
         ):
             with self.subTest(expression=expression):
                 text = f"{expression}的放款金额"
@@ -367,7 +368,10 @@ class TestEvaluationScoring(unittest.TestCase):
                 self.assertTrue(compare_grouped_rows([("华东", 8, rate)], expected, 0.0001))
         for invalid in (("华东", 800, "41.3%"), ("华东", 8, "4130%"), ("华东", 8)):
             self.assertFalse(compare_grouped_rows([invalid], expected, 0.0001))
-        self.assertFalse(compare_grouped_rows([("华东", -41.3)], [{"大区": "华东", "值": -0.413}], 0.0001))
+        negative = [{"大区": "华东", "同比增长率": -0.014}]
+        self.assertTrue(compare_grouped_rows([("华东", -1.4)], negative, 0.0001))
+        self.assertFalse(compare_grouped_rows([("华东", "-140%")], negative, 0.0001))
+        self.assertFalse(compare_grouped_rows([("华东", 0.001)], [{"大区": "华东", "值": 0}], 0.0001))
         self.assertFalse(compare_grouped_rows([("华东", 0.413)], [{"大区": "华东", "甲": 0.413, "乙": 0.413}], 0))
 
     def test_single_scalar_keeps_last_column_and_accepts_percent_strings_for_rates(self):
@@ -380,6 +384,16 @@ class TestEvaluationScoring(unittest.TestCase):
         )
         self.assertFalse(self.score("SELECT '4130%'", expected_answer_type="scalar_rate",
                                     expected_value=0.413)["passed"])
+
+    def test_single_scalar_checks_other_first_row_columns_after_last_column(self):
+        fields = {"expected_answer_type": "scalar_rate", "expected_value": 0.94191}
+        for sql in ("SELECT 94.19, 2643, 2806", "SELECT 2643, '94.19%', NULL"):
+            with self.subTest(sql=sql):
+                self.assertTrue(self.score(sql, **fields)["passed"])
+        self.assertFalse(self.score("SELECT 2643, 2806 UNION ALL SELECT 94.19, 2806", **fields)["passed"])
+        self.assertEqual(self.score("SELECT '5%', '标签'", expected_value=0.05)["failure_reason"],
+                         "non_numeric_result")
+        self.assertEqual(self.score("SELECT 8, '5%'", expected_value=0.05)["failure_reason"], "non_numeric_result")
 
     def test_multi_value_scalar_requires_every_number_in_first_row(self):
         for answer_type in ("scalar_number", "scalar_rate"):
@@ -464,6 +478,27 @@ class TestAblationCli(unittest.TestCase):
             "generated_sql": f"SELECT {value}", "answer_text": "模拟结果", "route_layer": L0, "status": "ok",
             "value": value, "rows": None, "citations": [], "trace": [], "total_latency_ms": 5,
         }
+
+    def test_excel_shows_full_gold_values_in_both_sheets(self):
+        from tools import export_phase0_excel
+
+        gold = {"案件数": 10, "平均处置次数": 2.25}
+        questions = [dict(self.questions[0], gold_values_all=gold), dict(self.questions[1], gold_values_all={})]
+        self.benchmark.write_text(json.dumps({"questions": questions}), encoding="utf-8")
+        report = self.path / "report.json"
+        report.write_text(json.dumps({"records": [dict(q, passed=True) for q in questions]}), encoding="utf-8")
+        excel = self.path / "report.xlsx"
+        with patch.object(sys, "argv", ["export_phase0_excel", "--benchmark", str(self.benchmark),
+                                        "--report", str(report), "--out", str(excel)]), redirect_stdout(io.StringIO()):
+            export_phase0_excel.main()
+        workbook = load_workbook(excel)
+        self.addCleanup(workbook.close)
+        self.assertEqual(len(workbook.worksheets), 2)
+        for sheet in workbook.worksheets:
+            with self.subTest(sheet=sheet.title):
+                column = next(cell.column for cell in sheet[1] if cell.value == "标准答案")
+                self.assertEqual(json.loads(sheet.cell(2, column).value), gold)
+                self.assertEqual(sheet.cell(3, column).value, "1")
 
     def test_single_run_keeps_the_development_report_shape(self):
         with patch.object(evaluator, "BENCHMARK_PATH", self.benchmark), \

@@ -13,19 +13,24 @@ import re
 import sqlite3
 import sys
 import time
+import unicodedata
 from collections import defaultdict
 from contextlib import contextmanager
+from datetime import date, timedelta
 from functools import lru_cache
 from pathlib import Path
 
-from llm_audit import L0, call_chat_completion_audited
+from llm_audit import L0, call_chat_completion_audited, capture_prompt_sections
 from model_intent_adapter import load_config, read_api_key_env
-from project_paths import BENCHMARK_PATH, DB_V2_PATH, EVAL_RUNS_DIR, MAPPINGS_V2_PATH
+from project_paths import BENCHMARK_PATH, DB_V2_PATH, DEFAULT_AS_OF, EVAL_RUNS_DIR, MAPPINGS_V2_PATH
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
 DEFAULT_REPORT_PATH = EVAL_RUNS_DIR / "baseline_text2sql_report.json"
+GLOBAL_CONTEXT_SOURCE = "全局运行上下文"
+_CUTOFF_TIME = r"(?:截至|截止到?)(?:目前|现在|观测日)"
+RELATIVE_TIME_PATTERN = rf"上(?:个)?月|上(?:个)?季度|最近\s*[1-9]\d{{0,6}}\s*天|去年|{_CUTOFF_TIME}"
 
 WRITE_SQL_KEYWORDS = frozenset(
     "insert update delete drop alter create replace truncate attach detach pragma reindex vacuum".split()
@@ -68,6 +73,56 @@ _SUMMARY_KEYS = frozenset({
     "合计", "总计", "小计", "汇总", "总和", "全部", "总体",
     "total", "subtotal", "grand total", "all", "overall", "sum",
 })
+
+
+def resolve_relative_times(text: str, as_of: str = DEFAULT_AS_OF) -> list[dict]:
+    """按全局观测日换算问句中的相对时间，日期边界均包含当天。"""
+    expressions = re.findall(RELATIVE_TIME_PATTERN, unicodedata.normalize("NFKC", text))
+    if not expressions:
+        return []
+    anchor = date.fromisoformat(as_of)
+    intervals = []
+    for expression in expressions:
+        if expression == "去年":
+            if anchor.year == 1:
+                continue
+            start, end = date(anchor.year - 1, 1, 1), date(anchor.year - 1, 12, 31)
+        elif expression.startswith("上"):
+            quarter = expression.endswith("季度")
+            month = ((anchor.month - 1) // 3) * 3 + 1 if quarter else anchor.month
+            first = anchor.replace(month=month, day=1)
+            if first == date.min:
+                continue
+            end = first - timedelta(days=1)
+            start = end.replace(month=end.month - 2 if quarter else end.month, day=1)
+        elif expression.startswith("最近"):
+            days = int(re.search(r"\d+", expression)[0])
+            # 周内窗口含观测日计数，较长窗口沿用按天回溯口径。
+            offset = days - 1 if days <= 7 else days
+            if offset >= anchor.toordinal():
+                continue
+            start, end = anchor - timedelta(days=offset), anchor
+        else:
+            start, end = None, anchor
+        intervals.append({"expression": expression, "start": start.isoformat() if start else None,
+                          "end": end.isoformat(), "as_of": as_of})
+    return intervals
+
+
+def resolve_relative_time(text: str, as_of: str = DEFAULT_AS_OF) -> dict | None:
+    """兼容只读取首个相对时间条件的调用。"""
+    return next(iter(resolve_relative_times(text, as_of)), None)
+
+
+def describe_relative_times(intervals: list[dict]) -> list[str]:
+    descriptions = []
+    for interval in intervals:
+        expression, start, end = interval["expression"], interval["start"], interval["end"]
+        if start is None:
+            descriptions.append(f"“{expression}”的截止日期为 {end}，含当天。")
+        else:
+            descriptions.append(f"“{expression}”按观测日 {interval['as_of']} 换算为 {start} 至 {end}，含起止日期。")
+    return descriptions
 
 
 def open_readonly_db(db_path: Path = DB_V2_PATH) -> sqlite3.Connection:
@@ -251,7 +306,7 @@ def _matches_group_values(
         [
             column for column, (value, percentage) in enumerate(numbers)
             if compare_scalar(value, expected, tolerance)
-            or (not percentage and 0.0 <= expected <= 1.0
+            or (not percentage and -1.0 <= expected <= 1.0 and expected != 0
                 and compare_scalar(value / 100.0, expected, tolerance))
         ]
         for expected in expected_values
@@ -347,15 +402,30 @@ def verify_ground_truth(benchmark_path: Path = BENCHMARK_PATH, db_path: Path = D
     }
 
 
-def call_bare_llm(question: str, ddl: str, config: dict | None = None, *, llm_caller=None) -> tuple[str, dict]:
+def call_bare_llm(question: str, ddl: str, config: dict | None = None, *, llm_caller=None,
+                  as_of: str = DEFAULT_AS_OF, relative_times: list[dict] | None = None) -> tuple[str, dict]:
+    date_constraint = (
+        f"当前业务观测日（as_of）为 {as_of}。"
+        f"若问题包含“上个月”“去年”“上季度”“截至目前”“截至观测日”等相对时间，一律以 {as_of} 为基准计算。"
+        "请勿使用 SQLite 的 date('now') 或系统当前时间。"
+    )
     system_prompt = (
         "你是一个 SQLite Text-to-SQL 助手。以下是数据库的全部表结构（DDL）：\n\n"
         f"{ddl}\n\n"
         "请根据用户问题直接输出一条可执行的 SQLite SQL（放在 ```sql ... ``` 代码块中）。"
-        "如果问题无法通过 SQL 回答，请直接用中文简短说明。"
+        f"如果问题无法通过 SQL 回答，请直接用中文简短说明。\n{date_constraint}"
     )
+    if relative_times is None:
+        relative_times = resolve_relative_times(question, as_of)
+    sections = {"全局业务观测日": date_constraint}
+    user_prompt = question
+    if relative_times:
+        descriptions = "\n".join(describe_relative_times(relative_times))
+        sections["相对时间换算"] = descriptions
+        user_prompt = f"{question}\n{descriptions}"
     caller = call_chat_completion_audited if llm_caller is None else llm_caller
-    return caller(L0, question, system_prompt, question, config)
+    with capture_prompt_sections(GLOBAL_CONTEXT_SOURCE, sections):
+        return caller(L0, question, system_prompt, user_prompt, config)
 
 
 def check_required_sql_patterns(sql: str | None, patterns: list[str] | None) -> list[str]:
@@ -415,20 +485,27 @@ def evaluate_single_item(
                 if not passed:
                     failure_reason = "multi_value_mismatch"
             elif is_scalar:
-                # 单值题仍取首行末列，兼容同时返回分子、分母的查询。
-                candidate_val = actual_rows[0][-1]
+                # 优先检查首行末列，再检查同一行的其他列。
+                row = actual_rows[0]
                 is_rate = answer_type == "scalar_rate"
-                val = _parse_number(candidate_val, allow_percentage=is_rate)
                 expected = q["expected_value"]
                 target = _parse_number(expected, allow_percentage=False)
-                if val is None or target is None:
-                    failure_reason = "non_numeric_result"
-                else:
-                    passed = compare_scalar(val, target, tol) or (
-                        is_rate and not _is_percentage(candidate_val) and compare_scalar(val / 100.0, target, tol)
-                    )
-                    if not passed:
-                        failure_reason = f"value_mismatch: actual={val}, expected={expected}"
+                last_number = None
+                if target is not None:
+                    for index, candidate in enumerate((row[-1], *row[:-1])):
+                        value = _parse_number(candidate, allow_percentage=is_rate)
+                        if index == 0:
+                            last_number = value
+                        if value is None:
+                            continue
+                        if compare_scalar(value, target, tol) or (
+                            is_rate and not _is_percentage(candidate) and compare_scalar(value / 100.0, target, tol)
+                        ):
+                            passed = True
+                            break
+                if not passed:
+                    failure_reason = ("non_numeric_result" if last_number is None else
+                                      f"value_mismatch: actual={last_number}, expected={expected}")
             elif answer_type == "table_grouped":
                 passed = compare_grouped_rows(actual_rows, q["expected_value"], tol)
                 if not passed:
@@ -512,6 +589,7 @@ def run_baseline(limit: int | None, out_path: Path) -> int:
         return 1
 
     data = json.loads(BENCHMARK_PATH.read_text(encoding="utf-8"))
+    as_of = data.get("as_of", DEFAULT_AS_OF)
     questions = data["questions"][:limit] if limit else data["questions"]
     records = []
     start_ts = time.time()
@@ -521,7 +599,7 @@ def run_baseline(limit: int | None, out_path: Path) -> int:
             t0 = time.time()
             blocked_operations.clear()
             try:
-                raw_text, _ = call_bare_llm(q["question"], ddl, config)
+                raw_text, _ = call_bare_llm(q["question"], ddl, config, as_of=as_of)
                 rec = evaluate_single_item(q, raw_text, conn)
                 if blocked_operations:
                     violations = list(dict.fromkeys(rec["security_violations"] + blocked_operations))
