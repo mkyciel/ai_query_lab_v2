@@ -9,6 +9,7 @@
     ['L1_metric_layer', ['L1 指标语义层', 'l1']],
     ['L2_ontology_obda', ['L2 本体与表关系', 'l2']],
     ['L3_hybrid_rag', ['L3 混合检索与手册', 'l3']],
+    ['L4_semantic_router', ['轻量语义意图路由', 'l4']],
     ['L4_guardrails', ['L4 护栏与口径校验', 'l4']],
     ['L5_agent_orchestrator', ['L5 执行编排', 'l5']],
     ['L5_agent_retry', ['L5 反思重试', 'retry']],
