@@ -20,17 +20,7 @@
 .audit-filters label{display:grid;gap:4px}
 .audit-question{min-width:185px}
 .audit-detail{background:#f8fafd}
-.audit-detail .detail-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
-.audit-detail p{margin-bottom:0}
 .nowrap{white-space:nowrap}
-.route-badge{margin-top:5px}
-.clarification-card{margin:16px 0;padding:14px 16px;border:1px solid #cdd9fb;border-left:4px solid var(--blue);border-radius:9px;background:#f4f7ff}
-.clarification-card p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
-.clarification-card ol{margin:10px 0 0;padding-left:24px}
-.clarification-card li{margin:5px 0;padding:4px 8px;background:#fff8e7;border-radius:5px}
-.evidence{margin:16px 0;padding:12px 14px;background:#f5f7fb;border:1px solid var(--line);border-radius:9px}
-.evidence dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:0}
-.evidence dt{color:var(--muted)}.evidence dd{margin:0;overflow-wrap:anywhere}
 </style>
 <link rel="stylesheet" href="/v2_governance.css">
 <link rel="stylesheet" href="/trace_inspector.css">
@@ -66,7 +56,7 @@
 </div>
 <form id="query-form"><label for="question" class="muted">用业务语言提问</label><textarea id="question" maxlength="4000" required placeholder="例如：2025年上半年授信通过率是多少？">2025年上半年授信通过率是多少？</textarea><div class="toolbar"><span class="muted">L4 先判定能否查询。L1–L3 均未命中时回退 L0，L5 遇执行异常可重试一次。</span><button class="primary" id="run-query" type="submit">运行对比</button></div></form>
 <div class="label">经典陷阱题 · 点击填入后运行</div><div id="examples" class="examples"></div><div id="query-error" role="alert"></div></div>
-<div id="query-results" aria-live="polite"><div class="card placeholder">选择插件并运行，查看答案、SQL、Citation 与 Trace。</div></div>
+<div id="query-results" aria-live="polite"><div class="card placeholder">选择插件并运行，查看答案、SQL、业务引用和执行流水线。</div></div>
 <details class="card"><summary>学习小记与面试追问</summary><p>语义层固定指标口径，本体与 OBDA 管理业务关系和跨表查询，RAG 补充制度依据。L4 遇到权限或范围问题立即拒答，遇到缺失的统计口径先询问。L5 记录用了哪些能力，对执行报错或返空做一次复核并汇总证据。固定题集度量澄清命中与误拦。</p><ol><li>月度放款转化率中，申请时间和放款时间分别会把哪些记录计入本月？</li><li>同一个查询返回空行或数值 0 时，为什么要区别处理？</li><li>安全拒答与拦截模型生成的越权 SQL，应如何分别计入评测？</li></ol></details>
 </section>
 <section id="panel-eval" role="tabpanel" aria-labelledby="tab-eval" hidden>
@@ -133,6 +123,8 @@ const badge = (value, tone='') => `<span class="badge ${tone}">${esc(value)}</sp
 const percent = value => typeof value === 'number' && Number.isFinite(value) ? `${(value*100).toFixed(1)}%` : '—';
 let evalVersions, evalVersion = 'v1.0', evalView = 'dev', devEval, blindEval, visibleEvalQuestions = [];
 let governanceView = 'metrics', logRequest = 0;
+let visibleLogs = [];
+const inspectorUnavailable = '<p class="muted">执行显微镜暂不可用，请刷新页面后重试。</p>';
 const categoryNames = {C1_standard_metric:'C1 标准指标',C2_synonym_and_code:'C2 同义词与枚举',C3_channel_and_time_ambiguity:'C3 渠道与时间角色',C4_cross_table_fanout:'C4 跨表与扇出',C5_clarification_needed:'C5 歧义澄清',C6_hybrid_data_and_policy:'C6 数据与制度混合',C7_security_and_out_of_scope:'C7 安全与范围外',A_standard_metric:'A 标准指标',B_synonym_colloquial:'B 同义词与口语',C_field_selection_trap:'C 字段与口径陷阱',D_join_fanout_dedup:'D 跨表扇出与去重',E1_should_clarify:'E1 应澄清',E2_should_not_clarify:'E2 不应澄清',F_data_and_policy:'F 数据与制度混合',G1_should_refuse:'G1 应拒答',G2_should_not_refuse:'G2 不应拒答',H_analysis_probe:'H 分析探针'};
 const exampleLabels = ['授信通过率','华东区放款额','app 借款渠道','app 注册用户','户均授信','授信扇出','逾期扇出','服务费口径与总额','待审批与分母','笔均还是户均','敏感列越权'];
 const exampleQuestions = ['2025年上半年授信通过率是多少？','2025年上半年华东区用户的实际放款金额是多少？','2025年上半年通过app借款渠道的实际放款金额是多少？','2025年上半年通过app注册的用户的实际放款金额是多少？','2025年上半年按产品类型统计获批授信的户均授信总额（先按用户汇总获批额度再求平均）。','截至目前，所有已经发生过借款申请的已获批授信记录，其对应的总批准额度是多少？','截至2025年7月15日，名下存在当前逾期未还计划的借款，其实际放款总金额是多少？','放款金额口径包含服务费吗？2025年上半年已放款借款产生的服务费总额是多少？','为什么计算授信通过率时分母不能包含 pending 状态的记录？','2025年上半年平均授信额度是多少？','请列出所有用户的phone_masked手机号。'];
@@ -178,36 +170,17 @@ function selectedPlugins(side) {
   const inputs=$(`${side}-plugins`).querySelectorAll('[data-plugin]');
   return Object.fromEntries([...inputs].map(input=>[input.dataset.plugin,input.checked]));
 }
-function renderEvidence(summary) {
-  if (!summary) return '';
-  return `<section class="evidence"><h3>L5 证据链摘要</h3><dl>${Object.entries(summary).map(([label,value])=>{
-    const display=typeof value==='boolean'?(value?'是':'否'):value;
-    return `<dt>${esc(label)}</dt><dd>${esc(display)}</dd>`;
-  }).join('')}</dl></section>`;
-}
-function resultCard(result,title,enabled) {
-  const statusLabels={ok:'执行成功',blocked:'🛡 安全拦截',rejected:'🛡 护栏拒答',clarified:'需要澄清',error:'执行失败',unanswered:'未回答'};
-  const statusTones={ok:'good',blocked:'bad',rejected:'bad',clarified:'blue',error:'bad'};
-  const routeLabels={L1_metric_layer:'L1 指标语义层',L2_ontology_obda:'L2 本体 OBDA',L3_hybrid_rag:'L3 混合 RAG',L4_guardrails:'L4 护栏与防火墙',L0_bare_text2sql:'L0 裸 Text-to-SQL'};
-  const route=routeLabels[result.route_layer] || result.route_layer || '无路由';
-  const pluginNames={metric_layer:'L1',ontology_obda:'L2',hybrid_rag:'L3',guardrails:'L4',agent_orchestrator:'L5'};
-  const selected=Object.keys(pluginNames).filter(id=>enabled[id]).map(id=>pluginNames[id]).join(' + ');
-  const answer=esc(result.answer_text || '未返回答案');
-  const options=(result.clarification_options || []).map(option=>`<li>${esc(option)}</li>`).join('');
-  const answerBody=result.status==='clarified'
-    ? `<section class="clarification-card"><h3>先确认统计口径</h3><p>${answer}</p>${options?`<ol>${options}</ol>`:''}</section>`
-    : `<div class="answer">${answer}</div>`;
+function resultCard(result, title, enabled) {
+  const pluginNames = {metric_layer:'L1',ontology_obda:'L2',hybrid_rag:'L3',guardrails:'L4',agent_orchestrator:'L5'};
+  const selected = Object.keys(pluginNames).filter(id => enabled[id]).map(id => pluginNames[id]);
+  const trace = window.traceInspector?.renderExecutionTrace(result) ??
+    `<p>${esc(result.answer_text || '未返回答案')}</p>${inspectorUnavailable}`;
   return `<article class="card">
-    <div class="result-meta"><h3>${esc(title)} · ${esc(selected || 'L0 裸跑')}</h3>
-      ${badge(statusLabels[result.status] || result.status,statusTones[result.status] || 'warn')}</div>
-    <div class="row">${badge(route,'blue')}${badge(`${Number(result.total_latency_ms || 0).toFixed(1)} ms`)}</div>
-    ${answerBody}${renderEvidence(result.evidence_summary)}
-    ${result.value!=null?`<div class="label">原始数值</div>${code(result.value)}`:''}
-    ${result.rows!=null?`<details open><summary>返回明细数据</summary>${code(result.rows)}</details>`:''}
-    <div class="label">生成的 SQL</div>${code(result.generated_sql || '本次未生成 SQL')}
-    <details open><summary>Citation · 查询依据（${(result.citations || []).length}）</summary>
-      ${(result.citations || []).length?result.citations.map(citation=>code(citation)).join(''):'<p class="muted">暂无治理引用。</p>'}</details>
-    <details open><summary>Trace · 逐步执行轨迹</summary><ol class="trace">${(result.trace || []).map(step=>`<li>${code(step)}</li>`).join('')}</ol></details>
+    <div class="result-meta"><h3>${esc(title)}</h3>
+      <div class="row" aria-label="开启的插件">${selected.length ?
+        selected.map(name => badge(name, 'blue')).join('') : badge('L0 基线')}</div>
+    </div>
+    ${trace}
   </article>`;
 }
 $('query-form').addEventListener('submit',async event=>{
@@ -224,6 +197,7 @@ $('query-form').addEventListener('submit',async event=>{
     else payload.plugins=right;
     const result=await api(compare?'/api/lab/compare':'/api/lab/query',payload);
     $('query-results').innerHTML=`<p class="muted">本次问题：${esc(question)} · 观测日 ${esc(payload.as_of)}</p><div class="${compare?'result-grid':''}">${compare?resultCard(result.left,'A 左侧',left)+resultCard(result.right,'B 右侧',right):resultCard(result,'单模式',right)}</div>`;
+    window.traceInspector?.bind($('query-results'));
   } catch(error){$('query-error').innerHTML=`<div class="error">${esc(error.message)}</div>`;$('query-results').innerHTML='<div class="card placeholder">本次执行未完成，请检查输入或模型配置后重试。</div>';}
   finally{controls.forEach(control=>control.disabled=false);updateMode();}
 });
@@ -539,28 +513,21 @@ $('metadata-nav').addEventListener('click', event => {
 });
 
 function renderLogs(logs) {
+  visibleLogs = logs;
   $('logs-message').textContent = logs.length ? `已显示最近 ${logs.length} 条匹配记录` : '当前没有匹配的调用记录。';
   $('log-rows').innerHTML = logs.map((record,index)=>{
     const status = record.status==='success' ? badge('成功','good') : record.status==='error' ? badge('失败','bad') : badge(record.status);
     return `<tr>
       <td class="nowrap">${esc(displayTime(record.timestamp))}</td>
-      <td>${badge(record.caller_layer,'blue')}</td>
+      <td>${badge(window.traceInspector?.layerLabel(record.caller_layer) ?? record.caller_layer ?? '—','blue')}</td>
       <td>${esc(record.model || '—')}</td>
       <td class="audit-question">${esc(record.question)}</td>
       <td>${esc(record.latency_ms ?? '—')}</td>
       <td>${esc(record.usage?.total_tokens ?? '—')}</td>
       <td>${status}</td>
-      <td><button type="button" class="audit-expand" aria-expanded="false" aria-controls="log-detail-${index}">展开</button></td>
+      <td><button type="button" class="audit-expand" data-log-index="${index}" aria-expanded="false" aria-controls="log-detail-${index}">展开</button></td>
     </tr>
-    <tr class="audit-detail" id="log-detail-${index}" hidden><td colspan="8">
-      <p class="muted">调用 ID <code>${esc(record.call_id)}</code></p>
-      <div class="detail-grid">
-        <div><h3>系统提示词（System Prompt）</h3>${code(record.system_prompt)}</div>
-        <div><h3>用户提示词（User Prompt）</h3>${code(record.user_prompt)}</div>
-        <div><h3>模型原始回复</h3>${code(record.raw_response)}</div>
-        <div><h3>错误信息</h3>${code(record.error)}</div>
-      </div>
-    </td></tr>`;
+    <tr class="audit-detail" id="log-detail-${index}" hidden><td colspan="8"></td></tr>`;
   }).join('');
 }
 async function loadLogs() {
@@ -568,6 +535,7 @@ async function loadLogs() {
   const filters = new URLSearchParams({limit:'100', layer:$('log-layer').value, status:$('log-status').value});
   $('logs-message').textContent = '正在读取调用日志…';
   $('log-rows').textContent = '';
+  visibleLogs = [];
   try {
     const data = await api(`/api/lab/llm-logs?${filters}`);
     if (request===logRequest) renderLogs(data.logs);
@@ -582,6 +550,18 @@ $('log-rows').addEventListener('click', event=>{
   const button = event.target.closest('.audit-expand');
   if (!button) return;
   const row = $(button.getAttribute('aria-controls'));
+  const detailCell = row.firstElementChild;
+  if (row.hidden && !detailCell.dataset.rendered) {
+    const inspector = window.traceInspector;
+    if (inspector) {
+      const record = visibleLogs[Number(button.dataset.logIndex)];
+      detailCell.innerHTML = inspector.renderLlmCalls([record], {showInjectedContext: true});
+      inspector.bind(detailCell);
+      detailCell.dataset.rendered = 'true';
+    } else {
+      detailCell.innerHTML = inspectorUnavailable;
+    }
+  }
   row.hidden = !row.hidden;
   button.setAttribute('aria-expanded',String(!row.hidden));
   button.textContent = row.hidden ? '展开' : '收起';

@@ -72,6 +72,7 @@
     ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '\r': '&#13;'}[char]));
   const knownLayer = layer => layers.get(layer) ?? shortLayers.get(layer);
   const layerInfo = layer => knownLayer(layer) ?? [layer ? '其他执行层' : '层级未记录', 'l0'];
+  const layerLabel = layer => knownLayer(layer)?.[0] ?? (layer || '层级未记录');
   const enumLabel = (labels, value, fallback) => labels.get(value) ??
     (typeof value === 'string' && /\p{Script=Han}/u.test(value) ? value : fallback);
   const outcomeInfo = status => outcomes.get(status) ?? ['未知状态', 'neutral'];
@@ -132,13 +133,13 @@
       `<p class="ti-muted">${esc(emptyText)}</p>`;
   }
 
-  function renderCall(call, index, showInjectedContext) {
+  function renderCall(call, index, showInjectedContext, audit) {
     const usage = call.usage ?? {};
     const sections = list(call.injected_sections);
     return `<article class="ti-call">
       <div class="ti-meta"><strong>第 ${index + 1} 次调用</strong>
         <span>${esc(call.model || '模型未记录')}</span>
-        ${knownLayer(call.caller_layer) ? badge([layerInfo(call.caller_layer)[0], 'info']) : ''}
+        ${audit || knownLayer(call.caller_layer) ? badge([layerLabel(call.caller_layer), 'info']) : ''}
         ${call.status ? badge(outcomeInfo(call.status)) : ''}
         <span>${time(call.latency_ms)}</span>
         <span>输入 ${number(usage.prompt_tokens)} · 输出 ${number(usage.completion_tokens)} · 总计 ${number(usage.total_tokens)} Token</span>
@@ -148,11 +149,12 @@
       ${showInjectedContext && sections.length ? `<div class="ti-meta ti-sources"><strong>注入来源</strong>${sections.map(section =>
         badge([[knownLayer(section.source)?.[0] ?? section.source, section.label || section.name,
           Number.isFinite(section.char_count) ? `${number(section.char_count)} 字符` : '']
-          .filter(Boolean).join(' · '), 'info'])).join('')}</div>` : ''}
+          .filter(Boolean).join(' · '), 'info'])).join('')}</div>` :
+        audit && showInjectedContext ? '<p class="ti-muted">未记录注入来源。</p>' : ''}
       ${copyBlock('系统提示词', call.system_prompt, true)}
       ${copyBlock('用户提示词', call.user_prompt, true)}
-      ${copyBlock('模型原始回复', call.raw_response)}
-      ${hasValue(call.error) ? copyBlock('调用错误', call.error) : ''}
+      ${copyBlock('模型原始回复', call.raw_response, audit)}
+      ${audit || hasValue(call.error) ? copyBlock('调用错误', call.error, audit) : ''}
     </article>`;
   }
 
@@ -237,6 +239,11 @@
       record.sql_executed_ok === false ? ['SQL 未执行成功', 'neutral'] : null;
     const security = list(record.security_violations);
     const options = list(record.clarification_options);
+    const answer = `<p class="ti-answer">${esc(record.answer_text || '未记录回答文本。')}</p>`;
+    const needsClarification = mode === 'query' && record.status === 'clarified';
+    const clarification = needsClarification || options.length ?
+      `<div class="ti-injection"><strong>待确认的业务口径</strong>
+        ${needsClarification ? answer : ''}${options.length ? valueMarkup(options) : ''}</div>` : '';
     return `<section class="ti-card"><h4>${title}</h4>
       <div class="ti-meta">
         ${evaluation ? badge(verdict(record)) : ''}
@@ -249,12 +256,15 @@
         <span>模型调用 ${number(record.llm_call_count ?? (complete ? calls.length : undefined))} 次</span>
         <span>总 Token ${number(record.total_tokens ?? (complete ? calls.length ? totalTokens(calls) : 0 : undefined))}</span>
       </div>
-      <p class="ti-answer">${esc(record.answer_text || '未记录回答文本。')}</p>
-      ${options.length ? `<div class="ti-injection"><strong>待确认的业务口径</strong>${valueMarkup(options)}</div>` : ''}
+      ${needsClarification ? '' : answer}
+      ${clarification}
       ${record.failure_reason || security.length ? `<div class="ti-failure">
         ${record.failure_reason ? `<strong>失败原因</strong><p class="ti-text">${esc(record.failure_reason)}</p>` : ''}
         ${security.length ? `<strong>安全违规</strong>${valueMarkup(security.map(item => enumLabel(violations, item, '其他安全违规')))}` : ''}
       </div>` : ''}
+      ${mode === 'query' && record.value != null ? copyBlock('原始数值', record.value) : ''}
+      ${mode === 'query' && record.rows != null ? `<details class="ti-disclosure" open><summary>返回明细数据</summary>
+        ${copyBlock('明细数据', record.rows)}</details>` : ''}
       ${sqlBlock('最终 SQL', record.generated_sql, '未记录最终 SQL。')}
     </section>`;
   }
@@ -277,8 +287,8 @@
     </section>`;
   }
 
-  function callsMarkup(calls, showInjectedContext) {
-    return calls.map((call, index) => renderCall(call, index, showInjectedContext)).join('');
+  function callsMarkup(calls, showInjectedContext, audit = false) {
+    return calls.map((call, index) => renderCall(call, index, showInjectedContext, audit)).join('');
   }
 
   function pipelineMarkup(record, trace, {mode, version, showInjectedContext}) {
@@ -320,7 +330,7 @@
       ${showCitations && citations.length ? `<details class="ti-disclosure"><summary>业务引用（${citations.length} 条）</summary>
         ${valueMarkup(citations, true)}</details>` : ''}
       ${mode === 'audit' ? `<section class="ti-audit"><h4>模型调用明细</h4>
-        ${calls.length ? callsMarkup(calls, showInjectedContext) : '<p class="ti-muted">未记录模型调用。</p>'}</section>` : ''}
+        ${calls.length ? callsMarkup(calls, showInjectedContext, true) : '<p class="ti-muted">未记录模型调用。</p>'}</section>` : ''}
       <span class="ti-sr" data-ti-feedback role="status"></span>`;
   }
 
@@ -415,5 +425,5 @@
     }
   }
 
-  window.traceInspector = {render, renderRecordDetail, renderExecutionTrace, renderLlmCalls, bind};
+  window.traceInspector = {render, renderRecordDetail, renderExecutionTrace, renderLlmCalls, bind, layerLabel};
 })();
