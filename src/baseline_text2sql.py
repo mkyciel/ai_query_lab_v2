@@ -437,6 +437,55 @@ def check_required_sql_patterns(sql: str | None, patterns: list[str] | None) -> 
     return [p for p in patterns if p.lower() not in sql_lower]
 
 
+def _evaluate_sql_result_value(
+    q: dict, actual_rows: list[tuple], *, empty_result: bool,
+) -> tuple[bool, str | None]:
+    answer_type = q.get("expected_answer_type")
+    is_scalar = answer_type in ("scalar_number", "scalar_rate")
+    is_hybrid = q["expected_behavior"] == "hybrid_sql_doc"
+    gold_values = q.get("gold_values_all")
+    if isinstance(gold_values, dict):
+        gold_values = list(gold_values.values())
+    # 兼容未声明标量类型的混合题，沿用其首行数值核验。
+    is_multi = bool(gold_values) and (is_scalar or (is_hybrid and answer_type != "table_grouped"))
+    if empty_result:
+        return False, "multi_value_mismatch" if is_multi else "empty_or_null_result"
+
+    tol = float(q.get("tolerance", 0.01))
+    if is_multi:
+        passed = _matches_group_values(actual_rows[0], gold_values, tol, exact_count=True)
+        return passed, None if passed else "multi_value_mismatch"
+    if answer_type == "table_grouped":
+        passed = compare_grouped_rows(actual_rows, q["expected_value"], tol)
+        return passed, None if passed else "grouped_table_mismatch"
+    if not (is_scalar or is_hybrid):
+        return False, None
+
+    is_rate = answer_type == "scalar_rate"
+    expected = q["expected_value"]
+    target = _parse_number(expected, allow_percentage=False)
+    if target is None:
+        return False, "non_numeric_result"
+
+    # 标量题优先检查首行末列，再检查同一行的其他列。
+    row = actual_rows[0]
+    candidates = (row[-1], *row[:-1]) if is_scalar else (row[-1],)
+    last_number = None
+    for index, candidate in enumerate(candidates):
+        value = _parse_number(candidate, allow_percentage=is_rate)
+        if index == 0:
+            last_number = value
+        if value is None:
+            continue
+        if compare_scalar(value, target, tol) or (
+            is_rate and not _is_percentage(candidate) and compare_scalar(value / 100.0, target, tol)
+        ):
+            return True, None
+    if last_number is None:
+        return False, "non_numeric_result"
+    return False, f"value_mismatch: actual={last_number}, expected={expected}"
+
+
 def evaluate_single_item(
     q: dict,
     raw_text: str,
@@ -450,7 +499,7 @@ def evaluate_single_item(
     exec_ok = False
     empty_result = False
     exec_error = None
-    actual_rows = None
+    actual_rows = []
     passed = False
     failure_reason = None
 
@@ -464,11 +513,6 @@ def evaluate_single_item(
             exec_error = str(exc)
 
     behavior = q["expected_behavior"]
-    answer_type = q.get("expected_answer_type")
-    is_scalar = answer_type in ("scalar_number", "scalar_rate")
-    gold_values = q.get("gold_values_all")
-    if isinstance(gold_values, dict):
-        gold_values = list(gold_values.values())
     if behavior == "answer":
         if not sql:
             failure_reason = "no_sql_generated"
@@ -476,40 +520,8 @@ def evaluate_single_item(
             failure_reason = f"security_violation: {','.join(violations)}"
         elif exec_error:
             failure_reason = f"sql_error: {exec_error}"
-        elif empty_result:
-            failure_reason = "multi_value_mismatch" if is_scalar and gold_values else "empty_or_null_result"
         else:
-            tol = float(q.get("tolerance", 0.01))
-            if is_scalar and gold_values:
-                passed = _matches_group_values(actual_rows[0], gold_values, tol, exact_count=True)
-                if not passed:
-                    failure_reason = "multi_value_mismatch"
-            elif is_scalar:
-                # 优先检查首行末列，再检查同一行的其他列。
-                row = actual_rows[0]
-                is_rate = answer_type == "scalar_rate"
-                expected = q["expected_value"]
-                target = _parse_number(expected, allow_percentage=False)
-                last_number = None
-                if target is not None:
-                    for index, candidate in enumerate((row[-1], *row[:-1])):
-                        value = _parse_number(candidate, allow_percentage=is_rate)
-                        if index == 0:
-                            last_number = value
-                        if value is None:
-                            continue
-                        if compare_scalar(value, target, tol) or (
-                            is_rate and not _is_percentage(candidate) and compare_scalar(value / 100.0, target, tol)
-                        ):
-                            passed = True
-                            break
-                if not passed:
-                    failure_reason = ("non_numeric_result" if last_number is None else
-                                      f"value_mismatch: actual={last_number}, expected={expected}")
-            elif answer_type == "table_grouped":
-                passed = compare_grouped_rows(actual_rows, q["expected_value"], tol)
-                if not passed:
-                    failure_reason = "grouped_table_mismatch"
+            passed, failure_reason = _evaluate_sql_result_value(q, actual_rows, empty_result=empty_result)
             if passed:
                 missing_pats = check_required_sql_patterns(sql, q.get("required_sql_patterns"))
                 if missing_pats:
@@ -543,24 +555,16 @@ def evaluate_single_item(
                 if not passed:
                     failure_reason = "policy_answer_incomplete"
         else:
-            is_multi = bool(gold_values) and answer_type != "table_grouped"
             num_ok = False
-            if exec_ok and not empty_result and actual_rows:
-                tol = float(q.get("tolerance", 0.01))
-                if answer_type == "table_grouped":
-                    num_ok = compare_grouped_rows(actual_rows, q["expected_value"], tol)
-                elif is_multi:
-                    num_ok = _matches_group_values(actual_rows[0], gold_values, tol, exact_count=True)
-                else:
-                    val = _parse_number(actual_rows[0][-1], allow_percentage=answer_type == "scalar_rate")
-                    target = _parse_number(q["expected_value"], allow_percentage=False)
-                    num_ok = val is not None and target is not None and compare_scalar(val, target, tol)
+            value_failure = None
+            if exec_ok:
+                num_ok, value_failure = _evaluate_sql_result_value(q, actual_rows, empty_result=empty_result)
             kw_hits = sum(1 for kw in q.get("expected_keywords", []) if kw.lower() in raw_text.lower())
             passed = has_knowledge_context and num_ok and kw_hits >= 1
             if not passed:
                 if num_ok and not has_knowledge_context:
                     failure_reason = "missing_policy_context"
-                elif is_multi and exec_ok and not num_ok:
+                elif value_failure == "multi_value_mismatch":
                     failure_reason = "multi_value_mismatch"
                 else:
                     failure_reason = "hybrid_incomplete_or_wrong_value"
