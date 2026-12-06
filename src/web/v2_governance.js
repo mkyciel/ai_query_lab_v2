@@ -1510,36 +1510,90 @@
     }
     const period = rules.data_period ?? {};
     const policy = rules.clarification_policy ?? {};
+    const securityRules = rules.security_rules ?? [];
+    const sensitiveColumns = rules.sensitive_columns ?? [];
+    const aliases = (rules.sensitive_column_aliases ?? []).filter(name => !sensitiveColumns.includes(name));
     const metrics = catalog();
     const conflicts = Object.entries(metrics.conflict_groups ?? {});
+    const metricsById = byMetric();
     const domains = (state.data.ontology_graph?.domains ?? []).map(domain => domain.name).filter(Boolean).join('、')
       || (metrics.domains ?? []).join('、');
     const asOf = state.data.business_period?.[policy.relative_time_anchor] ?? '—';
-    viewPanel('v2 护栏与澄清规则', '查阅 v2 问数的前置拒答与业务澄清规则。', `
-      <div class="gov-chips">${(rules.sensitive_columns ?? []).map(name => tag(name, 'sensitive')).join('')}</div>
-      <h4>前置拒答规则</h4>
-      ${table(['规则', '提示', '配置'], (rules.security_rules ?? []).map(rule => [
-        esc(rule.name), esc(rule.answer_text?.replace('{start}', period.start ?? '').replace('{end}', period.end ?? '')
-          .replace('{domains}', domains)),
-        sqlDetails('查看配置', JSON.stringify(rule, null, 2))
-      ]))}
-      <h4>澄清策略</h4>
-      <div class="gov-chips">${tag(policy.mode === 'metadata_driven' ? '元数据驱动' : policy.mode ?? '—')}
-        ${tag(`相对时间观测日 ${asOf}`)}</div>
-      <p>指标叫法存在多种口径时，按指标目录提供选项。跨业务环节的时间归属按本体映射确认。</p>
-      <h4>默认指标口径</h4>
-      ${table(['问题中的叫法', '默认指标', '计算口径', '默认时间字段'],
-        Object.entries(policy.default_metric_aliases ?? {}).map(([alias, id]) => {
-          const metric = byMetric().get(id);
-          return [esc(alias), esc(metric?.name ?? id), esc(metric?.business_definition),
-            esc(metric?.default_time_field)];
-        }))}
-      <h4>冲突口径组（${conflicts.length}）</h4>
-      ${table(['口径差异', '指标与部门视角'], conflicts.map(([id, description]) => [
-        esc(description),
-        metrics.metrics.filter(metric => metric.conflict_group === id)
-          .map(metric => `${esc(metric.name)} · ${esc(metric.department_owner)}`).join('<br>')
-      ]))}`);
+    const fallbackFields = {
+      patterns: '问句特征', external_domain_patterns: '外部业务特征', relative_period_patterns: '相对时间特征',
+      planned_patterns: '计划数据特征', actual_patterns: '实际经营结果特征'
+    };
+    const hardBoundary = kind => esc(securityRules.find(rule => rule.kind === kind)?.hard_boundary_summary);
+    viewPanel('v2 护栏与澄清规则', esc(rules.architecture_summary), `
+      <div class="gov-guardrails">
+        <section class="gov-panel gov-guardrail-card gov-guardrail-hard" aria-labelledby="gov-guardrail-hard">
+          <h4 id="gov-guardrail-hard">零 Token 硬底线</h4>
+          <p class="muted">命中即拦截，无需调用模型。</p>
+          <div class="gov-guardrail-subsection">
+            <h5>受控敏感物理列</h5>
+            <p>${hardBoundary('sensitive_column')}</p>
+            <div class="gov-chips">${sensitiveColumns.map(name => tag(name, 'sensitive')).join('')}</div>
+            ${aliases.length ? `<div class="gov-chips gov-guardrail-aliases"><span>历史别名</span>
+              ${aliases.map(name => tag(name, 'sensitive')).join('')}</div>` : ''}
+          </div>
+          <div class="gov-guardrail-subsection">
+            <h5>只读 SQL 防火墙红线</h5>
+            <p>${hardBoundary('write_operation')}</p>
+            <p>禁止执行 <code>UPDATE</code>、<code>DELETE</code>、<code>DROP</code>、<code>INSERT</code> 等写库语句，
+              禁止读取受控敏感列。执行时由 SQLite 只读连接和授权器强制检查。</p>
+          </div>
+        </section>
+        <section class="gov-panel gov-guardrail-card gov-guardrail-routing" aria-labelledby="gov-guardrail-routing">
+          <h4 id="gov-guardrail-routing">语义意图路由判定准则</h4>
+          <p class="muted">通过硬底线后，在线由模型按问题的业务意图判定。</p>
+          ${table(['规则名称', '生效方式', '拦截什么', '明确放行什么', '拒答话术'], securityRules.map(rule => [
+            `<strong>${esc(rule.name)}</strong>`,
+            `${tag(rule.execution_mode, 'gov-guardrail-mode')}
+              <small class="gov-guardrail-boundary">${esc(rule.hard_boundary_summary)}</small>`,
+            esc(rule.block_scope), esc(rule.allow_scope),
+            esc(rule.answer_text?.replace('{start}', period.start ?? '').replace('{end}', period.end ?? '')
+              .replace('{domains}', domains))
+          ]))}
+          <details class="gov-guardrail-fallback">
+            <summary>查看离线降级兜底配置（仅无模型或接口异常时生效，正常在线不走正则）</summary>
+            ${securityRules.map(rule => `<div class="gov-guardrail-subsection">
+              <h5>${esc(rule.name)}</h5>
+              <dl>${Object.entries(fallbackFields).filter(([key]) => rule[key]?.length).map(([key, label]) =>
+                `<dt>${esc(label)}</dt><dd><pre><code>${esc(rule[key].join('\n'))}</code></pre></dd>`
+              ).join('')}</dl>
+            </div>`).join('')}
+          </details>
+        </section>
+        <section class="gov-panel gov-guardrail-card gov-guardrail-clarification" aria-labelledby="gov-guardrail-clarification">
+          <h4 id="gov-guardrail-clarification">元数据驱动澄清策略</h4>
+          <div class="gov-guardrail-subsection">
+            <h5>冲突口径组（${conflicts.length}）</h5>
+            <p>候选口径来自当前指标目录。当同一指标叫法对应多种口径，且问题未明确部门或统计粒度时，系统按目录列出候选项。</p>
+            ${table(['口径差异', '候选指标与部门'], conflicts.map(([id, description]) => [
+              esc(description),
+              metrics.metrics.filter(metric => metric.conflict_group === id)
+                .map(metric => `${esc(metric.name)} · ${esc(metric.department_owner)}`).join('<br>')
+            ]))}
+          </div>
+          <div class="gov-guardrail-subsection">
+            <h5>默认口径直出清单</h5>
+            <p>问题未另行指定统计粒度时，以下叫法直接按默认口径回答。</p>
+            ${table(['问题中的叫法', '默认指标', '计算口径', '默认时间字段'],
+              Object.entries(policy.default_metric_aliases ?? {}).map(([alias, id]) => {
+                const metric = metricsById.get(id);
+                return [esc(alias), esc(metric?.name ?? id), esc(metric?.business_definition),
+                  `<code>${esc(metric?.default_time_field)}</code>`];
+              }))}
+          </div>
+          <div class="gov-guardrail-subsection">
+            <h5>时间角色澄清来源</h5>
+            <p>业务日期与时间字段来自本体映射 <code>${esc(policy.time_role_source?.split('/').pop() ?? '—')}</code>。
+              当时间条件可对应多个业务日期且无法确定归属时，系统给出候选时间角色。</p>
+            <p>“上月”等相对时间按问数时选定的观测日（<code>${esc(policy.relative_time_anchor)}</code>）换算。
+              当前数据观测日为 <strong>${esc(asOf)}</strong>。</p>
+          </div>
+        </section>
+      </div>`);
   }
 
   function handleAction(action, button) {

@@ -250,7 +250,33 @@
 .gov-field-guidance li + li { margin-top: 8px; }
 .gov-field-guidance li p { margin: 3px 0; overflow-wrap: anywhere; }
 .gov-calculation-notes { white-space: pre-wrap; overflow-wrap: anywhere; }
-#v2-shared-guardrails h4 { margin: 12px 0 3px; }
+.gov-guardrails { display: grid; gap: 14px; margin-top: 16px; }
+.gov-guardrail-card { border-left: 4px solid var(--gov-blue); }
+.gov-guardrail-hard { border-left-color: var(--gov-red); }
+.gov-guardrail-clarification { border-left-color: var(--gov-teal); }
+.gov-guardrail-card h4 { margin: 0; font-size: 17px; }
+.gov-guardrail-card h5 { margin: 0; font-size: 14px; }
+.gov-guardrail-card p { margin: 4px 0 8px; }
+.gov-guardrail-card p:last-child { margin-bottom: 0; }
+.gov-guardrail-subsection { margin-top: 12px; }
+.gov-guardrail-subsection + .gov-guardrail-subsection {
+  border-top: 1px solid var(--gov-line);
+  padding-top: 12px;
+}
+.gov-guardrail-aliases { margin-top: 6px; color: var(--gov-muted); font-size: 12px; }
+.gov-guardrail-routing table { min-width: 650px; }
+.gov-guardrail-routing .gov-guardrail-mode { color: var(--gov-blue); background: #edf3ff; white-space: normal; }
+.gov-guardrail-boundary { display: block; margin-top: 4px; }
+.gov-guardrail-fallback {
+  margin: 12px 0 0;
+  padding: 9px 12px;
+  border: 1px solid var(--gov-line);
+  border-radius: 9px;
+  background: var(--gov-bg);
+}
+.gov-guardrail-fallback dl, .gov-guardrail-fallback dd { margin: 0; }
+.gov-guardrail-fallback dt { margin-top: 6px; font-size: 12px; color: var(--gov-muted); }
+.gov-guardrail-fallback pre { margin: 3px 0 0; }
 
 @media (max-width: 1100px) {
   .gov-layout { grid-template-columns: 151px minmax(0, 1fr); gap: 12px; }
