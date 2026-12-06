@@ -11,6 +11,7 @@
     ['L3_hybrid_rag', ['L3 混合检索与手册', 'l3']],
     ['L4_semantic_router', ['轻量语义意图路由', 'l4']],
     ['L4_guardrails', ['L4 护栏与口径校验', 'l4']],
+    ['L5_attribution', ['L5 多步归因探索', 'l5']],
     ['L5_agent_orchestrator', ['L5 执行编排', 'l5']],
     ['L5_agent_retry', ['L5 反思重试', 'retry']],
     ['database', ['数据库执行', 'l0']],
@@ -206,18 +207,29 @@
       step.matched === false ? outcomes.get('no_match') : ['已记录', 'neutral'];
     const local = Array.isArray(step.llm_calls) || tone === 'l4' || tone === 'l5';
     const context = showInjectedContext ? stepContext(step, record, tone) : '';
-    const sql = step.layer_context?.generated_sql;
+    const sql = step.generated_sql ?? step.layer_context?.generated_sql;
+    const rows = step.rows ?? step.layer_context?.rows;
+    const rowsSummary = step.rows_summary ?? step.row_summary;
+    const rowCount = step.row_count ?? (Array.isArray(rows) ? rows.length : null);
+    const preview = Array.isArray(rows) ? rows.slice(0, 5) : rows;
     const details = `
       ${step.stage_label && step.stage_label !== name ? `<p class="ti-stage">${esc(step.stage_label)}</p>` : ''}
+      ${hasValue(step.step_goal) ? `<p class="ti-step-goal"><strong>探索目标</strong> ${esc(step.step_goal)}</p>` : ''}
       ${[...new Set([step.summary, step.reason])].filter(hasValue).map(text =>
         `<p class="ti-text">${esc(text)}</p>`).join('')}
       ${context}
       ${hasValue(sql) ? sqlBlock('本步生成的 SQL', sql) : ''}
+      ${hasValue(rowsSummary) || rows != null || rowCount != null ? `<details class="ti-disclosure">
+        <summary>本步结果摘要${rowCount != null ? `（${number(rowCount)} 行）` : ''}</summary>
+        ${hasValue(rowsSummary) ? copyBlock('结果摘要', rowsSummary) : ''}
+        ${rows != null ? copyBlock(Array.isArray(rows) && rows.length > 5 ? '前 5 行结果' : '结果数据', preview) : ''}
+      </details>` : ''}
       ${calls.length ? `<details class="ti-disclosure">
         <summary>查看模型的完整提示词与回复</summary>
         ${callsMarkup(calls, showInjectedContext)}
       </details>` : ''}
-      ${!calls.length && local ? '<p class="ti-muted">本步骤由本地规则/元数据直接判定，未调用大模型。</p>' : ''}`;
+      ${!calls.length && local && step.layer !== 'L5_attribution' ?
+        '<p class="ti-muted">本步骤由本地规则/元数据直接判定，未调用大模型。</p>' : ''}`;
     return `<li class="ti-step ti-layer-${tone}"><article class="ti-step-card">
       <div class="ti-step-heading"><h4><span class="ti-step-number">步骤 ${esc(step.step_index ?? index + 1)}</span> ${esc(name)}</h4>
         ${badge(outcome)}<span>${time(step.latency_ms)}</span>

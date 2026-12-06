@@ -71,10 +71,12 @@
     </div>
   </div>
   <div class="eval-switch" role="group" aria-label="评测类型" hidden>
-    <button type="button" data-eval-view="dev" aria-pressed="true" aria-controls="eval-content">开发集</button>
-    <button type="button" data-eval-view="test" aria-pressed="false" aria-controls="blind-content">测试集（盲测）</button>
+    <button type="button" data-eval-view="dev" aria-pressed="true" aria-controls="eval-content">开发集评测（48 题）</button>
+    <button type="button" data-eval-view="probes" aria-pressed="false" aria-controls="probe-content">归因探针评测（D49–D50）</button>
+    <button type="button" data-eval-view="test" aria-pressed="false" aria-controls="blind-content">外部测试集盲测</button>
   </div>
   <div id="eval-content" class="loading">正在读取评测报告…</div>
+  <div id="probe-content" hidden></div>
   <div id="blind-content" hidden><div class="loading">正在读取盲测摘要…</div></div>
 </section>
 <section id="panel-metadata" role="tabpanel" aria-labelledby="tab-metadata" hidden>
@@ -121,7 +123,8 @@ const pretty = value => typeof value === 'string' ? value : JSON.stringify(value
 const code = value => `<pre><code>${esc(value == null ? '无' : pretty(value))}</code></pre>`;
 const badge = (value, tone='') => `<span class="badge ${tone}">${esc(value)}</span>`;
 const percent = value => typeof value === 'number' && Number.isFinite(value) ? `${(value*100).toFixed(1)}%` : '—';
-let evalVersions, evalVersion = 'v1.0', evalView = 'dev', devEval, blindEval, visibleEvalQuestions = [];
+let evalVersions, evalVersion = 'v1.0', evalView = 'dev', devEval, attributionEval, blindEval;
+let visibleEvalQuestions = [];
 let governanceView = 'metrics', logRequest = 0;
 let visibleLogs = [];
 const inspectorUnavailable = '<p class="muted">执行显微镜暂不可用，请刷新页面后重试。</p>';
@@ -390,18 +393,24 @@ function toggleQuestionDetail(event) {
 }
 
 function selectEvalView(view) {
-  const showSwitch = evalVersion === 'v2.0' && evalVersions['v2.0']?.has_test_eval !== false;
-  evalView = showSwitch && view === 'test' ? 'test' : 'dev';
+  const showSwitch = evalVersion === 'v2.0';
+  evalView = showSwitch && ['test', 'probes'].includes(view) ? view : 'dev';
   evalSwitch.hidden = !showSwitch;
   evalSwitch.querySelectorAll('[data-eval-view]').forEach(button => {
     const active = button.dataset.evalView === evalView;
     button.setAttribute('aria-pressed', String(active));
     $(button.getAttribute('aria-controls')).hidden = !active;
   });
-  $('benchmark-badge').textContent = evalView === 'test' ?
-    `盲测 · ${blindEval?.runs?.length ?? 0} 轮` :
-    devEval.rounds.length || (evalVersion === 'v1.0' && devEval.questions.length) ?
+  const benchmarkBadge = $('benchmark-badge');
+  if (evalView === 'probes') {
+    benchmarkBadge.textContent = `归因探针 · ${attributionEval?.probes?.length ?? 0} 题`;
+    if (!$('probe-content').innerHTML) renderAttributionProbes();
+  } else if (evalView === 'test') {
+    benchmarkBadge.textContent = `盲测 · ${blindEval?.runs?.length ?? 0} 轮`;
+  } else {
+    benchmarkBadge.textContent = devEval.rounds.length || (evalVersion === 'v1.0' && devEval.questions.length) ?
       `开发集 · ${devEval.questions.length} 题` : '开发集 · 暂无跑测';
+  }
 }
 
 function selectEvalVersion(version, view = 'dev') {
@@ -409,6 +418,8 @@ function selectEvalVersion(version, view = 'dev') {
   evalVersionControl.value = evalVersion;
   const entry = evalVersions[evalVersion];
   devEval = normalizeDevelopment(entry?.dev_eval ?? {}, evalVersion);
+  attributionEval = evalVersion === 'v2.0' ? entry?.attribution_eval : null;
+  $('probe-content').innerHTML = '';
   blindEval = evalVersion === 'v2.0' ? entry?.test_eval : null;
   renderEvaluation();
   renderBlindEvaluation();
@@ -419,6 +430,78 @@ evalVersionControl.addEventListener('change', () => selectEvalVersion(evalVersio
 evalSwitch.addEventListener('click', event => {
   const button = event.target.closest('[data-eval-view]');
   if (button) selectEvalView(button.dataset.evalView);
+});
+
+function attributionRunMarkup(run) {
+  if (!run) return '<p class="muted">此题暂无跑测记录。</p>';
+  const inspector = window.traceInspector;
+  const number = value => Number.isFinite(value) ?
+    value.toLocaleString('zh-CN', {maximumFractionDigits: 2}) : '—';
+  return `<h4>最终回答</h4>
+    <div class="result-meta">
+      ${badge(inspector?.layerLabel(run.route_layer) ?? (run.route_layer || '未记录路由'), 'blue')}
+      <span class="muted">耗时 ${number(run.total_latency_ms)} 毫秒 · 模型调用 ${number(run.llm_call_count)} 次 · 总 Token ${number(run.total_tokens)}</span>
+    </div>
+    <p class="probe-answer">${esc(run.answer_text || '未记录回答文本。')}</p>
+    ${inspector?.renderExecutionTrace(run, {
+      showResult: false, showPipeline: true, showCitations: true, showInjectedContext: true
+    }) ?? inspectorUnavailable}`;
+}
+
+function renderAttributionProbes() {
+  const container = $('probe-content');
+  const probes = attributionEval?.probes ?? [];
+  const hasRuns = (attributionEval?.run_labels?.length ?? 0) > 0;
+  const checklist = items => items?.length ?
+    `<ul>${items.map(item => `<li>${esc(item)}</li>`).join('')}</ul>` : '<p class="muted">暂无记录。</p>';
+  container.innerHTML = `<div class="card">
+    <h3>归因探针评测（D49–D50）</h3>
+    <p>独立于常规 48 题开发集，考察确认现象 → 多维交叉下钻 → 漏斗核因 → 纯数据中文结论。对照期望发现要点与禁踩红线，逐题定性验收。</p>
+    ${hasRuns ? '' : '<p class="muted" role="status">暂无归因探针跑测记录。完成跑测后刷新页面即可查看。</p>'}
+  </div>
+  ${probes.map((probe, index) => {
+    const runs = probe.runs ?? {};
+    const labels = Object.keys(runs);
+    const resultId = `probe-run-${index}`;
+    return `<article class="card probe-card">
+      <h3>${esc(probe.id)} · ${esc(probe.question)}</h3>
+      ${probe.intent ? `<p class="muted"><strong>评测意图</strong> ${esc(probe.intent)}</p>` : ''}
+      <div class="probe-layout">
+        <section>
+          ${labels.length ? `<div class="probe-configs" role="group" aria-label="切换跑测配置">
+            ${labels.map((label, i) => `<button type="button" data-probe-config="${i}" data-probe-index="${index}"
+              aria-pressed="${i === 0}" aria-controls="${resultId}">${esc(label)}</button>`).join('')}
+          </div>` : ''}
+          <div id="${resultId}">${attributionRunMarkup(runs[labels[0]])}</div>
+        </section>
+        <section class="probe-reference">
+          <h4>期望发现要点</h4>${checklist(probe.expected_findings)}
+          <div class="probe-warning"><h4>禁踩红线</h4>${checklist(probe.must_not)}</div>
+          <details><summary>标准取数证据 SQL</summary>
+            ${probe.evidence?.length ? probe.evidence.map(item =>
+              `<p>${esc(item.label)}</p>${code(item.sql)}
+              ${item.rows != null ? `<details><summary>参考结果</summary>${code(item.rows)}</details>` : ''}`).join('') :
+              '<p class="muted">暂无标准取数证据。</p>'}
+          </details>
+        </section>
+      </div>
+    </article>`;
+  }).join('')}`;
+  window.traceInspector?.bind(container);
+}
+
+$('probe-content').addEventListener('click', event => {
+  const button = event.target.closest('[data-probe-config]');
+  if (!button || button.getAttribute('aria-pressed') === 'true') return;
+  const probe = attributionEval?.probes?.[Number(button.dataset.probeIndex)];
+  const run = Object.values(probe?.runs ?? {})[Number(button.dataset.probeConfig)];
+  if (!run) return;
+  const group = button.closest('.probe-configs');
+  group.querySelectorAll('[data-probe-config]').forEach(choice =>
+    choice.setAttribute('aria-pressed', String(choice === button)));
+  const result = $(button.getAttribute('aria-controls'));
+  result.innerHTML = attributionRunMarkup(run);
+  window.traceInspector?.bind(result);
 });
 
 function blindNumbers(values, format, acceptsKey) {
