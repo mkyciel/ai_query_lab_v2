@@ -1,5 +1,7 @@
+from html import escape
 from html.parser import HTMLParser
 from pathlib import Path
+import json
 import os
 import shutil
 import subprocess
@@ -598,6 +600,75 @@ const versioned = {
         for action in ("edit-class", "edit-field", "create-relation", "edit-relation", "delete-relation",
                        "create-rule", "toggle-rule", "edit-rule", "delete-rule", "preview-rule"):
             self.assertIn(f'="{action}"', self.js)
+
+    @unittest.skipUnless(JSC.is_file(), "JavaScriptCore CLI unavailable")
+    def test_guardrails_view_renders_three_business_cards(self):
+        result = subprocess.run([str(JSC), "-e", """
+const guardrails = JSON.parse(read('data/platform/guardrails/guardrail_rules.json'));
+const metricCatalog = JSON.parse(read('data/platform/metrics/metric_catalog_v2.json'));
+const mappings = JSON.parse(read('data/platform/ontology/obda_mappings_v2.json'));
+const root = {hidden: true, addEventListener() {}};
+const dialog = {addEventListener() {}};
+globalThis.document = {getElementById: id => id === 'v2-governance' ? root : dialog};
+globalThis.window = {};
+globalThis.fetch = async () => ({
+  ok: true,
+  json: async () => ({
+    v2_guardrails: guardrails, metric_catalog: metricCatalog,
+    business_period: metricCatalog.business_period, ontology_graph: {domains: mappings.domains}
+  })
+});
+load('src/web/v2_governance.js');
+window.v2Governance.open('guardrails').then(() => print(root.innerHTML));
+"""], cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        html = result.stdout
+        config = json.loads((ROOT / "data/platform/guardrails/guardrail_rules.json").read_text(encoding="utf-8"))
+        catalog = json.loads((ROOT / config["clarification_policy"]["conflict_group_source"]).read_text(encoding="utf-8"))
+        card_ids = [attrs["aria-labelledby"] for tag, attrs in LabMarkup(html).elements if tag == "section"
+                    and "gov-guardrail-card" in attrs.get("class", "").split()]
+        self.assertEqual(card_ids, ["gov-guardrail-hard", "gov-guardrail-routing", "gov-guardrail-clarification"])
+        self.assertIn(config["architecture_summary"], html)
+        hard, routing, clarification = [html.split(f'aria-labelledby="{card_id}">', 1)[1].split("</section>", 1)[0]
+                                        for card_id in card_ids]
+        with self.subTest(card="零 Token 硬底线"):
+            for label in ("零 Token 硬底线", "历史别名", "只读 SQL 防火墙红线", "SQLite 只读连接和授权器",
+                          "UPDATE", "DELETE", "DROP", "INSERT",
+                          *config["sensitive_columns"], *config["sensitive_column_aliases"]):
+                self.assertIn(label, hard)
+
+        with self.subTest(card="语义意图路由判定准则"):
+            main, fallback = routing.split("<details ", 1)
+            for label in ("语义意图路由判定准则", "规则名称", "生效方式", "拦截什么", "明确放行什么", "拒答话术"):
+                self.assertIn(label, main)
+            self.assertEqual(main.count("<tr>"), 1 + len(config["security_rules"]))
+            for rule in config["security_rules"]:
+                for key in ("name", "execution_mode", "hard_boundary_summary", "block_scope", "allow_scope"):
+                    self.assertIn(escape(rule[key]), main)
+                for key in ("patterns", "external_domain_patterns", "relative_period_patterns",
+                            "planned_patterns", "actual_patterns"):
+                    for pattern in rule.get(key, []):
+                        self.assertNotIn(escape(pattern), main)
+                        self.assertIn(escape(pattern), fallback)
+                for pattern in rule.get("hard_patterns", []):
+                    self.assertNotIn(escape(pattern), fallback)
+            self.assertIn("模拟借贷数据的统计周期为 2025-01 至 2026-12", main)
+            self.assertNotIn("{domains}", main)
+            self.assertEqual([attrs for tag, attrs in LabMarkup(routing).elements if tag == "details"],
+                             [{"class": "gov-guardrail-fallback"}])
+            self.assertIn("<summary>查看离线降级兜底配置（仅无模型或接口异常时生效，正常在线不走正则）</summary>",
+                          fallback)
+
+        with self.subTest(card="元数据驱动澄清策略"):
+            for label in ("元数据驱动澄清策略", f"冲突口径组（{len(catalog['conflict_groups'])}）",
+                          *catalog["conflict_groups"].values(),
+                          "默认口径直出清单", "平均授信额度", "授信件均",
+                          "时间角色澄清来源", "obda_mappings_v2.json", "as_of",
+                          catalog["business_period"]["as_of"]):
+                self.assertIn(escape(label), clarification)
+            for metric in catalog["metrics"]:
+                if metric["conflict_group"]:
+                    self.assertIn(escape(f"{metric['name']} · {metric['department_owner']}"), clarification)
 
     @unittest.skipUnless(JSC.is_file(), "JavaScriptCore CLI unavailable")
     def test_javascriptcore_syntax(self):
