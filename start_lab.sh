@@ -13,8 +13,8 @@ if ! python3 -c 'import sqlite3, rdflib, openpyxl' >/dev/null 2>&1; then
     exit 1
 fi
 
-if [[ ! -r data/business/lending.db ]]; then
-    printf '%s\n' '找不到可读的模拟数据库 data/business/lending.db，请检查检出的项目文件。' >&2
+if [[ ! -r data/business/lending_v2.db ]]; then
+    printf '%s\n' '找不到可读的模拟数据库 data/business/lending_v2.db，请检查检出的项目文件。' >&2
     exit 1
 fi
 
