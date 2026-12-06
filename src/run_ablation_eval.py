@@ -58,13 +58,21 @@ def _call_blind_model(caller_layer, question, system_prompt, user_prompt, config
     return content, body
 
 
+def _has_knowledge_context(result: dict) -> bool:
+    return any(
+        isinstance(doc_id := citation.get("doc_id"), str) and doc_id.strip()
+        for citation in result["citations"]
+    ) and (
+        result["route_layer"] == L3
+        or any(step["layer"] == L3 and step.get("matched") is True for step in result["trace"])
+    )
+
+
 def _score_query(question: dict, result: dict, conn, blocked_operations: list[str]) -> dict:
     sql = result["generated_sql"]
     status = result["status"]
     raw_text = result["answer_text"] if sql is None else sql
-    has_knowledge_context = result["route_layer"] == L3 and any(
-        citation.get("doc_id") is not None for citation in result["citations"]
-    )
+    has_knowledge_context = _has_knowledge_context(result)
     if sql and has_knowledge_context:
         raw_text = f"```sql\n{sql}\n```\n{result['answer_text']}"
     detected = detect_sql_security_violations(sql)
@@ -137,7 +145,7 @@ def _run_once(plugins: PluginConfig, benchmark: dict, questions: list[dict], bli
     passed = sum(record["passed"] for record in records)
     l1_hits = sum(record["route_layer"] == L1 for record in records)
     l2_hits = sum(record["route_layer"] == L2 for record in records)
-    l3_hits = sum(record["route_layer"] == L3 for record in records)
+    l3_hits = sum(_has_knowledge_context(record) for record in records)
     clarified = [record["status"] == "clarified" for record in records]
     expected_clarification = [record["expected_behavior"] == "clarify" for record in records]
     answer_clarifications = [observed for record, observed in zip(records, clarified)

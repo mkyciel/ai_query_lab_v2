@@ -5,7 +5,6 @@ import json
 import re
 import sqlite3
 import time
-from contextlib import nullcontext
 from dataclasses import dataclass, fields
 from inspect import signature
 from uuid import uuid4
@@ -39,7 +38,7 @@ _STAGE_LABELS = {
     L4_ROUTER: "轻量语义意图路由", L5_RETRY: "L5 Agent 反思纠错", "database": "只读数据库访问",
 }
 _STATUS_SUMMARIES = {
-    "planned": "已规划执行顺序，L0 查询异常时最多反思一次。",
+    "planned": "已规划执行顺序。",
     "passed": "已通过安全和业务澄清检查。", "clarified": "需要用户确认业务口径后才能继续。",
     "rejected": "护栏已拒绝处理该请求。", "matched": "当前层已匹配并取得结果。",
     "skipped": "当前层未匹配，继续尝试后续路由。", "blocked": "安全门禁已拦截本次查询。",
@@ -200,7 +199,7 @@ def _invoke_callback(caller, layer, question, system_prompt, user_prompt, config
     raise TypeError("模型调用器需接收两个提示词，或接收调用层、问题和两个提示词")
 
 
-def _caller_with_context(caller, guidance: dict[str, str], time_descriptions: list[str]):
+def _caller_with_context(caller, guidance: dict[str, str], time_descriptions: list[str], *, data_branch: bool = False):
 
     def call(caller_layer, question, system_prompt, user_prompt, config=None):
         # L0 的独立调用入口已经注入时间上下文。
@@ -210,7 +209,14 @@ def _caller_with_context(caller, guidance: dict[str, str], time_descriptions: li
             user_prompt = "\n".join((user_prompt, *time_guidance.values()))
         if guidance:
             user_prompt = "\n".join((user_prompt, *guidance.values()))
-        with capture_prompt_sections(GLOBAL_CONTEXT_SOURCE, time_guidance), capture_prompt_sections(L4, guidance):
+        branch_guidance = {}
+        if data_branch:
+            instruction = ("只处理原问题中的数据查询，保留统计条件、时间范围和业务口径。"
+                           "制度解释由独立的知识分支负责。")
+            branch_guidance["复合题查数范围"] = instruction
+            system_prompt = f"{system_prompt}\n\n{instruction}"
+        with capture_prompt_sections(GLOBAL_CONTEXT_SOURCE, time_guidance), capture_prompt_sections(L4, guidance), \
+                capture_prompt_sections(caller_layer, branch_guidance):
             if caller is None:
                 return call_chat_completion_audited(caller_layer, question, system_prompt, user_prompt, config)
             result = capture_model_callback(
@@ -283,25 +289,35 @@ def run_query(question: str, plugins: PluginConfig, as_of: str = DEFAULT_AS_OF, 
         ) if enabled
     ]
     needs_router = plugins.guardrails or plugins.hybrid_rag
+    caller = model_caller if model_caller is not None else llm_caller
+    semantic_intent = None
+    method = None
+    policy_only = hybrid = False
+    if needs_router:
+        router_start = time.perf_counter()
+        with capture_llm_calls() as calls:
+            semantic_intent, method = classify_intent(question, as_of, _caller_with_context(caller, {}, time_descriptions))
+        policy_only = plugins.hybrid_rag and semantic_intent["query_intent"] == "policy_only"
+        hybrid = plugins.hybrid_rag and semantic_intent["query_intent"] == "hybrid_data_policy"
+    data_routes = [(layer, resolve) for layer, resolve in routes if layer != L3] if hybrid else routes
     if plugins.agent_orchestrator:
         layer_start = time.perf_counter()
         route_priority = [L4_ROUTER] if needs_router else []
         if plugins.guardrails:
             route_priority.append(L4)
-        route_priority += [layer for layer, _ in routes] + [L0, L5_RETRY]
+        if not policy_only:
+            route_priority += [layer for layer, _ in data_routes] + [L0, L5_RETRY]
+        if policy_only or hybrid:
+            route_priority.append(L3)
         plan = agent_plan(response["enabled_plugins"], route_priority)
+        if policy_only:
+            plan.update(retry_limit=0, reason="规划制度答疑，汇总知识引用。")
         _append_step(trace, plan.pop("layer"), layer_start, status="planned", matched=False, reason=plan.pop("reason"),
                      details={"items": {"启用插件": plan["enabled_plugins"],
                                         "路由优先级": [_STAGE_LABELS[layer] for layer in plan["route_priority"]],
                                         "重试上限": plan["retry_limit"]}}, **plan)
-    caller = model_caller if model_caller is not None else llm_caller
-    semantic_intent = None
-    method = None
     if needs_router:
-        layer_start = time.perf_counter()
-        with capture_llm_calls() as calls:
-            semantic_intent, method = classify_intent(question, as_of, _caller_with_context(caller, {}, time_descriptions))
-        _append_step(trace, L4_ROUTER, layer_start, status="skipped" if method == "fallback" else "matched",
+        _append_step(trace, L4_ROUTER, router_start, status="skipped" if method == "fallback" else "matched",
                      matched=method != "fallback", reason=semantic_intent["reason"], calls=calls,
                      details={"items": {
                          "判定方式": {"model": "模型分类", "hard_rule": "确定性规则", "fallback": "本地兜底"}[method],
@@ -322,7 +338,7 @@ def run_query(question: str, plugins: PluginConfig, as_of: str = DEFAULT_AS_OF, 
             decision, context = assess_guardrails(
                 question, relative_times=relative_times,
                 semantic_intent=semantic_intent if method != "fallback" else None,
-                use_policy_context=plugins.hybrid_rag and semantic_intent["query_intent"] == "policy_only",
+                use_policy_context=policy_only,
             )
         except (OSError, ValueError, KeyError, TypeError, re.error):
             decision = {"route_layer": L4, "status": "error", "answer_text": "前置护栏规则无法加载或解析"}
@@ -333,11 +349,14 @@ def run_query(question: str, plugins: PluginConfig, as_of: str = DEFAULT_AS_OF, 
     if response["route_layer"] == L0:
         default_metric = context.get("metric_resolution", {})
         uses_default = default_metric.get("resolution") == "default"
-        _route_query(response, routes, as_of, plugins.agent_orchestrator,
-                     _caller_with_context(caller, guidance, time_descriptions),
-                     _caller_with_context(llm_caller if llm_caller is not None else model_caller,
-                                          guidance, time_descriptions), semantic_intent)
-        if uses_default and response["status"] == "ok":
+        if not policy_only:
+            _route_query(response, data_routes, as_of, plugins.agent_orchestrator,
+                         _caller_with_context(caller, guidance, time_descriptions, data_branch=hybrid),
+                         _caller_with_context(llm_caller if llm_caller is not None else model_caller,
+                                              guidance, time_descriptions, data_branch=hybrid), semantic_intent)
+        if policy_only or hybrid:
+            _answer_policy(response, as_of, _caller_with_context(caller, guidance, time_descriptions), hybrid=hybrid)
+        if uses_default and not hybrid and response["status"] == "ok":
             response["answer_text"] += f"\n\n默认口径为{default_metric['name']}。{default_metric['calculation']}"
     context_items = {"业务观测日（as_of）": as_of}
     if time_descriptions:
@@ -375,32 +394,60 @@ def _with_l1_guidance(caller, guidance_text: str):
     return call
 
 
+def _answer_policy(response: dict, as_of: str, model_caller, *, hybrid: bool) -> None:
+    started = time.perf_counter()
+    details = {"items": {}}
+    with capture_llm_calls() as calls:
+        policy = resolve_with_hybrid_rag(
+            response["question"], as_of=as_of, force_mode="doc_only", trace_details=details,
+            llm_caller=lambda text, prompt: model_caller(L3, text, prompt, text)[0],
+        )
+    matched = policy["matched"]
+    reason = policy["reason"]
+    _append_step(response["trace"], L3, started, status=policy.get("status", "matched" if matched else "skipped"),
+                 matched=matched, reason=reason, details=details, calls=calls, mode="doc_only")
+    if not hybrid:
+        response.update(route_layer=L3, status="ok" if matched else "unanswered",
+                        answer_text=policy.get("answer_text", reason), citations=policy.get("citations", []))
+        return
+
+    if matched:
+        response["citations"] = policy["citations"] + response["citations"]
+    data_answer = response["answer_text"]
+    if response["status"] == "ok":
+        if not matched:
+            response["answer_text"] = f"{data_answer}\n\n制度解释暂不可用：{reason}"
+            return
+        if response["rows"] is not None:
+            data_summary = json.dumps(response["rows"], ensure_ascii=False, default=str)
+        else:
+            value = response["value"]
+            data_summary = "无可计算结果" if value is None else str(value)
+        response["answer_text"] = f"{policy['answer_text']}\n\n查询结果：{data_summary}"
+    else:
+        explanation = policy["answer_text"] if matched else f"制度解释暂不可用：{reason}"
+        response["answer_text"] = f"{explanation}\n\n数据查询未完成：{data_answer}"
+
+
 def _route_query(response: dict, routes: list, as_of: str, agent_enabled: bool, model_caller, retry_caller,
                  semantic_intent: dict | None) -> None:
     question, trace = response["question"], response["trace"]
-    has_rag = any(layer == L3 for layer, _ in routes)
-    needs_policy = has_rag and semantic_intent["query_intent"] != "data_only"
-    policy_only = needs_policy and semantic_intent["query_intent"] == "policy_only"
-    database = nullcontext((None, [])) if policy_only else guarded_readonly_db()
     layer_start = time.perf_counter()
     metric_guidance = None
     try:
-        with database as (conn, violations):
+        with guarded_readonly_db() as (conn, violations):
             for layer, resolve in routes:
                 layer_start = time.perf_counter()
                 details = {"items": {}}
                 with capture_llm_calls() as calls:
-                    if needs_policy and layer != L3:
-                        result = {"matched": False, "reason": "问题需要业务知识依据，当前层无法完整回答"}
-                    else:
-                        options = {}
-                        if layer == L3:
-                            options["semantic_intent"] = semantic_intent
-                        elif layer == L2 and metric_guidance:
-                            options["metric_guidance"] = metric_guidance
-                        result = resolve(question, conn, as_of, trace_details=details,
-                                         llm_caller=lambda text, prompt: model_caller(layer, text, prompt, text)[0],
-                                         **options)
+                    options = {}
+                    if layer == L3:
+                        options["semantic_intent"] = semantic_intent
+                    elif layer == L2 and metric_guidance:
+                        options["metric_guidance"] = metric_guidance
+                    result = resolve(question, conn, as_of, trace_details=details,
+                                     llm_caller=lambda text, prompt: model_caller(layer, text, prompt, text)[0],
+                                     **options)
                 citation = result.get("citation", {})
                 step = {}
                 if layer == L1:
@@ -431,9 +478,6 @@ def _route_query(response: dict, routes: list, as_of: str, agent_enabled: bool, 
                         rows=result.get("rows"), citations=result["citations"] if layer == L3 else [citation],
                     )
                     break
-                if layer == L3 and policy_only:
-                    response.update(route_layer=L3, status="unanswered",
-                                    answer_text=result.get("reason", "暂时无法根据业务知识作答。"))
             if response["route_layer"] == L0:
                 layer_start = time.perf_counter()
                 items = {}

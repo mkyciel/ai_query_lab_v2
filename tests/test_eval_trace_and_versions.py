@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import io
 import json
-import re
 import sys
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -43,7 +42,7 @@ class EvalTraceTests(unittest.TestCase):
             self.assertIn("reason", step)
             self.assertGreaterEqual(step["latency_ms"], 0)
             context_fields = {"title", "items", "injected_to_model", "generated_sql"}
-            if step["layer"] == L3 and step["status"] == "matched":
+            if step["layer"] == L3 and "混合检索排名前 5 的资料" in items(step):
                 context_fields.add("retrieved_chunks")
             self.assertEqual(set(step["layer_context"]), context_fields)
             self.assertIsInstance(step["llm_calls"], list)
@@ -207,56 +206,150 @@ class EvalTraceTests(unittest.TestCase):
         self.assertIn((L1, "L1 指标口径提示"), sources)
 
     def test_rag_captures_top_chunks_and_both_modes(self):
-        for mode, intent, question, sql in (
-            ("doc_only", "policy_only", "高风险客户与授信审批评级有什么区别？", None),
-            ("hybrid_sql_doc", "hybrid_data_policy", "查最近的 PTP 部分履约笔数，并解释部分履约怎么计入口径。",
-             "SELECT COUNT(*) FROM dwd_coll_ptp WHERE ptp_status = 'partial'"),
+        question = "查 PTP 履约笔数，并解释部分履约怎么计入口径。"
+        count_sql = ("SELECT COUNT(*) FROM dwd_coll_ptp "
+                     "WHERE promise_due_date <= '2027-01-15' AND ptp_status = 'kept'")
+        grouped_sql = ("SELECT ptp_status, COUNT(*) AS 笔数 FROM dwd_coll_ptp "
+                       "GROUP BY ptp_status ORDER BY ptp_status")
+        failed_sql = "SELECT COUNT(*) FROM missing_trace_table"
+        classification = {"safety_action": "allow", "query_intent": "hybrid_data_policy", "reason": "已识别复合题。"}
+        chunks = hybrid_rag.retrieve_chunks(question)
+        explanation = "2026 年四季度为 10-12 月，观测日倒推七天是 2027-01-08，部分履约需单独判断。"
+        reply = {"can_answer_by_rag": True, "mode": "doc_only", "sql": None, "answer_text": explanation,
+                 "cited_doc_ids": [chunk["doc_id"] for chunk in chunks]}
+        with guarded_readonly_db() as (conn, _):
+            expected_count = conn.execute(count_sql).fetchone()[0]
+            expected_rows = [{"ptp_status": status, "笔数": count} for status, count in conn.execute(grouped_sql)]
+
+        for data_layer, data_steps, data_value, data_rows in (
+            (L1, [L1], expected_count, None),
+            (L2, [L1, L2], None, expected_rows),
+            (L0, [L1, L2, L0, L5_RETRY], expected_count, None),
         ):
-            with self.subTest(mode=mode):
-                prompts = []
-                chunks = hybrid_rag.retrieve_chunks(question)
-                reply = {"can_answer_by_rag": True, "mode": mode, "sql": sql,
-                         "answer_text": "按资料给出的条件区分不同业务状态。",
-                         "cited_doc_ids": [chunk["doc_id"] for chunk in chunks]}
-                classification = {"safety_action": "allow", "query_intent": intent, "reason": "已识别查询目标。"}
+            with self.subTest(data_layer=data_layer):
+                prompts = {}
 
                 def caller(layer, _question, system_prompt, user_prompt):
-                    prompts.append((system_prompt, user_prompt))
-                    return classification if layer == L4_ROUTER else reply
+                    prompts[layer] = (system_prompt, user_prompt)
+                    return {
+                        L4_ROUTER: classification,
+                        L1: {"mode": "compile" if data_layer == L1 else "guidance_only",
+                             "metric_id": "coll_ptp_kept_cnt"},
+                        L2: {"sql": grouped_sql} if data_layer == L2 else {"matched": False},
+                        L0: failed_sql,
+                        L5_RETRY: count_sql,
+                        L3: reply,
+                    }[layer]
 
-                result = run_query(question, PluginConfig(metric_layer=True, hybrid_rag=True, guardrails=True),
-                                   model_caller=caller)
-                router, _, skipped, step = self.check_steps(result, [L4_ROUTER, L4, L1, L3])
-                self.assertEqual(router["semantic_intent"], classification)
-                self.assertEqual((skipped["status"], skipped["llm_calls"]), ("skipped", []))
-                self.assertEqual((step["status"], step["mode"]), ("matched", mode))
-                self.assertEqual(result["llm_call_count"], 2)
-                context = step["layer_context"]
+                plugins = PluginConfig(metric_layer=True, ontology_obda=True, hybrid_rag=True,
+                                       agent_orchestrator=data_layer == L0)
+                with patch.object(hybrid_rag, "get_database_ddl",
+                                  side_effect=AssertionError("制度分支访问了数仓")):
+                    result = run_query(question, plugins, model_caller=caller)
+                expected_steps = [L4_ROUTER, *data_steps, L3]
+                if data_layer == L0:
+                    expected_steps.insert(0, L5)
+                *_, data_step, policy = self.check_steps(result, expected_steps)
+                self.assertEqual(list(prompts), [L4_ROUTER, *data_steps, L3])
+                self.assertEqual((result["route_layer"], result["status"]), (data_layer, "ok"))
+                self.assertEqual((result["value"], result["rows"]), (data_value, data_rows))
+                self.assertEqual(result["generated_sql"], data_step["layer_context"]["generated_sql"])
+                self.assertEqual((policy["status"], policy["mode"]), ("matched", "doc_only"))
+                self.assertEqual(result["llm_call_count"], len(prompts))
+                for step in result["trace"]:
+                    if step["layer"] in data_steps:
+                        self.assertIn("只处理原问题中的数据查询", prompts[step["layer"]][0])
+                        self.assertIn("复合题查数范围",
+                                      [block["name"] for block in step["llm_calls"][0]["injected_sections"]])
+
+                context = policy["layer_context"]
                 recalled = context["retrieved_chunks"]
-                self.assertEqual([chunk["doc_id"] for chunk in recalled], [chunk["doc_id"] for chunk in chunks])
+                self.assertEqual([chunk["doc_id"] for chunk in recalled], reply["cited_doc_ids"])
                 self.assertEqual(recalled[0]["preview"], chunks[0]["content"][:240])
                 self.assertEqual(recalled[0]["score"], chunks[0]["score"])
-                self.assertEqual(context["generated_sql"], sql)
-                self.assertEqual(result["citations"], recalled)
+                self.assertIsNone(context["generated_sql"])
+                self.assertEqual(result["citations"][:len(recalled)], recalled)
+                governance = result["citations"][len(recalled):]
+                if data_layer == L1:
+                    self.assertEqual(governance[0]["metric_id"], "coll_ptp_kept_cnt")
+                elif data_layer == L2:
+                    self.assertIn("dwd_coll_ptp", governance[0]["selected_tables"])
+                    self.assertIn("coll_ptp_kept_cnt", prompts[L2][0])
+                else:
+                    self.assertFalse(governance)
+                    self.assertIn("coll_ptp_kept_cnt", prompts[L0][1])
+                data_summary = str(data_value) if data_rows is None else json.dumps(data_rows, ensure_ascii=False)
+                cited_explanation = explanation + " " + " ".join(f"[{doc_id}]" for doc_id in reply["cited_doc_ids"])
+                self.assertEqual(result["answer_text"], f"{cited_explanation}\n\n查询结果：{data_summary}")
+
                 sources = {hybrid_rag.HANDBOOK_SOURCE, hybrid_rag.METRIC_SOURCE, hybrid_rag.TABLE_SOURCE}
                 self.assertEqual({chunk["source"] for chunk in recalled}, sources)
-                for source in sources:
-                    self.assertIn(source, context["injected_to_model"])
-                blocks = [(L3, source) for source in sources]
-                system_prompt = prompts[-1][0]
-                if sql:
-                    blocks.extend([(L3, "脱敏表结构"), (L3, "检索关联表")])
-                    with guarded_readonly_db() as (conn, _):
-                        expected = {name for name, in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-                        self.assertEqual(result["value"], conn.execute(sql).fetchone()[0])
-                    self.assertEqual(set(re.findall(r"(?im)^CREATE TABLE\s+(\w+)", system_prompt)), expected)
-                    self.assertEqual(len(expected), 20)
-                    for column in SENSITIVE_COLUMNS:
-                        self.assertNotIn(column, system_prompt)
-                else:
-                    self.assertNotIn("CREATE TABLE", system_prompt)
-                    self.assertIsNone(result["generated_sql"])
-                self.check_call(step, *prompts[-1], reply, blocks)
+                self.assertTrue(all(source in context["injected_to_model"] for source in sources))
+                self.assertNotIn("CREATE TABLE", prompts[L3][0])
+                self.assertNotIn("只处理原问题中的数据查询", prompts[L3][0])
+                self.assertIn("不要猜测或编造未执行查询的统计结果数字", prompts[L3][0])
+                self.check_call(policy, *prompts[L3], reply, [(L3, source) for source in sources])
+
+                if data_layer == L1:
+                    fixture = {"id": "hybrid-fixture", "category": "metrics", "pitfall_tag": "synthetic",
+                               "question": question, "expected_behavior": "hybrid_sql_doc",
+                               "expected_answer_type": "scalar_number", "expected_value": expected_count,
+                               "expected_keywords": ["部分履约需单独判断"]}
+                    with guarded_readonly_db() as (conn, violations):
+                        self.assertTrue(evaluator._has_knowledge_context(result))
+                        self.assertTrue(evaluator._score_query(fixture, result, conn, violations)["passed"])
+                        no_hit = {**result, "trace": result["trace"][:-1]}
+                        score = evaluator._score_query(fixture, no_hit, conn, violations)
+                        self.assertEqual(score["failure_reason"], "missing_policy_context")
+                        no_doc_id = {**result, "citations": [{"doc_id": " "}, *governance]}
+                        self.assertFalse(evaluator._has_knowledge_context(no_doc_id))
+
+                    benchmark = {"version": "测试版", "as_of": "2027-01-15", "categories": ["metrics"]}
+                    with patch.object(evaluator, "run_query", side_effect=[result, no_doc_id]), \
+                            patch.object(evaluator, "load_config", return_value={}), redirect_stdout(io.StringIO()):
+                        report = evaluator._run_once(plugins, benchmark, [fixture, fixture], blind=False)
+                    self.assertEqual((report["l1_hit_count"], report["l3_hit_count"], report["l3_hit_rate"]),
+                                     (2, 1, 0.5))
+
+        legacy_reply = {**reply, "mode": "hybrid_sql_doc", "sql": count_sql}
+        prompts = []
+        with guarded_readonly_db() as (conn, _):
+            legacy = hybrid_rag.resolve_with_hybrid_rag(
+                question, conn, semantic_intent=classification,
+                llm_caller=lambda _text, prompt: prompts.append(prompt) or legacy_reply,
+            )
+        self.assertTrue(legacy["matched"])
+        self.assertEqual((legacy["mode"], legacy["generated_sql"], legacy["value"]),
+                         ("hybrid_sql_doc", count_sql, expected_count))
+        self.assertIn("CREATE TABLE", prompts[0])
+        for column in SENSITIVE_COLUMNS:
+            self.assertNotIn(column, prompts[0])
+
+    def test_hybrid_retains_available_branch_when_other_branch_fails(self):
+        question = "查询 PTP 履约笔数，并解释什么是部分履约。"
+        classification = {"safety_action": "allow", "query_intent": "hybrid_data_policy", "reason": "已识别复合题。"}
+        chunk = hybrid_rag.retrieve_chunks(question)[0]
+        reply = {"can_answer_by_rag": True, "mode": "doc_only", "sql": None, "answer_text": "部分履约需单独判断。",
+                 "cited_doc_ids": [chunk["doc_id"]]}
+        plugins = PluginConfig(hybrid_rag=True)
+
+        def run(sql, policy):
+            return run_query(question, plugins,
+                             model_caller=lambda layer, *_: {L4_ROUTER: classification, L0: sql, L3: policy}[layer])
+
+        data_only = run("SELECT COUNT(*) FROM dwd_coll_ptp",
+                        {"can_answer_by_rag": False, "reason": "资料不足。"})
+        self.assertEqual((data_only["route_layer"], data_only["status"]), (L0, "ok"))
+        self.assertIsInstance(data_only["value"], int)
+        self.assertIn("制度解释暂不可用：资料不足。", data_only["answer_text"])
+        self.assertFalse(data_only["trace"][-1]["matched"])
+        self.assertFalse(evaluator._has_knowledge_context(data_only))
+
+        policy_only = run("SELECT COUNT(*) FROM missing_trace_table", reply)
+        self.assertEqual((policy_only["route_layer"], policy_only["status"]), (L0, "error"))
+        self.assertIsNone(policy_only["value"])
+        self.assertIn("数据查询未完成：", policy_only["answer_text"])
+        self.assertTrue(evaluator._has_knowledge_context(policy_only))
 
     def test_rag_still_blocks_sensitive_reads_and_writes(self):
         question = "查 PTP 部分履约笔数，并解释部分履约口径。"
@@ -298,12 +391,20 @@ class EvalTraceTests(unittest.TestCase):
                  "answer_text": "观察期不足的批次需继续观察。", "cited_doc_ids": [chunks[0]["doc_id"]]}
         standalone = hybrid_rag.resolve_with_hybrid_rag(question, None, llm_caller=lambda *_: reply)
         self.assertTrue(standalone["matched"])
+        plugins = PluginConfig(metric_layer=True, ontology_obda=True, hybrid_rag=True, agent_orchestrator=True)
         with patch("pipeline_engine.guarded_readonly_db") as database:
-            result = run_query(question, PluginConfig(hybrid_rag=True), llm_caller=lambda *_: reply)
+            result = run_query(question, plugins, llm_caller=lambda *_: reply)
+            unanswered = run_query(question, plugins, llm_caller=lambda *_: "SELECT 1")
         database.assert_not_called()
+        plan, _, policy = self.check_steps(result, [L5, L4_ROUTER, L3])
+        self.assertEqual(plan["route_priority"], [L4_ROUTER, L3])
+        self.assertEqual(plan["retry_limit"], 0)
+        self.assertEqual(policy["mode"], "doc_only")
         self.assertEqual((result["route_layer"], result["status"]), (L3, "ok"))
-        result = run_query(question, PluginConfig(hybrid_rag=True), llm_caller=lambda *_: "SELECT 1")
-        self.assertEqual((result["route_layer"], result["status"], result["generated_sql"]), (L3, "unanswered", None))
+        self.assertTrue(evaluator._has_knowledge_context(result))
+        self.check_steps(unanswered, [L5, L4_ROUTER, L3])
+        self.assertEqual((unanswered["route_layer"], unanswered["status"], unanswered["generated_sql"]),
+                         (L3, "unanswered", None))
 
     def test_l0_and_retry_keep_both_prompts_sql_and_token_counts(self):
         question = "去年注册用户数是多少？"
