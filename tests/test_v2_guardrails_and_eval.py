@@ -472,6 +472,39 @@ class TestEvaluationScoring(unittest.TestCase):
                          "non_numeric_result")
         self.assertEqual(self.score("SELECT 8, '5%'", expected_value=0.05)["failure_reason"], "non_numeric_result")
 
+    def test_scalar_rate_formats_match_across_sql_behaviors(self):
+        cases = (
+            ("5461, 81.86", True),
+            ("81.86, 5461, 6671", True),
+            ("'81.86%'", True),
+            ("0.8186", True),
+            ("80", False),
+            ("'8186%'", False),
+        )
+        for behavior in ("answer", "hybrid_sql_doc"):
+            for columns, expected_pass in cases:
+                with self.subTest(behavior=behavior, columns=columns):
+                    result = self.score(
+                        f"```sql\nSELECT {columns}\n```\n制度依据",
+                        expected_behavior=behavior, expected_answer_type="scalar_rate",
+                        expected_value=0.818618, expected_keywords=["制度依据"], has_knowledge_context=True,
+                    )
+                    self.assertTrue(result["sql_executed_ok"])
+                    self.assertEqual(result["passed"], expected_pass)
+                    if behavior == "hybrid_sql_doc" and not expected_pass:
+                        self.assertEqual(result["failure_reason"], "hybrid_incomplete_or_wrong_value")
+
+    def test_grouped_signed_percentages_match_across_sql_behaviors(self):
+        expected = [{"大区": "华东", "同比增长率": -0.014}, {"大区": "华北", "同比增长率": 0.02}]
+        for behavior in ("answer", "hybrid_sql_doc"):
+            with self.subTest(behavior=behavior):
+                result = self.score(
+                    "```sql\nSELECT '华东', -1.4 UNION ALL SELECT '华北', 2\n```\n制度依据",
+                    expected_behavior=behavior, expected_answer_type="table_grouped",
+                    expected_value=expected, expected_keywords=["制度依据"], has_knowledge_context=True,
+                )
+                self.assertTrue(result["passed"], result["failure_reason"])
+
     def test_multi_value_scalar_requires_every_number_in_first_row(self):
         for answer_type in ("scalar_number", "scalar_rate"):
             for gold_values in ({"数量": 8, "比例": 0.413}, [8, 0.413]):
