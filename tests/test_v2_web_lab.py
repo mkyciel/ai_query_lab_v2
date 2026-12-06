@@ -5,7 +5,10 @@ import json
 import os
 import shutil
 import subprocess
+import sys
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import Mock, patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -63,12 +66,70 @@ class V2WebLabTests(unittest.TestCase):
 
     def test_eval_views_keep_development_details_and_limit_blind_metrics(self):
         views = self.markup.select("data-eval-view")
-        self.assertEqual([item["data-eval-view"] for item in views], ["dev", "test"])
-        self.assertNotIn("hidden", self.by_id[views[0]["aria-controls"]])
-        self.assertIn("hidden", self.by_id[views[1]["aria-controls"]])
+        self.assertEqual([(item["data-eval-view"], item["aria-controls"]) for item in views],
+                         [("dev", "eval-content"), ("probes", "probe-content"), ("test", "blind-content")])
+        for index, view in enumerate(views):
+            self.assertEqual("hidden" in self.by_id[view["aria-controls"]], index != 0)
         self.assertIn(("select", self.by_id["eval-version-select"]), self.markup.elements)
         self.assertIn(("link", {"rel": "stylesheet", "href": "/trace_inspector.css"}), self.markup.elements)
         self.assertIn(("script", {"defer": None, "src": "/trace_inspector.js"}), self.markup.elements)
+
+    def test_eval_overview_endpoint_isolates_and_merges_attribution_reports(self):
+        with patch.object(sys, "path", [str(ROOT / "src"), *sys.path]):
+            import app
+
+        def overview():
+            handler = app.Handler.__new__(app.Handler)
+            handler.path = "/api/lab/eval-overview"
+            handler.send_json = Mock()
+            handler.do_GET()
+            handler.send_json.assert_called_once()
+            payload, *status = handler.send_json.call_args.args
+            self.assertEqual(status, [])
+            return payload
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            runs = root / "runs"
+            runs.mkdir()
+
+            def write(path, data):
+                path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+            shutil.copyfile(app.EVAL_DIR / "dev_benchmark_seed.json", root / "dev_benchmark_seed.json")
+            probe = {"id": "样例探针", "question": "登记问题", "intent": "探索意图",
+                     "expected_findings": ["期望发现"], "must_not": ["限制"],
+                     "evidence": [{"label": "参考取数", "sql": "SELECT 1", "rows": [[1]]}]}
+            write(root / "dev_attribution_probes_v2.json", {"version": "定义版本", "as_of": "2027-01-15",
+                                                         "probes": [probe]})
+            first = {"status": "ok", "answer_text": "初次回答"}
+            latest = {"status": "ok", "answer_text": "重跑回答", "rows": [[2]], "trace": []}
+            other = {"status": "ok", "answer_text": "另一配置"}
+            for name, flags, records in (("02", {"benchmark_version": "2.0"}, {"基线": latest, "全量": other}),
+                                         ("01", {}, {"基线": first})):
+                write(runs / f"attribution_probes_{name}.json", {"version": "报告版本", **flags,
+                      "results": [{"id": probe["id"], "question": "报告问题", "runs": records}]})
+            write(runs / "attribution_probes_03.json", {"blind_mode": True, "total": 1})
+            write(runs / "v2_dev_sample.json", {"total": 1})
+            write(runs / "test_sample.json", {"total": 1})
+
+            with patch.object(app, "EVAL_DIR", root), patch.object(app, "EVAL_RUNS_DIR", runs):
+                versions = overview()["versions"]
+                self.assertNotIn("attribution_eval", versions["v1.0"])
+                v2 = versions["v2.0"]
+                self.assertEqual(list(v2["dev_eval"]["reports"]), ["v2_dev_sample"])
+                self.assertEqual([item["round_id"] for item in v2["test_eval"]["runs"]], ["test_sample"])
+                attribution = v2["attribution_eval"]
+                self.assertEqual((attribution["version"], attribution["as_of"]), ("定义版本", "2027-01-15"))
+                self.assertEqual(attribution["run_labels"], ["基线", "全量"])
+                self.assertEqual(attribution["probes"], [{**probe, "runs": {"基线": latest, "全量": other}}])
+                for path in runs.glob("attribution_probes_*.json"):
+                    path.unlink()
+                attribution = overview()["versions"]["v2.0"]["attribution_eval"]
+                self.assertEqual(attribution["run_labels"], [])
+                self.assertEqual(attribution["probes"], [{**probe, "runs": {}}])
+                (root / "dev_attribution_probes_v2.json").unlink()
+                self.assertEqual(overview()["versions"]["v2.0"]["attribution_eval"]["probes"], [])
 
     def run_node(self, source, *args):
         if NODE is None:
@@ -470,6 +531,7 @@ function element(props = {}) {
     addEventListener(type, handler) { this.handlers[type] = handler; },
     getAttribute(name) { return this.attrs[name]; },
     setAttribute(name, value) { this.attrs[name] = value; },
+    matches: () => false, querySelectorAll: () => [],
     ...props,
   };
 }
@@ -480,8 +542,8 @@ async function mount(payload) {
     if (!nodes.has(id)) nodes.set(id, element());
     return nodes.get(id);
   };
-  const buttons = ['dev', 'test'].map((view, i) => element({dataset: {evalView: view},
-    attrs: {'aria-controls': ['eval-content', 'blind-content'][i]}}));
+  const buttons = Object.entries({dev: 'eval-content', probes: 'probe-content', test: 'blind-content'})
+    .map(([view, id]) => element({dataset: {evalView: view}, attrs: {'aria-controls': id}}));
   const tabs = element({querySelectorAll: () => buttons});
   get('panel-eval').querySelector = () => tabs;
   const document = element({getElementById: get, querySelector: () => element()});
@@ -489,15 +551,19 @@ async function mount(payload) {
     ({ok: true, json: async () => path === '/api/lab/eval-overview' ? payload : {}})};
   vm.createContext(sandbox);
   vm.runInContext(inspectorJs, sandbox);
+  const inspector = sandbox.window.traceInspector;
+  const bound = [];
+  const bind = inspector.bind;
+  inspector.bind = container => { bound.push(container); bind(container); };
   vm.runInContext(js, sandbox);
   await document.handlers.DOMContentLoaded();
   return {
-    get, tabs,
+    get, tabs, bound,
     select(version) {
       get('eval-version-select').value = version;
       get('eval-version-select').handlers.change();
     },
-    showTest() { tabs.handlers.click({target: {closest: () => buttons[1]}}); },
+    show(view) { tabs.handlers.click({target: {closest: () => buttons.find(button => button.dataset.evalView === view)}}); },
     expandFirst() {
       const container = element({matches: () => false, querySelectorAll: () => []});
       Object.assign(get('eval-detail-0'), {hidden: true, firstElementChild: container});
@@ -527,6 +593,20 @@ const runs = [
     error_distribution: {security: {count: 3}, [privateText]: 4}, total_tokens: 120, avg_latency_ms: 110,
     question: privateText, generated_sql: privateText},
 ];
+const probe = {
+  id: '归因样例', question: '<探索业务问题>', intent: '交叉下钻',
+  expected_findings: ['确认变化'], must_not: ['无证据推测'],
+  evidence: [{label: '漏斗证据', sql: 'SELECT 7 AS 参考结果', rows: [[7]]}],
+  runs: {
+    'L0 裸跑': {answer_text: '基线回答', route_layer: 'L0_bare_text2sql'},
+    '全量（L0+L1–L5）': {answer_text: '完整回答', route_layer: 'L5_attribution',
+      total_latency_ms: 125, llm_call_count: 1, total_tokens: 30, citations: ['证据引用'],
+      trace: [{layer: 'L5_attribution', step_goal: '核对交叉维度', generated_sql: 'SELECT 9 AS 探索结果',
+        rows: [{探索结果: 9}], rows_summary: '已找到符合条件的记录',
+        llm_calls: [{system_prompt: '系统提示内容', user_prompt: '用户提示内容',
+          injected_sections: [{source: 'global_context', label: '观测日'}]}]}]},
+  },
+};
 const versioned = {
   'v1.0': {has_test_eval: false, dev_eval: archive},
   'v2.0': {has_test_eval: true, dev_eval: {
@@ -535,7 +615,8 @@ const versioned = {
       answer_text: '本轮作答', passed: true, trace: [{layer: 'L4_guardrails', llm_calls: []}]}]}},
     questions: [{id: 'DEV-1', category: 'C1_standard_metric', expected_value: 15,
       gold_values_all: {申请数: 15, 通过数: 12}}],
-  }, test_eval: {runs, blind_mode: true, note: privateText}},
+  }, test_eval: {runs, blind_mode: true, note: privateText},
+    attribution_eval: {probes: [probe], run_labels: Object.keys(probe.runs)}},
 };
 
 (async () => {
@@ -553,6 +634,8 @@ const versioned = {
   assert.equal(ui.tabs.hidden, false);
   assert.match(ui.get('eval-content').innerHTML, /等待接入 Claude 制定的 v2.0 开发集/);
   assert.doesNotMatch(ui.get('eval-content').innerHTML, /逐题对比/);
+  ui.show('probes');
+  assert.match(ui.get('probe-content').innerHTML, /暂无归因探针跑测记录/);
 
   ui = await mount({versions: versioned});
   assert.equal(ui.get('eval-version-select').value, 'v1.0');
@@ -566,7 +649,46 @@ const versioned = {
   const detail = ui.expandFirst();
   assert.match(detail, /本轮作答/);
   assert.match(detail, /<dt>标准答案<\/dt>[\s\S]*<dt>通过数<\/dt><dd>12<\/dd>/);
-  ui.showTest();
+  ui.show('probes');
+  const probeContent = ui.get('probe-content');
+  assert.equal(probeContent.hidden, false);
+  assert.equal(ui.get('eval-content').hidden, true);
+  assert.equal(ui.get('blind-content').hidden, true);
+  assert.equal(ui.get('benchmark-badge').textContent, '归因探针 · 1 题');
+  for (const text of ['归因样例 · &lt;探索业务问题&gt;', '交叉下钻', '期望发现要点', '确认变化', '禁踩红线',
+    '无证据推测', '<details><summary>标准取数证据 SQL', 'SELECT 7 AS 参考结果', 'L0 裸跑',
+    '全量（L0+L1–L5）', '基线回答']) assert.ok(probeContent.innerHTML.includes(text), text);
+  assert.doesNotMatch(probeContent.innerHTML, /完整回答/);
+  assert.equal(ui.bound.at(-1), probeContent);
+
+  const choices = [0, 1].map(index => element({dataset: {probeConfig: String(index), probeIndex: '0'},
+    attrs: {'aria-pressed': String(index === 0), 'aria-controls': 'probe-run-0'},
+    closest: () => ({querySelectorAll: () => choices})}));
+  const choose = index => probeContent.handlers.click({target: {closest: () => choices[index]}});
+  const result = ui.get('probe-run-0');
+  const traceRoot = element({dataset: {tiRoot: '100'}});
+  result.querySelectorAll = selector => selector === '[data-ti-root]' && result.innerHTML.includes('data-ti-root') ?
+    [traceRoot] : [];
+  choose(1);
+  assert.equal(ui.bound.at(-1), result);
+  assert.equal(choices[1].attrs['aria-pressed'], 'true');
+  assert.equal(choices[0].attrs['aria-pressed'], 'false');
+  for (const text of ['完整回答', 'L5 多步归因探索', '耗时 125 毫秒', '模型调用 1 次', '总 Token 30', '证据引用',
+    '探索目标', '核对交叉维度', 'SELECT 9 AS 探索结果', '本步结果摘要（1 行）', '已找到符合条件的记录',
+    '系统提示内容', '用户提示内容', '注入来源']) assert.ok(result.innerHTML.includes(text), text);
+  assert.match(result.innerHTML, /ti-layer-l5/);
+  assert.doesNotMatch(result.innerHTML, /<h4>执行结果<\/h4>/);
+  const stepDetails = {open: false};
+  const expand = element({dataset: {tiDisclosures: 'open'},
+    closest: () => ({querySelectorAll: () => [stepDetails]})});
+  await traceRoot.handlers.click({target: {closest: selector => selector === '[data-ti-disclosures]' ? expand : null}});
+  assert.equal(stepDetails.open, true);
+  choose(0);
+  assert.match(result.innerHTML, /基线回答/);
+  assert.doesNotMatch(result.innerHTML, /完整回答/);
+  assert.equal(choices[0].attrs['aria-pressed'], 'true');
+  ui.show('test');
+  assert.equal(probeContent.hidden, true);
   assert.equal(ui.get('eval-content').hidden, true);
   assert.equal(ui.get('blind-content').hidden, false);
   assert.equal(ui.get('benchmark-badge').textContent, '盲测 · 2 轮');
@@ -574,9 +696,13 @@ const versioned = {
   for (const text of ['多轮稳定性', '分类得分', '覆盖率', '过度澄清率', '错误归因分布',
     '70.0%', '60.0%', '80.0%', '50.0%', 'metric 2', 'security 3', '110']) assert.ok(blind.includes(text), text);
   assert.doesNotMatch(blind, new RegExp(privateText));
+  ui.show('dev');
+  assert.equal(ui.get('eval-content').hidden, false);
+  ui.show('probes');
   ui.select('v1.0');
   assert.equal(ui.tabs.hidden, true);
   assert.equal(ui.get('blind-content').hidden, true);
+  assert.equal(probeContent.hidden, true);
   assert.equal(ui.get('eval-content').hidden, false);
   assert.equal(ui.get('benchmark-badge').textContent, '开发集 · 46 题');
 })().catch(error => { console.error(error); process.exitCode = 1; });

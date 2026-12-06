@@ -61,6 +61,7 @@ _BLIND_AGGREGATES = (
     "p95_latency_ms", "total_latency_ms", "total_duration_sec",
 )
 _BLIND_PRIVATE_FIELDS = {"records", "question", "ground_truth_sql"}
+_ATTRIBUTION_RUNS_GLOB = "attribution_probes_*.json"
 _DEV_ROUTE_METRICS = ("l1_hit_rate", "l2_hit_rate", "l3_hit_rate", "l4_clarify_count", "l4_reject_count",
                       "l5_retry_count", "clarification_f1", "security_violation_count")
 
@@ -78,8 +79,8 @@ def _v2_report_kind(path: Path, report: dict) -> str | None:
     return None
 
 
-def _read_eval_report(path: Path) -> dict | None:
-    if not path.resolve().is_relative_to(EVAL_RUNS_DIR.resolve()):
+def _read_eval_report(path: Path, *, directory: Path | None = None) -> dict | None:
+    if not path.resolve().is_relative_to((directory or EVAL_RUNS_DIR).resolve()):
         return None
     try:
         report = load_json(path)
@@ -161,6 +162,48 @@ def _v2_eval_overview(reports: dict, test_runs: list) -> tuple[dict, dict]:
     return dev, test_eval
 
 
+def _attribution_eval_overview() -> dict:
+    path = EVAL_DIR / "dev_attribution_probes_v2.json"
+    definition = (_read_eval_report(path, directory=EVAL_DIR)
+                  if path.resolve() == EVAL_DIR.resolve() / path.name else None) or {}
+    metadata = {key: definition.get(key) for key in ("version", "as_of")}
+    probes, labels = {}, {}
+    probe_fields = ("question", "intent", "expected_findings", "must_not", "evidence")
+
+    def merge_probe(item):
+        probe_id = item.get("id") if isinstance(item, dict) else None
+        if not isinstance(probe_id, str) or not probe_id:
+            return None
+        probe = probes.setdefault(probe_id, {"id": probe_id, "runs": {}})
+        for key in probe_fields:
+            if key in item:
+                probe.setdefault(key, item[key])
+        return probe
+
+    registered_probes = definition.get("probes")
+    if isinstance(registered_probes, list):
+        for item in registered_probes:
+            merge_probe(item)
+    for path in sorted(EVAL_RUNS_DIR.glob(_ATTRIBUTION_RUNS_GLOB)):
+        report = _read_eval_report(path)
+        if (report is None or not isinstance(report.get("results"), list)
+                or _v2_report_kind(path, report) == "test"):
+            continue
+        for key, value in metadata.items():
+            if value is None:
+                metadata[key] = report.get(key)
+        for item in report["results"]:
+            probe = merge_probe(item)
+            if probe is None or not isinstance(item.get("runs"), dict):
+                continue
+            for label, run in item["runs"].items():
+                if isinstance(run, dict):
+                    labels[label] = None
+                    probe["runs"][label] = run
+    return {**metadata, "probes": list(probes.values()), "run_labels": list(labels),
+            "note": "按期望发现要点与禁踩红线逐题定性验收。"}
+
+
 def lab_eval_overview() -> dict:
     history = load_json(EVAL_HISTORY_PATH)
     seed = EVAL_DIR / "dev_benchmark_seed.json"
@@ -181,7 +224,8 @@ def lab_eval_overview() -> dict:
         elif key in ("round0", "l0"):
             for record in reports[key]["records"]:
                 record.setdefault("route_layer", L0)
-    rounds = list(history["rounds"])
+    rounds = [round_ for round_ in history["rounds"]
+              if not Path(round_.get("report_file") or "").match(_ATTRIBUTION_RUNS_GLOB)]
     for key, round_id, changes, summary, details in (
         ("l2", "Round 2 (L1 + L2)",
          "启用 L2 后，路由依次尝试 L1、L2、L0。",
@@ -220,7 +264,7 @@ def lab_eval_overview() -> dict:
     referenced = {Path(round_["report_file"]).name for round_ in rounds if round_.get("report_file")}
     v2_reports, test_runs = {}, []
     for path in sorted(EVAL_RUNS_DIR.glob("*.json")):
-        if path.name in known_reports:
+        if path.name in known_reports or path.match(_ATTRIBUTION_RUNS_GLOB):
             continue
         report = _read_eval_report(path)
         if report is None:
@@ -255,7 +299,8 @@ def lab_eval_overview() -> dict:
             "default_version": "v2.0" if v2_dev["rounds"] or test_runs else "v1.0",
             "versions": {"v1.0": {"label": "v1.0（历史归档）", "has_test_eval": False, "dev_eval": dev_eval},
                          "v2.0": {"label": "v2.0（当前演进）", "has_test_eval": True,
-                                  "dev_eval": v2_dev, "test_eval": test_eval}}}
+                                  "dev_eval": v2_dev, "test_eval": test_eval,
+                                  "attribution_eval": _attribution_eval_overview()}}}
 
 
 def parse_plugins(value):
