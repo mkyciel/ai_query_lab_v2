@@ -25,14 +25,19 @@ _CAUSE = re.compile(r"为什么|为何|为啥|原因|归因|怎么(?:回事|会|
                     r"是.{1,30}还是")
 _CHANGE = re.compile(r"异常|波动|下滑|下跌|下降|下去|降了|骤降|跌|掉|上涨|上升|增长|暴增|涨|减少|回落|变少|"
                      r"拖累|漏斗|卡(?:在|住|点)")
-_RULE = re.compile(r"分母|分子|定义|口径(?:怎么算|是什么)|不(?:算|计入|纳入|包括)|是否计入|怎么算")
+_RULE = re.compile(r"分母|分子|定义|口径(?:怎么算|是什么)|剔除|排除|不(?:算|计入|纳入|包括)|是否计入|怎么算|算不算")
 
 
 def fallback_query_intent(question: str) -> str:
     clauses = [clause for clause in re.split(r"[，,。；;！？?\n]|以及|并说明|并解释|并且|同时", question) if clause.strip()]
-    data_clauses = [clause for clause in clauses if not _RULE.search(clause)]
-    if any(_CAUSE.search(clause) for clause in data_clauses) and any(_CHANGE.search(clause) for clause in data_clauses):
-        return "attribution_analysis"
+    has_rule_clause = any(_RULE.search(clause) for clause in clauses)
+    if not has_rule_clause:
+        if any(_CAUSE.search(clause) and _CHANGE.search(clause) for clause in clauses):
+            return "attribution_analysis"
+        if any(_CHANGE.search(clause) for clause in clauses) and any(
+            _CAUSE.search(clause) and not _MEASUREMENT.search(clause) for clause in clauses
+        ):
+            return "attribution_analysis"
     explanations = [bool(_EXPLANATION.search(clause)) for clause in clauses]
     if not any(explanations):
         return "data_only"

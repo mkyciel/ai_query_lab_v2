@@ -456,6 +456,10 @@ class TestEvaluationScoring(unittest.TestCase):
             self.assertTrue(self.score(f"SELECT 8, {result}", expected_answer_type="scalar_rate",
                                        expected_value=0.413)["passed"])
         self.assertTrue(self.score("SELECT 8, '2.5'", expected_value=2.5, gold_values_all=[])["passed"])
+        self.assertFalse(self.score("SELECT 42, 1", expected_answer_type="scalar_number", expected_value=42)["passed"])
+        self.assertFalse(self.score("SELECT 42, 1", expected_behavior="hybrid_sql_doc",
+                                    expected_answer_type="scalar_number", expected_value=42,
+                                    expected_keywords=["说明"], has_knowledge_context=True)["passed"])
         self.assertEqual(
             self.score("SELECT '5%'", expected_value=0.05)["failure_reason"], "non_numeric_result",
         )

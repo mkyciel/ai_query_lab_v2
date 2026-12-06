@@ -467,9 +467,9 @@ def _evaluate_sql_result_value(
     if target is None:
         return False, "non_numeric_result"
 
-    # 标量题优先检查首行末列，再检查同一行的其他列。
+    # 比率单值题优先检查首行末列，再检查同一行其他列（兼容返回 比率+分子+分母）；普通标量严格取首行末列。
     row = actual_rows[0]
-    candidates = (row[-1], *row[:-1]) if is_scalar else (row[-1],)
+    candidates = (row[-1], *row[:-1]) if is_rate else (row[-1],)
     last_number = None
     for index, candidate in enumerate(candidates):
         value = _parse_number(candidate, allow_percentage=is_rate)

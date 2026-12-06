@@ -179,8 +179,13 @@ def _retry_l0(response: dict, conn: sqlite3.Connection, violations: list[str], r
                  details={"items": items, "generated_sql": corrected_sql}, calls=calls,
                  step="agent_retry", attempt=1, trigger=trace_reason, security_violations=list(dict.fromkeys(violations)))
     if recovered:
+        was_l1 = response.get("route_layer") == L1
         response.update(value=None, rows=None)
         response.update(retry)
+        if was_l1:
+            response["route_layer"] = L5_RETRY
+            response["citations"] = [{"name": "L5 反思修正查询", "source": "L5_agent_retry",
+                                      "trigger": trace_reason}]
     elif retry["status"] == "blocked":
         response.update(status="blocked", answer_text="L5 反思生成的 SQL 触发安全拦截",
                         generated_sql=None, value=None, rows=None)
@@ -382,7 +387,7 @@ def run_query(question: str, plugins: PluginConfig, as_of: str = DEFAULT_AS_OF, 
                 with guarded_readonly_db() as (conn, _):
                     response.update(run_attribution_analysis(
                         question, conn, as_of, model_caller=_caller_with_context(caller, guidance, time_descriptions),
-                        trace=trace,
+                        trace=trace, use_ontology=plugins.ontology_obda,
                     ))
             except sqlite3.Error as exc:
                 response.update(route_layer=L5_ATTRIBUTION, answer_text=f"只读数据库访问失败（{type(exc).__name__}）")

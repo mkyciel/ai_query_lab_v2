@@ -150,11 +150,18 @@ class TestQualityRetry(unittest.TestCase):
         ])
         result = run_query("按大区看放款本金分别是多少，占比多少？",
                            PluginConfig(metric_layer=True, agent_orchestrator=True), model_caller=caller)
-        self.assertEqual((result["route_layer"], result["generated_sql"]), (L1, fixed))
+        self.assertEqual((result["route_layer"], result["generated_sql"]), (L5_RETRY, fixed))
+        self.assertEqual(result["citations"][0]["source"], L5_RETRY)
         self.assertAlmostEqual(sum(row["share"] for row in result["rows"]), 1)
         retry, = layer_steps(result, L5_RETRY)
         self.assertIn("请补充占比列", retry["trigger"])
         self.assertIn("L1 指标语义层", retry["llm_calls"][0]["user_prompt"])
+
+    def test_inspect_catches_missing_mom_column_and_desc_null_mom(self):
+        self.assertIn("缺少环比列", inspect_query_result("2026年每月放款金额环比变化", "SELECT 1",
+                                                         [{"month": "2026-01", "amount": 100}], None))
+        desc_rows = [{"month": "2026-02", "amount": 200, "mom": 0.1}, {"month": "2026-01", "amount": 180, "mom": None}]
+        self.assertIn("存在空值", inspect_query_result("2026年每月放款金额环比变化", "SELECT 1", desc_rows, None))
 
     def test_quality_retry_cannot_read_out_of_scope_fields(self):
         first = _MONTHLY.format(start="2026-01-01")
@@ -178,6 +185,7 @@ class TestAttribution(unittest.TestCase):
             ("为什么待审批不算分母？", "policy_only"),
             ("为什么新放款不算 FPD7？", "policy_only"),
             ("统计放款笔数是多少，并解释为什么待审批不算分母？", "hybrid_data_policy"),
+            ("为什么这个指标要剔除取消申请？同时列出本月下降了多少", "hybrid_data_policy"),
             ("对比每月放款下降幅度", "data_only"),
         ):
             with self.subTest(question=question):
@@ -200,7 +208,8 @@ class TestAttribution(unittest.TestCase):
             model_reply({"done": True, "summary": report}),
         ])
         with patch("llm_audit._append_record") as append:
-            result = run_query(_ATTRIBUTION_QUESTION, PluginConfig(agent_orchestrator=True, hybrid_rag=True),
+            result = run_query(_ATTRIBUTION_QUESTION,
+                               PluginConfig(ontology_obda=True, agent_orchestrator=True, hybrid_rag=True),
                                model_caller=caller)
         append.assert_not_called()
         self.assertEqual((result["route_layer"], result["status"], result["answer_text"]), (L5_ATTRIBUTION, "ok", report))
@@ -254,6 +263,7 @@ class TestAttribution(unittest.TestCase):
             self.assertIn(key, step["security_violations"])
             self.assertIsNone(step["rows"])
             self.assertEqual(len(step["llm_calls"]), 1)
+        self.assertEqual(result["status"], "partial")
         self.assertEqual(result["rows"][0]["rows"], [{"num": expected}])
         self.assertIn("未能形成可验证的归因结论", result["answer_text"])
         self.assertEqual(caller.call_count, 4)
@@ -266,6 +276,7 @@ class TestAttribution(unittest.TestCase):
         result = run_query(_ATTRIBUTION_QUESTION, PluginConfig(agent_orchestrator=True), model_caller=caller)
         self.assertEqual(result["route_layer"], L5_ATTRIBUTION)
         self.assertEqual([call.args[0] for call in caller.call_args_list], [L5_ATTRIBUTION] * 2)
+        self.assertNotIn("【废弃字段禁用清单】", caller.call_args_list[0].args[2])
 
     def test_attribution_downgrades_to_data_routes_without_l5(self):
         sql = "SELECT SUM(disbursed_amount) FROM dwd_loan_application WHERE loan_status = 'disbursed'"

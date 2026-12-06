@@ -181,9 +181,12 @@ def _attribution_eval_overview() -> dict:
         return probe
 
     registered_probes = definition.get("probes")
+    allowed_ids = None
     if isinstance(registered_probes, list):
         for item in registered_probes:
             merge_probe(item)
+        if probes:
+            allowed_ids = set(probes)
     for path in sorted(EVAL_RUNS_DIR.glob(_ATTRIBUTION_RUNS_GLOB)):
         report = _read_eval_report(path)
         if (report is None or not isinstance(report.get("results"), list)
@@ -193,11 +196,16 @@ def _attribution_eval_overview() -> dict:
             if value is None:
                 metadata[key] = report.get(key)
         for item in report["results"]:
+            if not isinstance(item, dict):
+                continue
+            if allowed_ids is not None and item.get("id") not in allowed_ids:
+                continue
             probe = merge_probe(item)
             if probe is None or not isinstance(item.get("runs"), dict):
                 continue
             for label, run in item["runs"].items():
-                if isinstance(run, dict):
+                if (isinstance(run, dict) and run.get("blind_mode") is not True
+                        and run.get("dataset") not in ("test", "external_test")):
                     labels[label] = None
                     probe["runs"][label] = run
     return {**metadata, "probes": list(probes.values()), "run_labels": list(labels),
