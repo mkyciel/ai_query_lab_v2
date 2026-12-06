@@ -6,7 +6,7 @@ import math
 import re
 import sqlite3
 from collections import Counter, deque
-from contextlib import closing
+from contextlib import closing, contextmanager
 from datetime import date, datetime
 from itertools import combinations
 
@@ -825,7 +825,7 @@ def _trace_pack(details, pack):
     })
 
 
-def _intent_prompt(question, context, pack, ddl, as_of, metric_guidance, sensitive):
+def ontology_prompt_sections(question, context, pack, ddl, as_of, metric_guidance, sensitive):
     concepts = {}
     for name in pack["selected_classes"]:
         entry = context["classes"][name]
@@ -858,6 +858,11 @@ def _intent_prompt(question, context, pack, ddl, as_of, metric_guidance, sensiti
     times = describe_relative_times(resolve_relative_times(question, as_of))
     if times:
         sections["相对时间换算"] = "\n".join(times)
+    return sections
+
+
+def _intent_prompt(question, context, pack, ddl, as_of, metric_guidance, sensitive):
+    sections = ontology_prompt_sections(question, context, pack, ddl, as_of, metric_guidance, sensitive)
     instructions = (
         "你是借贷数仓的查询助手。根据问句和以下本体取数上下文生成一条只读 SQLite SQL。"
         '仅输出 {"sql":"..."} 或一个 SQL 代码块。无法完整回答时输出 {"matched":false,"reason":"中文原因"}。'
@@ -865,6 +870,9 @@ def _intent_prompt(question, context, pack, ddl, as_of, metric_guidance, sensiti
         "关联条件使用显式 ON。按所需业务粒度使用 EXISTS、去重或预聚合。"
         "时点拉链条件拆成两个以 AND 连接的比较，保留生效日含当天、失效日不含当天的边界。"
         "遵循指标口径和合法枚举，无法确定口径时说明缺少的条件。"
+        "计算连续月度环比（MoM）时，取数起日必须向前扩展一个月作为首月基期。"
+        "例如查询 2026 年每月环比时从 2025-12-01 起算，完成环比计算后在最外层筛选目标月份区间，避免首月环比为 NULL。"
+        "按月分组和输出月份列时统一使用 YYYY-MM 格式（如 2026-01），禁止只输出无年份的两位月份（如 01）。"
     )
     return instructions + "\n\n" + "\n\n".join(f"【{label}】\n{content}" for label, content in sections.items()), sections
 
@@ -933,6 +941,24 @@ def _check_sql(schema, sql, tables, sensitive, deprecated):
     return violations
 
 
+@contextmanager
+def ontology_sql_scope(conn, tables, sensitive, deprecated):
+    """共用本体表结构、脱敏 DDL 和 SQL 执行前校验，保留调用方连接的授权器。"""
+    definitions = _physical_schema(conn, tables)
+    with closing(sqlite3.connect(":memory:")) as schema:
+        for definition in definitions.values():
+            schema.execute(definition)
+
+        def check_sql(sql):
+            # 上轮 EXPLAIN 的授权器只允许业务查询，生成 DDL 在此函数外完成。
+            violations = _check_sql(schema, sql, tables, sensitive, deprecated)
+            if not violations and _physical_schema(conn, tables) != definitions:
+                raise ValueError("模型生成 SQL 期间数仓表结构发生变化")
+            return violations
+
+        yield _public_ddl(schema, tables, sensitive, deprecated), check_sql
+
+
 def _legacy_plan(reply, context, as_of, items):
     sql, citation = compile_obda_sql(reply, as_of, context)
     items["模型规划意图"] = {label: reply.get(field) for label, field in (
@@ -979,16 +1005,13 @@ def resolve_with_ontology_obda(question: str, conn, as_of: str = DEFAULT_AS_OF, 
             return {"matched": False, "reason": "本体图谱未找到相关业务表"}
         if conn is None:
             return {"matched": False, "reason": "L2 查询需要只读数仓连接"}
-        definitions = _physical_schema(conn, tables)
         sensitive, deprecated = _blocked_columns(context)
         if any(_has_term(question.casefold(), column) for _, column in sensitive):
             return {"matched": False, "reason": "请求引用了已屏蔽字段，超出 L2 查询范围"}
-        with closing(sqlite3.connect(":memory:")) as schema:
-            for definition in definitions.values():
-                schema.execute(definition)
-            ddl = _public_ddl(schema, tables, sensitive, deprecated)
+        with ontology_sql_scope(conn, tables, sensitive, deprecated) as (ddl, check_sql):
             system_prompt, sections = _intent_prompt(question, context, pack, ddl, as_of, metric_guidance, sensitive)
             details["injected_to_model"] = system_prompt
+            details["sql_prompt_sections"] = sections
             caller = _call_ontology_llm if llm_caller is None else llm_caller
             with capture_prompt_sections(L2, sections):
                 reply = _parse_reply(caller(question, system_prompt))
@@ -1005,16 +1028,13 @@ def resolve_with_ontology_obda(question: str, conn, as_of: str = DEFAULT_AS_OF, 
                 return {"matched": False, "reason": "模型未提供可执行的查询语句"}
             sql = sql.strip()
             details["generated_sql"] = sql
-            violations = _check_sql(schema, sql, tables, sensitive, deprecated)
+            violations = check_sql(sql)
         if violations:
             reason = " ".join(_SECURITY_MESSAGES[code] for code in violations)
             items["SQL 安全门禁"] = reason
             return {"matched": False, "status": "blocked", "reason": reason, "security_violations": violations}
 
         items["SQL 安全门禁"] = "已通过只读、业务表及字段权限校验"
-        # 模型回调返回后再次确认执行连接仍使用同一组表定义。
-        if _physical_schema(conn, tables) != definitions:
-            raise ValueError("模型生成 SQL 期间数仓表结构发生变化")
         with closing(conn.execute(sql)) as cursor:
             columns = [column[0] for column in cursor.description]
             if len(set(columns)) != len(columns):
