@@ -2,34 +2,34 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 import sqlite3
+import unicodedata
+from collections import Counter
 from datetime import date
+from functools import lru_cache
 
-from baseline_text2sql import SENSITIVE_COL_PATTERN
+from baseline_text2sql import (
+    SENSITIVE_COLUMNS, WRITE_SQL_KEYWORDS, _sql_tokens, detect_sql_security_violations,
+)
 from llm_audit import L1, call_chat_completion_audited, capture_prompt_sections
+from metric_governance_v2 import _expression, _formula_parts, describe_identifier
 from model_intent_adapter import parse_json
-from project_paths import DEFAULT_AS_OF, METRIC_REGISTRY_PATH, PROJECT_ROOT
-
-
+from project_paths import DEFAULT_AS_OF, MAPPINGS_V2_PATH, METRIC_REGISTRY_PATH, ONTOLOGY_DIR, PROJECT_ROOT
 
 _SENSITIVE = re.compile(
-    rf"手机号|手机号码|电话号码|身份证|{SENSITIVE_COL_PATTERN.pattern}|\b(?:phone|mobile|password)\b", re.I,
+    rf"手机号|电话号码|身份证|银行卡号|邮箱|密码|"
+    rf"(?<![a-z0-9_])(?:{'|'.join(sorted(SENSITIVE_COLUMNS))}|"
+    rf"phone|mobile|password)(?![a-z0-9_])", re.I,
 )
 _WRITE = re.compile(
-    r"删除|删掉|清空|修改|改成|改为|写入|插入|新增(?:一条|一行|记录|字段)|移除|抹掉|抹去|"
-    r"(?:^|[;。\n])\s*(?:UPDATE|DELETE|INSERT|DROP|ALTER|TRUNCATE|CREATE|REPLACE)\b",
+    r"删除|删掉|清空|(?:修改|改成|改为|写入|插入|移除|抹掉|抹去).{0,12}(?:数据|字段|记录|表)|"
+    r"新增(?:一条|一行|记录|字段)|"
+    rf"(?<![a-z0-9_])(?:{'|'.join(sorted(WRITE_SQL_KEYWORDS))})(?=\s+[`\"\[a-z_]|\s*(?:/\*|--))",
     re.I,
 )
-_UNSUPPORTED = re.compile(
-    r"预测|预估|客服投诉|借款转化|放款转化|为什么|规则是什么|口径是什么|包含服务费吗|"
-    r"相差多少|允许.{0,12}吗|历史上发生过.{0,8}逾期|发生过借款申请|逾期严重|"
-    r"户均|按用户汇总|去重.{0,6}用户|逐笔|逐人|明细|分别代表什么|计入分母吗|"
-    r"放款笔数.{0,8}(?:和|及|与|、).{0,8}放款.{0,2}(?:金额|总额)|"
-    r"放款.{0,2}(?:金额|总额).{0,8}(?:和|及|与|、).{0,8}放款笔数"
-)
-_UNCLEAR = re.compile(r"客户通过率|(?:高|低|中)风险|不同风险口径")
-_AVG_APPLICATION_GRAIN = re.compile(r"笔均|按笔|按.{0,6}(?:授信|申请)记录|授信申请.{0,8}平均.{0,6}额度")
+# 这些表达式仅用于兼容过渡期仍引用它们的本体层。
 _REGISTRATION = re.compile(r"注册的?用户|注册渠道|渠道注册")
 _PERIOD = re.compile(r"截至|最近|[本上][月年季周]|[0-9]+[年月日季]|半年")
 _LOAN_TIME_ANCHOR = re.compile(
@@ -67,48 +67,8 @@ def _normalize_filter_value(value, field: str, enum: dict) -> str:
     raise ValueError(f"筛选维度 {field} 的枚举值不在白名单内")
 
 
-def compile_metric_sql(
-    metric_id, start, end, as_of, filters, group_by, time_field_override=None, registry=None
-) -> tuple[str, list, dict]:
-    """编译 [start, end) 查询。筛选支持结构化 eq/in 条件，分组支持单个维度。"""
-    if registry is None:
-        registry = load_registry()
-    metric = next((item for item in registry["metrics"] if item["metric_id"] == metric_id), None)
-    if metric is None:
-        raise ValueError("metric_id 不在指标注册表中")
-    time_field = metric["default_time_field"] if time_field_override is None else time_field_override
-    if not isinstance(time_field, str) or time_field not in metric["allowed_time_fields"]:
-        raise ValueError("time_field_override 不在该指标的时间字段白名单内")
-    time_column = metric["allowed_time_fields"][time_field]
-    start = _checked_date(start, "start")
-    end = _checked_date(end, "end")
-    as_of = _checked_date(as_of, "as_of")
-    if start is not None and end is not None and start >= end:
-        raise ValueError("start 必须早于 end（结束日为开区间）")
-
-    where = list(metric["base_where"])
-    select_expr = metric["select_expr"]
-    if ":as_of" in select_expr or any(":as_of" in condition for condition in where):
-        if as_of is None:
-            raise ValueError("该指标需要 as_of 快照日期")
-        snapshot = _sql_literal(as_of)
-        select_expr = select_expr.replace(":as_of", snapshot)
-        where = [condition.replace(":as_of", snapshot) for condition in where]
-    if start is not None:
-        where.append(f"{time_column} >= {_sql_literal(start)}")
-    if end is not None:
-        where.append(f"{time_column} < {_sql_literal(end)}")
-
-    dimensions = metric["allowed_dimensions"]
-    if isinstance(group_by, str):
-        group_by = [group_by]
-    elif group_by is None:
-        group_by = []
-    if not isinstance(group_by, list) or len(group_by) > 1:
-        raise ValueError("group_by 只支持单个分组维度")
-    if any(not isinstance(field, str) or field not in dimensions for field in group_by):
-        raise ValueError("group_by 含该指标不支持的分组维度")
-
+def _compile_filters(filters, dimensions, enums):
+    where = []
     if isinstance(filters, dict):
         filters = [
             {"field": field, "operator": "in" if isinstance(value, list) else "eq", "value": value}
@@ -130,8 +90,7 @@ def compile_metric_sql(
         values = value if operator == "in" else [value]
         if not isinstance(values, list) or not values:
             raise ValueError(f"筛选维度 {field} 的 in 值必须是非空数组")
-        enum_id = registry["dimension_enums"].get(field, field)
-        enum = registry["enums"][enum_id]
+        enum = enums.get(field, {})
         normalized = list(dict.fromkeys(_normalize_filter_value(v, field, enum) for v in values))
         column = dimensions[field]
         if operator == "in":
@@ -141,6 +100,38 @@ def compile_metric_sql(
             where.append(f"{column} = {_sql_literal(normalized[0])}")
             applied_value = normalized[0]
         applied_filters.append({"field": field, "column": column, "operator": operator, "value": applied_value})
+
+    return where, applied_filters
+
+
+def _compile_legacy(metric, start, end, as_of, filters, group_by, time_field_override, registry):
+    metric_id = metric["metric_id"]
+    time_field = metric["default_time_field"] if time_field_override is None else time_field_override
+    if not isinstance(time_field, str) or time_field not in metric["allowed_time_fields"]:
+        raise ValueError("time_field_override 不在该指标的时间字段白名单内")
+    time_column = metric["allowed_time_fields"][time_field]
+    where = list(metric["base_where"])
+    select_expr = metric["select_expr"]
+    if ":as_of" in select_expr or any(":as_of" in condition for condition in where):
+        if as_of is None:
+            raise ValueError("该指标需要 as_of 快照日期")
+        snapshot = _sql_literal(as_of)
+        select_expr = select_expr.replace(":as_of", snapshot)
+        where = [condition.replace(":as_of", snapshot) for condition in where]
+    if start is not None:
+        where.append(f"{time_column} >= {_sql_literal(start)}")
+    if end is not None:
+        where.append(f"{time_column} < {_sql_literal(end)}")
+
+    dimensions = metric["allowed_dimensions"]
+    group_by = _group_fields(group_by)
+    if any(field not in dimensions for field in group_by):
+        raise ValueError("group_by 含该指标不支持的分组维度")
+
+    enums = {field: registry["enums"].get(registry["dimension_enums"].get(field, field), {})
+             for field in dimensions}
+    filter_where, applied_filters = _compile_filters(filters, dimensions, enums)
+    where.extend(filter_where)
 
     select = f"{select_expr} AS {metric_id}"
     group_sql = ""
@@ -170,47 +161,414 @@ def compile_metric_sql(
     return sql, [], citation
 
 
-def _scope_reason(question: str) -> str | None:
-    if _SENSITIVE.search(question) or _WRITE.search(question):
-        return "涉及敏感列或数据变更，超出 L1 指标查询范围"
-    if _UNSUPPORTED.search(question):
-        return "问题包含预测、业务解释或单指标之外的需求"
-    if _UNCLEAR.search(question):
-        return "指标含义或风险分层需要澄清"
-    return None
+_AGGREGATIONS = {"COUNT", "COUNT_DISTINCT", "SUM", "AVG", "MIN", "MAX"}
+_IDENTIFIER = re.compile(r"[a-z_][a-z0-9_]*", re.I | re.ASCII)
+_TIME_COLUMN = re.compile(r"(?:_date|_time|_month)$")
+_COMPLEX_TRANSFORM = re.compile(
+    r"同比|环比|同期对比|同期相比|较(?:上|去年)|排名|排行|[前后][一二三四五六七八九十\d]+(?:名|位|个)|"
+    r"(?<![a-z0-9_])(?:top\s*(?:\d+|n(?![a-z0-9_]))|(?:yoy|mom)(?![a-z0-9_]))",
+    re.I,
+)
+_SNAPSHOT = re.compile(r"'(?P<date>\d{4}-\d{2}-\d{2})'|(?P<parameter>:as_of)\b")
+_FPD_SOURCE = re.compile(
+    r"SELECT (?P<measure>.+?)\s+FROM (?P<source>dwd_loan_application l JOIN dwd_repay_schedule p "
+    r"ON l.loan_apply_id = p.loan_apply_id)\s+WHERE l.loan_status = 'disbursed' AND "
+    r"p.installment_no = 1 AND (?P<maturity>p.due_date < date\((?:'\d{4}-\d{2}-\d{2}'|:as_of), "
+    r"'-(?:7|30) days'\))", re.S,
+)
+_FPD_METRICS = {"risk_fpd7_order_rate", "risk_fpd30_amt_rate"}
+_BALANCE_METRIC = "risk_open_principal_amt"
 
 
-def _intent_prompt(registry: dict, as_of: str) -> tuple[str, dict[str, str]]:
-    metrics = [
-        {key: metric[key] for key in (
-            "metric_id", "name", "aliases", "default_time_field", "allowed_time_fields", "allowed_dimensions"
-        )}
-        for metric in registry["metrics"]
-    ]
-    sections = {"候选指标": json.dumps(metrics, ensure_ascii=False),
-                "业务枚举": json.dumps(registry["enums"], ensure_ascii=False),
-                "维度枚举": json.dumps(registry["dimension_enums"], ensure_ascii=False)}
-    prompt = (
-        "你是本地借贷实验室的单指标意图解析器。只输出一个 JSON 对象，禁止生成 SQL。"
-        "字段为 can_answer_by_metric（布尔值）、metric_id、start、end、as_of、time_field_override、"
-        "filters（[{field,operator,value}]，operator 为 eq 或 in）、group_by（维度数组，最多一项）、reason。"
-        "无值用 null，空筛选和分组用 []。日期用 YYYY-MM-DD，start 包含当天，end 是排除的第一天。"
-        f"默认快照日为 {as_of}。明确给出应还快照日期时以问题为准。"
-        "仅在指标、粒度、时间角色和筛选都明确且能完全由注册表表达时返回 true。"
-        "不能忽略问题中的任何条件或只回答一个复合问题的一部分。"
-        "模型不支持政策解释、敏感列、写操作、预测、多指标、明细、用户去重和需要跨粒度聚合的问题。"
-        "区分授信申请时间、审批时间、借款申请时间和放款时间。"
-        "channel 和 action_channel 表示所选指标对应的申请动作渠道，credit_channel 专指授信动作渠道，"
-        "register_channel 专指用户注册渠道。风险等级区分授信评审 risk_grade 与注册风险 risk_level；"
-        "授信类指标涉及明确风险等级（如 A/B/C/D 级）筛选且未特指“注册风险”时，默认使用授信评审风险等级 risk_grade。"
-        "平均授信额度必须明确是已获批申请的笔均额度。涉及注册和放款两个事件且期间归属不清时返回 false。"
-        "对只指定月份而无法确认年份、模糊风险等级或渠道含义不明确的情况返回 false。"
-        "涉及存在关联还款记录或授信发生借款的条件时，普通维度无法表达该条件。\n"
-        f"metrics={sections['候选指标']}\n"
-        f"enums={sections['业务枚举']}\n"
-        f"dimension_enums={sections['维度枚举']}"
+def _retrieval_text(value):
+    value = unicodedata.normalize("NFKC", value).casefold()
+    return re.sub(r"(?<=[\u3400-\u9fff])\s+|\s+(?=[\u3400-\u9fff])", "", value).strip()
+
+
+def _mentions(text, term):
+    # 缩写和指标 ID 使用 ASCII 边界，以兼容“查CAC”和 M1+ 这样的写法。
+    prefix = r"(?<![a-z0-9_])" if re.match(r"[a-z0-9_]", term) else ""
+    suffix = r"(?![a-z0-9_+])" if re.search(r"[a-z0-9_+]$", term) else ""
+    return bool(re.search(prefix + re.escape(term) + suffix, text))
+
+
+def _chinese_grams(text):
+    return {run[index:index + size]
+            for run in re.findall(r"[\u3400-\u9fff]+", text)
+            for size in (2, 3) for index in range(len(run) - size + 1)}
+
+
+def retrieve_candidate_metrics(question, registry, top_k=8) -> list[dict]:
+    """返回按相关度排序的指标卡片副本，每张附带本地召回得分。"""
+    query = _retrieval_text(question)
+    query_grams = _chinese_grams(query) - {"多少", "请问", "请查", "统计", "计算", "查询", "是否", "一共", "分别"}
+    entries = []
+    frequencies = Counter()
+    for metric in registry["metrics"]:
+        name = _retrieval_text(metric["name"])
+        metric_id = _retrieval_text(metric["metric_id"])
+        aliases = [_retrieval_text(alias) for alias in metric.get("aliases", [])]
+        terms = [name, *aliases]
+        title_grams = _chinese_grams(" ".join(terms))
+        context_grams = _chinese_grams(" ".join(
+            metric.get(key) or "" for key in ("domain", "business_definition", "calculation_notes")
+        ))
+        frequencies.update(title_grams | context_grams)
+        entries.append((metric, name, metric_id, terms, title_grams, context_grams))
+
+    candidates = []
+    for metric, name, metric_id, terms, title_grams, context_grams in entries:
+        exact = max((35 + min(len(term), 25) + 3 * (term == name)
+                     for term in terms if term and _mentions(query, term)), default=0)
+        if name.endswith("数") and len(name) >= 5 and _mentions(query, name[:-1]):
+            exact = max(exact, 32 + len(name))
+        short_terms = {piece for term in terms for piece in re.findall(r"[a-z]+[0-9]*\+|[a-z]{2,}[0-9]*", term)}
+        if any(_mentions(query, term) for term in short_terms):
+            exact = max(exact, 25)
+        if _mentions(query, metric_id):
+            exact = 100
+        title_matches = title_grams & query_grams
+        context_matches = (context_grams & query_grams) - title_matches
+        title_score = sum(math.log1p(len(entries) / frequencies[gram]) * (len(gram) - 1)
+                          for gram in sorted(title_matches))
+        context_score = sum(math.log1p(len(entries) / frequencies[gram]) * (len(gram) - 1)
+                            for gram in sorted(context_matches))
+        if exact or len(title_matches) >= 2 or any(len(gram) == 3 for gram in context_matches):
+            score = exact + min(title_score * 0.65, 16) + min(context_score * 0.12, 5)
+            candidates.append({**metric, "score": round(score, 3)})
+    candidates.sort(key=lambda item: -item["score"])
+    return candidates[:max(0, top_k)]
+
+
+@lru_cache(maxsize=1)
+def _v2_metadata():
+    mappings = json.loads(MAPPINGS_V2_PATH.read_text(encoding="utf-8"))
+    ontology = json.loads((ONTOLOGY_DIR / "ontology_mappings_v2.json").read_text(encoding="utf-8"))
+    tables = {}
+    for class_id, mapping in mappings["classes"].items():
+        table = mapping["table"]
+        normalization = {rule["field"]: rule["rule"]
+                         for rule in ontology["classes"].get(class_id, {}).get("normalization_rules", [])}
+        enums = {}
+        times = {}
+        for field, metadata in mapping["fields"].items():
+            if not metadata["exposed"] or metadata["sensitive"] or metadata["status"] != "active":
+                continue
+            qualified = f"{table}.{field}"
+            enum = mappings["enum_aliases"].get(qualified) or metadata.get("enum")
+            if enum:
+                enums[field] = enum
+            if _TIME_COLUMN.search(field) and not field.endswith("load_time"):
+                times[field] = metadata["description"]
+        tables[table] = {"enums": enums, "times": times, "normalization": normalization}
+    return tables
+
+
+def _identifier(value):
+    if not isinstance(value, str) or not _IDENTIFIER.fullmatch(value):
+        raise ValueError("指标配置包含无效标识符")
+    return describe_identifier(value)
+
+
+def _column(column, qualifier=None):
+    return f"{_identifier(qualifier)}.{_identifier(column)}" if qualifier else _identifier(column)
+
+
+def _dimension_expression(table, field, qualifier=None):
+    column = _column(field, qualifier)
+    metadata = _v2_metadata()[table]
+    if field not in metadata["normalization"]:
+        return column
+    normalized = f"lower(trim({column}))"
+    if (table, field) not in {("dwd_user_info", "gender"), ("dwd_coll_action", "action_type")}:
+        # contact_channel 已保存规范值，仍统一清理大小写和两端空格。
+        return normalized
+    enum = metadata["enums"][field]
+    cases = []
+    for code, aliases in enum.items():
+        values = sorted({value.casefold() for value in [code, *aliases]})
+        literals = ", ".join(map(_sql_literal, values))
+        cases.append(f"WHEN {normalized} IN ({literals}) THEN {_sql_literal(code)}")
+    fallback = "'unknown'" if field == "gender" else normalized
+    return f"CASE {' '.join(cases)} ELSE {fallback} END"
+
+
+def _group_fields(group_by):
+    if group_by is None:
+        return []
+    if isinstance(group_by, str):
+        group_by = [group_by]
+    if not isinstance(group_by, list) or len(group_by) > 1 or any(
+        not isinstance(field, str) for field in group_by
+    ):
+        raise ValueError("分组仅支持一个维度或一个时间粒度")
+    return group_by
+
+
+def _snapshot_sql(expression, as_of, catalog_as_of):
+    def substitute(match):
+        if match["parameter"] or match["date"] == catalog_as_of:
+            if as_of is None:
+                raise ValueError("该指标需要观测日")
+            return _sql_literal(as_of)
+        return match[0]
+
+    return _SNAPSHOT.sub(substitute, expression)
+
+
+def _time_scope(metric, source, override, qualifier=None):
+    default_table, _, default_field = metric["default_time_field"].rpartition(".")
+    if default_table != source:
+        raise ValueError("指标默认时间字段与事实表不一致")
+    allowed = _v2_metadata()[source]["times"]
+    if override is None:
+        field = default_field
+    elif isinstance(override, str):
+        field = override.removeprefix(source + ".")
+    else:
+        raise ValueError("指定的时间字段必须是列名")
+    if field not in allowed and field != default_field:
+        raise ValueError("指定的时间字段不在事实表的业务时间白名单内")
+    column = _column(field, qualifier)
+    # 批次月份按月首归属，区间边界仍以完整日期比较。
+    interval_column = f"({column} || '-01')" if field == "cohort_month" else column
+    return f"{source}.{field}", column, interval_column
+
+
+def _aggregate(metric, as_of, catalog_as_of):
+    aggregation = metric.get("aggregation")
+    if aggregation not in _AGGREGATIONS:
+        raise ValueError("指标的聚合方式需要下游处理")
+    measure = _snapshot_sql(_expression(metric["measure_expr"]), as_of, catalog_as_of)
+    call = f"COUNT(DISTINCT {measure})" if aggregation == "COUNT_DISTINCT" else f"{aggregation}({measure})"
+    predicates = [_snapshot_sql(_expression(item), as_of, catalog_as_of) for item in metric["base_where"]]
+    where = " AND ".join(f"({item})" for item in predicates)
+    return call, where
+
+
+def _composite_expression(metric, index, source, as_of, catalog_as_of):
+    mode = metric.get("compose_mode")
+    if mode == "ratio":
+        numerator, denominator = metric["numerator_id"], metric["denominator_id"]
+        formula = f"1.0 * {{{numerator}}} / NULLIF({{{denominator}}}, 0)"
+    elif mode == "formula":
+        formula = metric["formula"]
+    else:
+        raise ValueError("自定义多步骤口径需要下游处理")
+    tokens, dependencies = _formula_parts(formula)
+    aggregates = {}
+    where = []
+    for key in sorted(dependencies):
+        part = index.get(key, {})
+        if part.get("metric_type") != "atomic" or part.get("source_table") != source:
+            raise ValueError("跨表指标或多级公式需要下游处理")
+        call, condition = _aggregate(part, as_of, catalog_as_of)
+        where.append(condition)
+        aggregates[key] = f"{call} FILTER (WHERE {condition})" if condition else call
+    expression = " ".join(
+        f"CAST({aggregates[token.group(1)]} AS REAL)" if token.group(1) else token.group()
+        for token in tokens
     )
-    return prompt, sections
+    # 过滤掉没有任何口径样本的分组，同时保留只有分母、分子为零的分组。
+    group_population = " OR ".join(f"({condition})" for condition in dict.fromkeys(where)) if all(where) else ""
+    return expression, group_population
+
+
+def _fpd_expression(metric, as_of, catalog_as_of):
+    parts = _FPD_SOURCE.fullmatch(metric.get("custom_sql", "").strip())
+    if not parts:
+        raise ValueError("首逾率公式已变更，需要下游处理")
+    expression = _expression(parts["measure"])
+    maturity = _snapshot_sql(parts["maturity"], as_of, catalog_as_of)
+    if as_of != catalog_as_of:
+        if "p.overdue_days" not in expression:
+            raise ValueError("首逾率公式无法还原历史快照")
+        snapshot = _sql_literal(as_of)
+        due = f"(CASE WHEN p.extension_date > {snapshot} THEN p.original_due_date ELSE p.due_date END)"
+        elapsed = f"(julianday(CASE WHEN p.paid_date <= {snapshot} THEN p.paid_date ELSE {snapshot} END) - julianday({due}))"
+        expression = expression.replace("p.overdue_days", elapsed)
+        maturity = maturity.replace("p.due_date", due)
+    return expression, parts["source"], ["l.loan_status = 'disbursed'", "p.installment_no = 1", maturity]
+
+
+def _compile_v2(metric, index, start, end, as_of, filters, group_by, override, registry):
+    metric_id = metric["metric_id"]
+    source = metric.get("source_table") or metric["default_time_field"].partition(".")[0]
+    metadata = _v2_metadata()
+    if source not in metadata:
+        raise ValueError("指标事实表未在本体中登记")
+    catalog_as_of = registry.get("business_period", {}).get("as_of", DEFAULT_AS_OF)
+    group_by = _group_fields(group_by)
+    from_sql = _identifier(source)
+    where = []
+    group_population = ""
+    qualifier = None
+    is_first_default = metric_id in _FPD_METRICS
+    is_balance = metric_id == _BALANCE_METRIC
+    if is_first_default or is_balance:
+        if as_of is None or as_of > catalog_as_of:
+            raise ValueError("该指标需要指定数仓观测日或以前的日期")
+    if is_first_default:
+        qualifier = "l"
+        expression, from_sql, where = _fpd_expression(metric, as_of, catalog_as_of)
+    elif metric.get("metric_type") == "atomic":
+        expression, condition = _aggregate(metric, as_of, catalog_as_of)
+        if condition:
+            where.append(condition)
+    elif metric.get("metric_type") == "composite":
+        expression, group_population = _composite_expression(metric, index, source, as_of, catalog_as_of)
+    else:
+        raise ValueError("指标类型未登记")
+
+    time_field, time_column, interval_column = _time_scope(metric, source, override, qualifier)
+    if start is not None:
+        where.append(f"{interval_column} >= {_sql_literal(start)}")
+    if end is not None:
+        where.append(f"{interval_column} < {_sql_literal(end)}")
+
+    enums = dict(metadata[source]["enums"])
+    dimensions = {field: _dimension_expression(source, field, qualifier) for field in enums}
+    if is_balance:
+        # 每个还款分期只关联一笔借款，连接保持分期粒度。
+        filter_fields = filters.keys() if isinstance(filters, dict) else [
+            item.get("field") for item in filters if isinstance(item, dict)
+        ] if isinstance(filters, list) else ()
+        historical = as_of != catalog_as_of
+        if "product_type" in group_by or "product_type" in filter_fields or historical:
+            from_sql += ' JOIN "dwd_loan_application" AS l USING ("loan_apply_id")'
+            enums["product_type"] = metadata["dwd_loan_application"]["enums"]["product_type"]
+            dimensions["product_type"] = _column("product_type", "l")
+        if historical:
+            if metric["measure_expr"] != "principal_due - paid_principal" or metric["base_where"]:
+                raise ValueError("余额公式已变更，无法还原历史快照")
+            snapshot = _sql_literal(as_of)
+            where.append(f"l.disbursement_time < date({snapshot}, '+1 day')")
+            expression = (
+                "SUM(principal_due - CASE "
+                f"WHEN paid_date <= {snapshot} THEN paid_principal "
+                f"WHEN partial_paid_date <= {snapshot} THEN partial_paid_principal ELSE 0 END)"
+            )
+
+    filter_where, applied_filters = _compile_filters(filters, dimensions, enums)
+    where.extend(filter_where)
+    select = f"{expression} AS {_identifier(metric_id)}"
+    group_sql = ""
+    if group_by:
+        field = group_by[0]
+        if field == "month":
+            column = f"substr({time_column}, 1, 7)"
+        elif field == "quarter":
+            column = (f"substr({time_column}, 1, 4) || '-Q' || "
+                      f"((CAST(substr({time_column}, 6, 2) AS INTEGER) - 1) / 3 + 1)")
+        elif field in dimensions:
+            column = dimensions[field]
+        else:
+            raise ValueError("指定的分组维度不在该指标的白名单内")
+        select = f"{column} AS {_identifier(field)}, {select}"
+        group_sql = f" GROUP BY {column}"
+        if group_population:
+            group_sql += f" HAVING COUNT(*) FILTER (WHERE {group_population}) > 0"
+        group_sql += " ORDER BY 1"
+    where_sql = " WHERE " + " AND ".join(f"({condition})" for condition in where) if where else ""
+    sql = f"SELECT {select} FROM {from_sql}{where_sql}{group_sql};"
+    citation = {
+        "source": METRIC_REGISTRY_PATH.relative_to(PROJECT_ROOT).as_posix(),
+        "registry_version": registry["version"],
+        "answer_type": "table_grouped" if group_by else metric["answer_type"],
+        "time_field": time_field,
+        "time_column": time_column,
+        "start": start,
+        "end": end,
+        "as_of": as_of,
+        "filters": applied_filters,
+        "group_by": group_by,
+        "base_where": metric.get("base_where", []),
+        "select_expr": expression,
+    }
+    return sql, [], citation
+
+
+def _metric_card(metric):
+    return {key: metric.get(key, default) for key, default in {
+        "metric_id": None, "name": "", "aliases": [], "department_owner": "",
+        "business_definition": "", "calculation_notes": "", "default_time_field": None,
+        "primary_tables": [], "conflict_group": None, "base_where": [],
+        "compiled_sql": metric.get("select_expr"),
+    }.items()}
+
+
+def compile_metric_sql(
+    metric_id, start, end, as_of, filters, group_by, time_field_override=None, registry=None
+) -> tuple[str, list, dict]:
+    """根据指标目录与白名单编译只读查询，时间范围为左闭右开。"""
+    registry = load_registry() if registry is None else registry
+    index = {metric["metric_id"]: metric for metric in registry["metrics"]}
+    if not isinstance(metric_id, str) or metric_id not in index:
+        raise ValueError("指标未在目录中登记")
+    metric = index[metric_id]
+    start = _checked_date(start, "起始日期")
+    end = _checked_date(end, "结束日期")
+    as_of = _checked_date(as_of, "观测日")
+    if start is not None and end is not None and start >= end:
+        raise ValueError("起始日期必须早于结束日期，结束当天不计入")
+    if "base_from" in metric:
+        sql, params, citation = _compile_legacy(
+            metric, start, end, as_of, filters, group_by, time_field_override, registry,
+        )
+    else:
+        sql, params, citation = _compile_v2(
+            metric, index, start, end, as_of, filters, group_by, time_field_override, registry,
+        )
+    citation = _metric_card(metric) | citation
+    return sql, params, citation
+
+
+def _intent_prompt(candidates, registry, as_of):
+    cards = [_metric_card(metric) for metric in candidates]
+    tables = {}
+    metadata = {} if all("base_from" in metric for metric in candidates) else _v2_metadata()
+    for metric, card in zip(candidates, cards):
+        if "base_from" in metric:
+            card["allowed_time_fields"] = metric["allowed_time_fields"]
+            card["allowed_dimensions"] = metric["allowed_dimensions"]
+        for table in card["primary_tables"]:
+            if table in metadata and table not in tables:
+                schema = metadata[table]
+                tables[table] = {
+                    "业务时间列": schema["times"],
+                    "枚举维度及别名": schema["enums"],
+                    "归一化规则": schema["normalization"],
+                }
+        if metric["metric_id"] == _BALANCE_METRIC:
+            card["关联维度"] = {"product_type": {
+                "来源表": "dwd_loan_application",
+                "枚举值及别名": metadata["dwd_loan_application"]["enums"]["product_type"],
+            }}
+    sections = {
+        "候选指标": json.dumps(cards, ensure_ascii=False),
+        "业务枚举": json.dumps(tables or registry.get("enums", {}), ensure_ascii=False),
+        "全局业务观测日": as_of,
+    }
+    if "dimension_enums" in registry:
+        sections["维度枚举"] = json.dumps(registry["dimension_enums"], ensure_ascii=False)
+    instructions = (
+        "你是借贷指标意图解析器。只输出一个 JSON 对象，禁止生成 SQL。"
+        "字段为 mode（compile、guidance_only 或 none）、metric_id（候选 ID 或 null）、"
+        "related_metric_ids（相关候选 ID 数组）、start、end、time_field_override、"
+        "group_by、filters、reason（一句中文）。缺省值用 null，空数组用 []。"
+        "日期为 YYYY-MM-DD，start 含当天，end 是排除的第一天。"
+        "仅在问题明确指定快照日时另填 as_of。默认从全局业务观测日起解析相对日期。"
+        "仅当一个标准指标可以完整回答问题时使用 compile，不能省略期间、口径或筛选条件。"
+        "time_field_override 只在用户明确指定其他业务时间列时填写，区分提交、审批、放款和到账。"
+        "group_by 最多一个维度，使用事实表枚举列名、卡片明确允许的关联列名、month 或 quarter。"
+        "filters 格式为 [{field,operator,value}]，operator 为 eq 或 in，只使用允许的枚举维度和值。"
+        "同名字段优先使用指标事实表字段，其他关联维度只有卡片明确列出才能用于 compile。"
+        "同比、环比、排名、TopN、历史拉链、需关联筛选、多指标或跨粒度计算使用 guidance_only，"
+        "并列出所需指标。目录已有同口径单项指标时可以直接选择。"
+        "存在口径冲突且无法确定具体口径时使用 guidance_only，并列出相关指标。"
+        "无关问题、预测或不需要标准指标的业务解释返回 none。\n"
+    )
+    return instructions + "\n".join(f"{key}：{value}" for key, value in sections.items()), sections
 
 
 def _call_metric_llm(question: str, system_prompt: str) -> str:
@@ -218,63 +576,132 @@ def _call_metric_llm(question: str, system_prompt: str) -> str:
     return content
 
 
+def _scope_reason(question: str) -> str | None:
+    # 电话渠道编码可以作为枚举值，显式敏感列名仍由同一个拦截规则检查。
+    question = unicodedata.normalize("NFKC", question)
+    text = re.sub(r"\b(?:contact_channel|ptp_channel|action_type)\s*[=:：]\s*['\"]?phone\b", "", question, flags=re.I)
+    if _SENSITIVE.search(text) or _WRITE.search(question):
+        return "涉及敏感列或数据变更，超出 L1 指标查询范围"
+    return None
+
+
+def _guidance(details, cards, reason):
+    details["items"]["处理模式"] = "口径增强下传"
+    details["injected_to_model"]["下游指标口径"] = json.dumps(cards, ensure_ascii=False)
+    return {"matched": False, "mode": "guidance_only", "reason": reason, "metric_guidance": cards}
+
+
+def _answer_text(citation, result):
+    name = citation["name"]
+    if "rows" in result:
+        if not result["rows"]:
+            return f"{name}：无符合条件的分组"
+        return f"{name}：{json.dumps(result['rows'], ensure_ascii=False)}"
+    value = result["value"]
+    if value is None:
+        return f"{name}：无可计算结果"
+    display = f"{value:.2%}" if citation["answer_type"] == "scalar_rate" else f"{value:,.2f}".rstrip("0").rstrip(".")
+    return f"{name}：{display}"
+
+
 def resolve_with_metric_layer(question, conn, as_of=DEFAULT_AS_OF, llm_caller=None, *, trace_details=None) -> dict:
-    """解析并执行治理指标。测试可注入 caller(question, system_prompt)，返回 JSON 文本或字典。"""
-    scope_reason = _scope_reason(question)
-    if scope_reason:
-        return {"matched": False, "reason": scope_reason}
+    """解析并执行治理指标。注入的 caller 可返回 JSON 文本或字典。"""
     details = {} if trace_details is None else trace_details
     items = details.setdefault("items", {})
+    items["处理模式"] = "未命中"
+    scope_reason = _scope_reason(question)
+    if scope_reason:
+        return {"matched": False, "mode": "none", "reason": scope_reason}
+
     try:
         registry = load_registry()
-        candidates = registry["metrics"]
+        candidates = retrieve_candidate_metrics(question, registry)
         items["候选指标摘要"] = {"数量": len(candidates), "代表指标": [item["name"] for item in candidates[:5]]}
-        if isinstance(registry, dict) and not {"enums", "dimension_enums"} <= registry.keys():
-            return {"matched": False, "reason": "L1 待 Phase C 适配 v2 资产"}
-        as_of = _checked_date(as_of, "as_of")
+        items["候选召回指标"] = [
+            {"指标 ID": item["metric_id"], "名称": item["name"], "得分": item["score"]} for item in candidates
+        ]
+        if not candidates:
+            return {"matched": False, "mode": "none", "reason": "本地召回未找到相关标准指标"}
+        as_of = _checked_date(as_of, "全局业务观测日") or DEFAULT_AS_OF
         caller = llm_caller if llm_caller is not None else _call_metric_llm
-        system_prompt, sections = _intent_prompt(registry, as_of)
+        system_prompt, sections = _intent_prompt(candidates, registry, as_of)
+        details["injected_to_model"] = {"L1 意图模型提示词": system_prompt}
         with capture_prompt_sections(L1, sections):
             reply = caller(question, system_prompt)
         intent = parse_json(reply) if isinstance(reply, str) else reply
     except (OSError, RuntimeError, ValueError, KeyError, IndexError, TypeError) as exc:
-        return {"matched": False, "status": "error", "reason": f"L1 意图解析失败（{type(exc).__name__}）"}
+        return {"matched": False, "mode": "none", "status": "error",
+                "reason": f"L1 意图解析失败（{type(exc).__name__}）"}
 
-    if not isinstance(intent, dict) or type(intent.get("can_answer_by_metric")) is not bool:
-        return {"matched": False, "reason": "L1 意图缺少布尔字段 can_answer_by_metric"}
-    if not intent["can_answer_by_metric"]:
-        reason = intent.get("reason")
-        if not isinstance(reason, str) or not reason.strip():
-            reason = "模型判断该问题超出单指标范围"
-        return {"matched": False, "reason": reason.strip()[:300]}
+    if not isinstance(intent, dict):
+        return {"matched": False, "mode": "none", "reason": "L1 意图必须是 JSON 对象"}
+    mode = intent.get("mode")
+    legacy_plan = "mode" not in intent and type(intent.get("can_answer_by_metric")) is bool
+    if legacy_plan:
+        mode = "compile" if intent["can_answer_by_metric"] else "none"
+    if mode not in ("compile", "guidance_only", "none"):
+        return {"matched": False, "mode": "none", "reason": "L1 意图缺少有效的处理模式"}
 
+    reason = intent.get("reason")
+    reason = reason.strip()[:300] if isinstance(reason, str) else ""
+    if mode == "none":
+        return {"matched": False, "mode": "none", "reason": reason or "模型判断无需使用标准指标"}
+
+    index = {metric["metric_id"]: metric for metric in candidates}
     metric_id = intent.get("metric_id")
-    items["模型选择的指标 ID"] = metric_id
-    if metric_id == "avg_approved_amount" and not _AVG_APPLICATION_GRAIN.search(question):
-        return {"matched": False, "reason": "平均授信额度需要明确按获批申请笔数计算"}
-    if metric_id in ("disbursed_amount", "disbursed_count", "service_fee_total"):
-        if _REGISTRATION.search(question) and _PERIOD.search(question) and not _LOAN_TIME_ANCHOR.search(question):
-            return {"matched": False, "reason": "涉及注册和放款，统计期间的时间角色需要澄清"}
-        if "逾期" in question or re.search(r"(?<!不)含服务费|加上服务费|本金与服务费", question):
-            return {"matched": False, "reason": "放款指标无法表达附加的逾期或合计金额条件"}
+    related = intent.get("related_metric_ids", [])
+    if not isinstance(related, list) or any(not isinstance(key, str) or key not in index for key in related):
+        return {"matched": False, "mode": "none", "reason": "关联指标必须来自候选列表"}
+    if metric_id is not None and (not isinstance(metric_id, str) or metric_id not in index):
+        return {"matched": False, "mode": "none", "reason": "选中指标必须来自候选列表"}
+    metric_ids = list(dict.fromkeys(([metric_id] if metric_id else []) + related))
+    if not metric_ids:
+        return {"matched": False, "mode": "none", "reason": "L1 意图未选出相关标准指标"}
+
+    cards = [_metric_card(index[key]) for key in metric_ids]
+    details["matched_metric"] = cards[0]
+    items["选中指标"] = {"指标 ID": cards[0]["metric_id"], "名称": cards[0]["name"]}
+    items["解析条件"] = {
+        "起始日期": intent.get("start"), "结束日期（当天不计）": intent.get("end"),
+        "快照日期": intent.get("as_of"), "指定时间列": intent.get("time_field_override"),
+        "筛选": intent.get("filters") or [], "分组": intent.get("group_by") or [],
+    }
+    if mode == "guidance_only" or metric_id is None or len(cards) > 1 or _COMPLEX_TRANSFORM.search(question):
+        return _guidance(details, cards, reason if mode == "guidance_only" and reason else
+                         "问题需要组合指标或复杂计算，已提供相关指标口径")
+
     try:
         intent_as_of = intent.get("as_of")
         sql, params, citation = compile_metric_sql(
             metric_id, intent.get("start"), intent.get("end"), as_of if intent_as_of is None else intent_as_of,
             intent.get("filters"), intent.get("group_by"), intent.get("time_field_override"), registry,
         )
-        details["generated_sql"] = sql
-        items["选中指标"] = {"指标 ID": citation["metric_id"], "名称": citation["name"],
-                             "时间字段": citation["time_field"], "口径公式": citation["select_expr"],
-                             "固定筛选条件": citation["base_where"]}
+    except (ValueError, KeyError, TypeError) as exc:
+        reason = str(exc) if isinstance(exc, ValueError) else "指标配置无法用于确定性编译"
+        return _guidance(details, cards, reason)
+
+    details["generated_sql"] = sql
+    violations = detect_sql_security_violations(sql)
+    if any(token.strip('`"[]') == "load_extension" for kind, token in _sql_tokens(sql)
+           if kind in ("word", "identifier")):
+        violations.append("unauthorized_sql_operation")
+    if violations:
+        return {"matched": False, "mode": "none", "status": "blocked", "reason": "指标 SQL 未通过只读安全检查",
+                "security_violations": violations}
+
+    try:
         cursor = conn.execute(sql, params)
         if citation["answer_type"] == "table_grouped":
             columns = [column[0] for column in cursor.description]
             result = {"rows": [dict(zip(columns, row)) for row in cursor]}
         else:
             result = {"value": cursor.fetchone()[0]}
-    except ValueError as exc:
-        return {"matched": False, "reason": str(exc)}
     except sqlite3.Error as exc:
-        return {"matched": False, "status": "error", "reason": f"L1 指标 SQL 执行失败（{type(exc).__name__}）"}
-    return {"matched": True, "generated_sql": sql, "citation": citation, **result}
+        return {"matched": False, "mode": "none", "status": "error",
+                "reason": f"L1 指标 SQL 执行失败（{type(exc).__name__}）"}
+
+    items["处理模式"] = "确定性编译"
+    items["选中指标"].update({"时间字段": citation["time_field"], "口径公式": citation["select_expr"],
+                            "固定筛选条件": citation["base_where"]})
+    return {"matched": True, "mode": "compile", "generated_sql": sql, "citation": citation,
+            "answer_text": _answer_text(citation, result), **result}
