@@ -964,7 +964,15 @@ def resolve_with_ontology_obda(question: str, conn, as_of: str = DEFAULT_AS_OF, 
     try:
         as_of = _checked_date(as_of, "观测日")
         context = load_ontology_context()
-        pack = build_ontology_semantic_pack(question, context, hinted_tables=(metric_guidance or {}).get("primary_tables"))
+        hinted_tables = []
+        if isinstance(metric_guidance, dict):
+            hinted_tables = list(metric_guidance.get("primary_tables") or [])
+        elif isinstance(metric_guidance, list):
+            hinted_tables = list(dict.fromkeys(
+                table for card in metric_guidance if isinstance(card, dict)
+                for table in (card.get("primary_tables") or [])
+            ))
+        pack = build_ontology_semantic_pack(question, context, hinted_tables=hinted_tables or None)
         _trace_pack(details, pack)
         tables = pack["selected_tables"]
         if not tables:

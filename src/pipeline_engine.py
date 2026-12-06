@@ -354,6 +354,27 @@ def run_query(question: str, plugins: PluginConfig, as_of: str = DEFAULT_AS_OF, 
     return response
 
 
+def _format_metric_guidance(cards: list[dict]) -> str:
+    lines = ["以下为 L1 指标语义层匹配到的标准口径参考，请严格遵循其中的表名、字段、过滤条件与口径注意事项："]
+    for card in cards:
+        tables = "、".join(card.get("primary_tables", []))
+        lines.append(
+            f"- {card.get('name')}（{card.get('metric_id')}）：{card.get('business_definition', '')} "
+            f"默认时间字段：{card.get('default_time_field') or '无'}；主表：{tables or '见参考 SQL'}；"
+            f"基础过滤：{card.get('base_where') or '无'}；口径注意：{card.get('calculation_notes') or '无'}；"
+            f"参考 SQL：{card.get('compiled_sql') or '无'}"
+        )
+    return "\n".join(lines)
+
+
+def _with_l1_guidance(caller, guidance_text: str):
+    def call(caller_layer, question, system_prompt, user_prompt, config=None):
+        enriched = "\n".join((user_prompt, guidance_text))
+        with capture_prompt_sections(L1, {"L1 指标口径提示": guidance_text}):
+            return caller(caller_layer, question, system_prompt, enriched, config)
+    return call
+
+
 def _route_query(response: dict, routes: list, as_of: str, agent_enabled: bool, model_caller, retry_caller,
                  semantic_intent: dict | None) -> None:
     question, trace = response["question"], response["trace"]
@@ -362,6 +383,7 @@ def _route_query(response: dict, routes: list, as_of: str, agent_enabled: bool, 
     policy_only = needs_policy and semantic_intent["query_intent"] == "policy_only"
     database = nullcontext((None, [])) if policy_only else guarded_readonly_db()
     layer_start = time.perf_counter()
+    metric_guidance = None
     try:
         with database as (conn, violations):
             for layer, resolve in routes:
@@ -371,7 +393,11 @@ def _route_query(response: dict, routes: list, as_of: str, agent_enabled: bool, 
                     if needs_policy and layer != L3:
                         result = {"matched": False, "reason": "问题需要业务知识依据，当前层无法完整回答"}
                     else:
-                        options = {"semantic_intent": semantic_intent} if layer == L3 else {}
+                        options = {}
+                        if layer == L3:
+                            options["semantic_intent"] = semantic_intent
+                        elif layer == L2 and metric_guidance:
+                            options["metric_guidance"] = metric_guidance
                         result = resolve(question, conn, as_of, trace_details=details,
                                          llm_caller=lambda text, prompt: model_caller(layer, text, prompt, text)[0],
                                          **options)
@@ -379,11 +405,16 @@ def _route_query(response: dict, routes: list, as_of: str, agent_enabled: bool, 
                 step = {}
                 if layer == L1:
                     details["items"]["路由是否命中"] = result["matched"]
+                    if result.get("metric_guidance"):
+                        metric_guidance = result["metric_guidance"]
                 if layer == L2:
                     step["fanout_guard"] = citation.get("fanout_guard")
                     step["relationship_paths"] = citation.get("relationship_paths", [])
                 if layer == L3 and result["matched"]:
                     step["mode"] = result["mode"]
+                for extra_key in ("matched_metric", "ontology_context"):
+                    if extra_key in details:
+                        step[extra_key] = details.pop(extra_key)
                 security = [*violations, *result.get("security_violations", [])]
                 status = result.get("status", "matched" if result["matched"] else "skipped")
                 if security:
@@ -406,8 +437,14 @@ def _route_query(response: dict, routes: list, as_of: str, agent_enabled: bool, 
             if response["route_layer"] == L0:
                 layer_start = time.perf_counter()
                 items = {}
+                l0_caller, l0_retry_caller = model_caller, retry_caller
+                l1_guidance_text = _format_metric_guidance(metric_guidance) if metric_guidance else None
+                if l1_guidance_text:
+                    items["承接 L1 指标口径"] = [card.get("name") or card.get("metric_id") for card in metric_guidance]
+                    l0_caller = _with_l1_guidance(model_caller, l1_guidance_text)
+                    l0_retry_caller = _with_l1_guidance(retry_caller, l1_guidance_text)
                 with capture_llm_calls() as calls:
-                    response.update(_run_l0(question, conn, violations, model_caller, items, as_of,
+                    response.update(_run_l0(question, conn, violations, l0_caller, items, as_of,
                                             relative_times=response["global_context"]["relative_times"]))
                 retry_reason = response.pop("_retry_reason", None)
                 status = response["status"]
@@ -417,10 +454,11 @@ def _route_query(response: dict, routes: list, as_of: str, agent_enabled: bool, 
                 empty = status == "unanswered" or (status == "ok" and retry_reason)
                 _append_step(trace, L0, layer_start, status="empty" if empty else status,
                              matched=status == "ok", reason=reason, calls=calls,
-                             details={"items": items, "generated_sql": response["generated_sql"]},
+                             details={"items": items, "generated_sql": response["generated_sql"],
+                                      "injected_to_model": l1_guidance_text},
                              security_violations=list(dict.fromkeys(violations)))
                 if agent_enabled and retry_reason and not any(step.get("security_violations") for step in trace):
-                    _retry_l0(response, conn, violations, retry_reason, as_of, retry_caller)
+                    _retry_l0(response, conn, violations, retry_reason, as_of, l0_retry_caller)
     except sqlite3.Error as exc:
         response["answer_text"] = f"只读数据库访问失败（{type(exc).__name__}）"
         _append_step(trace, "database", layer_start, status="error", matched=False, reason=response["answer_text"])

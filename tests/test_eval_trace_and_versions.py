@@ -164,6 +164,48 @@ class EvalTraceTests(unittest.TestCase):
         self.check_call(step, *prompts[0], body, [(L2, "本体类与公开属性"), (L2, "关系及基数")])
         self.assertEqual((result["llm_call_count"], result["total_tokens"]), (1, 24))
 
+    def test_l1_guidance_flows_to_l2_and_l0(self):
+        question = "2026年每个月的放款本金环比变化怎么样？"
+        l1_reply = json.dumps({
+            "mode": "guidance_only", "metric_id": "loan_suc_amt",
+            "related_metric_ids": ["loan_suc_amt"], "reason": "含月度环比窗口计算，交下游结合口径生成 SQL",
+        }, ensure_ascii=False)
+        sql = "SELECT COUNT(*) FROM dwd_loan_application WHERE loan_status = 'disbursed'"
+
+        # 1) L1 -> L2 联动：L2 系统提示词应收到 L1 下传的 loan_suc_amt 口径
+        l2_prompts = []
+
+        def caller_l1_l2(layer, _q, system_prompt, user_prompt):
+            if layer == L1:
+                return l1_reply, model_body(l1_reply, 12)
+            l2_prompts.append((system_prompt, user_prompt))
+            return f"```sql\n{sql}\n```", model_body(sql, 18)
+
+        res_l2 = run_query(question, PluginConfig(metric_layer=True, ontology_obda=True), model_caller=caller_l1_l2)
+        s_l1, s_l2 = self.check_steps(res_l2, [L1, L2])
+        self.assertEqual(res_l2["route_layer"], L2)
+        self.assertFalse(s_l1["matched"])
+        self.assertTrue(s_l2["matched"])
+        self.assertIn("loan_suc_amt", l2_prompts[0][0])
+        self.assertIn("ontology_context", s_l2)
+
+        # 2) L1 -> L0 回退（未开 L2 时）：L0 用户提示词应收到 L1 口径提示并记录注入来源
+        l0_prompts = []
+
+        def caller_l1_l0(layer, _q, system_prompt, user_prompt):
+            if layer == L1:
+                return l1_reply, model_body(l1_reply, 10)
+            l0_prompts.append((system_prompt, user_prompt))
+            return f"```sql\n{sql}\n```", model_body(sql, 15)
+
+        res_l0 = run_query(question, PluginConfig(metric_layer=True), model_caller=caller_l1_l0)
+        s1, s0 = self.check_steps(res_l0, [L1, L0])
+        self.assertEqual(res_l0["route_layer"], L0)
+        self.assertIn("loan_suc_amt", l0_prompts[0][1])
+        self.assertIn("disbursed_amount", l0_prompts[0][1])
+        sources = {(sec["source"], sec["name"]) for sec in s0["llm_calls"][0]["injected_sections"]}
+        self.assertIn((L1, "L1 指标口径提示"), sources)
+
     def test_rag_captures_top_chunks_and_both_modes(self):
         for mode, intent, question, sql in (
             ("doc_only", "policy_only", "高风险客户与授信审批评级有什么区别？", None),

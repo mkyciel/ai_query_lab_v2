@@ -139,20 +139,22 @@ class TestLLMAudit(unittest.TestCase):
             rows = llm_audit.load_recent_llm_logs(layer=layer, status="success")
             self.assertEqual({row["question"] for row in rows}, {str(i) for i in range(index, 18, 3)})
 
-    def test_pipeline_audits_l0_when_l1_and_l2_defer_v2_assets(self):
-        with patch.object(llm_audit.urllib.request, "urlopen",
-                          return_value=response("SELECT COUNT(*) FROM dwd_user_info;")) as send:
-            result = run_query("用户共有多少人？", PluginConfig(metric_layer=True, ontology_obda=True))
-        send.assert_called_once()
+    def test_pipeline_audits_v2_l1_and_l2_when_enabled(self):
+        replies = iter([
+            response('{"mode":"none","metric_id":null,"reason":"非标准单指标，转本体层处理"}'),
+            response("```sql\nSELECT COUNT(*) FROM dwd_user_info;\n```"),
+        ])
+        with patch.object(llm_audit.urllib.request, "urlopen", side_effect=lambda *args, **kwargs: next(replies)) as send:
+            result = run_query("2026年注册用户有多少人？", PluginConfig(metric_layer=True, ontology_obda=True))
+        self.assertEqual(send.call_count, 2)
         self.assertEqual(result["status"], "ok")
-        self.assertEqual(result["route_layer"], llm_audit.L0)
-        self.assertEqual([step["layer"] for step in result["trace"]], [llm_audit.L1, llm_audit.L2, llm_audit.L0])
-        for step in result["trace"][:2]:
-            self.assertFalse(step["matched"])
-            self.assertIn("待 Phase C 适配 v2 资产", step["reason"])
-        record, = llm_audit.load_recent_llm_logs()
-        self.assertEqual(record["caller_layer"], llm_audit.L0)
-        self.assertEqual(record["status"], "success")
+        self.assertEqual(result["route_layer"], llm_audit.L2)
+        self.assertEqual([step["layer"] for step in result["trace"]], [llm_audit.L1, llm_audit.L2])
+        self.assertFalse(result["trace"][0]["matched"])
+        self.assertTrue(result["trace"][1]["matched"])
+        records = llm_audit.load_recent_llm_logs()
+        self.assertEqual({record["caller_layer"] for record in records}, {llm_audit.L1, llm_audit.L2})
+        self.assertTrue(all(record["status"] == "success" for record in records))
 
     def test_l0_without_plugins_uses_the_global_observation_date(self):
         for expression, as_of, start, end in (
