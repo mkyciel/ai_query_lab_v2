@@ -5,6 +5,7 @@ import json
 import re
 import sqlite3
 import time
+from contextlib import nullcontext
 from dataclasses import dataclass, fields
 from inspect import signature
 from uuid import uuid4
@@ -21,14 +22,18 @@ from baseline_text2sql import (
     resolve_relative_times,
 )
 from llm_audit import (
-    L0, L1, L2, L4_ROUTER, call_chat_completion_audited, capture_llm_calls, capture_model_callback, capture_prompt_sections,
+    L0, L1, L2, L4_ROUTER, L5_ATTRIBUTION, call_chat_completion_audited, capture_llm_calls, capture_model_callback,
+    capture_prompt_sections,
 )
-from plugins.agent_orchestrator import L5, L5_RETRY, agent_plan, call_retry_llm, evidence_summary
+from plugins.agent_orchestrator import (
+    ATTRIBUTION_LABEL, L5, L5_RETRY, agent_plan, call_retry_llm, evidence_summary, inspect_query_result,
+    run_attribution_analysis,
+)
 from plugins.guardrails import L4, assess_guardrails
 from plugins.hybrid_rag import L3, resolve_with_hybrid_rag
 from plugins.metric_layer import resolve_with_metric_layer
-from plugins.ontology_obda import resolve_with_ontology_obda
-from plugins.semantic_router import classify_intent
+from plugins.ontology_obda import _blocked_columns, load_ontology_context, ontology_sql_scope, resolve_with_ontology_obda
+from plugins.semantic_router import classify_intent, fallback_query_intent
 from project_paths import DEFAULT_AS_OF
 
 
@@ -36,6 +41,7 @@ _STAGE_LABELS = {
     L5: "L5 Agent 编排规划", L4: "L4 安全与澄清护栏", L1: "L1 指标语义层",
     L2: "L2 本体 / OBDA 图谱", L3: "L3 三源知识检索", L0: "L0 兜底 Text-to-SQL",
     L4_ROUTER: "轻量语义意图路由", L5_RETRY: "L5 Agent 反思纠错", "database": "只读数据库访问",
+    L5_ATTRIBUTION: ATTRIBUTION_LABEL,
 }
 _STATUS_SUMMARIES = {
     "planned": "已规划执行顺序。",
@@ -96,15 +102,15 @@ def _run_l0(question: str, conn: sqlite3.Connection, violations: list[str], mode
     return _execute_l0_sql(raw_text, conn, violations, items)
 
 
-def _execute_l0_sql(raw_text: str, conn: sqlite3.Connection, violations: list[str], items: dict) -> dict:
+def _execute_l0_sql(raw_text: str, conn: sqlite3.Connection, violations: list[str], items: dict, *, sql_check=None) -> dict:
     sql = extract_sql_from_response(raw_text)
     if sql is None:
         items["SQL 安全门禁"] = "模型未生成 SQL"
         return {"status": "unanswered", "answer_text": raw_text}
-    patterns = detect_sql_security_violations(sql)
+    patterns = (sql_check or detect_sql_security_violations)(sql)
     if patterns:
         violations.extend(patterns)
-        items["SQL 安全门禁"] = "静态检查已拦截"
+        items["SQL 安全门禁"] = "执行前安全检查已拦截" if sql_check else "静态检查已拦截"
         return {"status": "blocked", "answer_text": "L0 生成的 SQL 触发安全拦截", "generated_sql": sql}
 
     items["SQL 安全门禁"] = "已通过静态检查"
@@ -133,21 +139,34 @@ def _execute_l0_sql(raw_text: str, conn: sqlite3.Connection, violations: list[st
     return {**result, "answer_text": json.dumps(rows, ensure_ascii=False, default=str), "rows": rows}
 
 
-def _retry_l0(response: dict, conn: sqlite3.Connection, violations: list[str], reason: str, as_of: str, llm_caller) -> None:
+def _retry_l0(response: dict, conn: sqlite3.Connection, violations: list[str], reason: str, as_of: str, llm_caller, *,
+              quality_check=False, ontology_sections=None, ontology_tables=None) -> None:
     start = time.perf_counter()
     trace_reason = "初次 SQL 执行报错" if response["status"] == "error" else reason
     original_sql = response["generated_sql"]
     items = {"触发原因": reason, "首次 SQL": original_sql, "SQL 安全门禁": "待模型生成 SQL", "只读执行状态": "尚未执行"}
     with capture_llm_calls() as calls:
         try:
-            raw_text = call_retry_llm(response["question"], get_database_ddl(conn), original_sql, reason, as_of, llm_caller)
-            retry = _execute_l0_sql(raw_text, conn, violations, items)
+            if ontology_tables:
+                sensitive, deprecated = _blocked_columns(load_ontology_context())
+                scope = ontology_sql_scope(conn, ontology_tables, sensitive, deprecated)
+            else:
+                scope = nullcontext((get_database_ddl(conn), None))
+            with scope as (ddl, sql_check):
+                raw_text = call_retry_llm(response["question"], ddl, original_sql, reason, as_of, llm_caller,
+                                          source_layer=response["route_layer"], ontology_sections=ontology_sections)
+                retry = _execute_l0_sql(raw_text, conn, violations, items, sql_check=sql_check)
         except (OSError, RuntimeError, ValueError, KeyError, IndexError, TypeError, sqlite3.Error) as exc:
             retry = {"status": "error", "answer_text": f"反思调用失败（{type(exc).__name__}）"}
     retry_issue = retry.pop("_retry_reason", None)
-    recovered = retry["status"] == "ok" and retry_issue is None
     retry_status = retry["status"]
     retry_message = retry["answer_text"]
+    if quality_check and retry_status == "ok" and retry_issue is None:
+        retry_issue = inspect_query_result(response["question"], retry.get("generated_sql"),
+                                           retry.get("rows"), retry.get("value"))
+        if retry_issue:
+            retry_status, retry_message = "error", retry_issue
+    recovered = retry_status == "ok" and retry_issue is None
     if recovered:
         retry_message = "反思 SQL 已通过校验并返回数据"
     elif retry_status == "ok":
@@ -299,19 +318,26 @@ def run_query(question: str, plugins: PluginConfig, as_of: str = DEFAULT_AS_OF, 
             semantic_intent, method = classify_intent(question, as_of, _caller_with_context(caller, {}, time_descriptions))
         policy_only = plugins.hybrid_rag and semantic_intent["query_intent"] == "policy_only"
         hybrid = plugins.hybrid_rag and semantic_intent["query_intent"] == "hybrid_data_policy"
-    data_routes = [(layer, resolve) for layer, resolve in routes if layer != L3] if hybrid else routes
+    query_intent = semantic_intent["query_intent"] if semantic_intent else fallback_query_intent(question)
+    attribution = query_intent == "attribution_analysis"
+    run_attribution = attribution and plugins.agent_orchestrator
+    data_routes = [(layer, resolve) for layer, resolve in routes if layer != L3] if hybrid or attribution else routes
     if plugins.agent_orchestrator:
         layer_start = time.perf_counter()
         route_priority = [L4_ROUTER] if needs_router else []
         if plugins.guardrails:
             route_priority.append(L4)
-        if not policy_only:
+        if run_attribution:
+            route_priority.append(L5_ATTRIBUTION)
+        elif not policy_only:
             route_priority += [layer for layer, _ in data_routes] + [L0, L5_RETRY]
         if policy_only or hybrid:
             route_priority.append(L3)
         plan = agent_plan(response["enabled_plugins"], route_priority)
         if policy_only:
             plan.update(retry_limit=0, reason="规划制度答疑，汇总知识引用。")
+        elif run_attribution:
+            plan.update(retry_limit=0, reason="按趋势、维度贡献和漏斗环节规划多步归因取数。")
         _append_step(trace, plan.pop("layer"), layer_start, status="planned", matched=False, reason=plan.pop("reason"),
                      details={"items": {"启用插件": plan["enabled_plugins"],
                                         "路由优先级": [_STAGE_LABELS[layer] for layer in plan["route_priority"]],
@@ -328,6 +354,7 @@ def run_query(question: str, plugins: PluginConfig, as_of: str = DEFAULT_AS_OF, 
                          "查询意图": {
                              "data_only": "纯数据查询", "policy_only": "纯制度解释",
                              "hybrid_data_policy": "数据查询与制度解释",
+                             "attribution_analysis": "数据波动归因分析",
                          }[semantic_intent["query_intent"]],
                      }}, semantic_intent=semantic_intent)
     context = {}
@@ -349,7 +376,18 @@ def run_query(question: str, plugins: PluginConfig, as_of: str = DEFAULT_AS_OF, 
     if response["route_layer"] == L0:
         default_metric = context.get("metric_resolution", {})
         uses_default = default_metric.get("resolution") == "default"
-        if not policy_only:
+        if run_attribution:
+            layer_start = time.perf_counter()
+            try:
+                with guarded_readonly_db() as (conn, _):
+                    response.update(run_attribution_analysis(
+                        question, conn, as_of, model_caller=_caller_with_context(caller, guidance, time_descriptions),
+                        trace=trace,
+                    ))
+            except sqlite3.Error as exc:
+                response.update(route_layer=L5_ATTRIBUTION, answer_text=f"只读数据库访问失败（{type(exc).__name__}）")
+                _append_step(trace, "database", layer_start, status="error", matched=False, reason=response["answer_text"])
+        elif not policy_only:
             _route_query(response, data_routes, as_of, plugins.agent_orchestrator,
                          _caller_with_context(caller, guidance, time_descriptions, data_branch=hybrid),
                          _caller_with_context(llm_caller if llm_caller is not None else model_caller,
@@ -434,6 +472,8 @@ def _route_query(response: dict, routes: list, as_of: str, agent_enabled: bool, 
     question, trace = response["question"], response["trace"]
     layer_start = time.perf_counter()
     metric_guidance = None
+    retry_reason = None
+    ontology_sections = ontology_tables = None
     try:
         with guarded_readonly_db() as (conn, violations):
             for layer, resolve in routes:
@@ -477,16 +517,21 @@ def _route_query(response: dict, routes: list, as_of: str, agent_enabled: bool, 
                         generated_sql=result["generated_sql"], value=result.get("value"),
                         rows=result.get("rows"), citations=result["citations"] if layer == L3 else [citation],
                     )
+                    if layer == L2:
+                        ontology_sections = details.get("sql_prompt_sections")
+                        ontology_tables = citation.get("selected_tables")
+                    if layer == L1 and step.get("matched_metric"):
+                        metric_guidance = [step["matched_metric"]]
                     break
+            l1_guidance_text = _format_metric_guidance(metric_guidance) if metric_guidance else None
+            data_retry_caller = _with_l1_guidance(retry_caller, l1_guidance_text) if l1_guidance_text else retry_caller
             if response["route_layer"] == L0:
                 layer_start = time.perf_counter()
                 items = {}
-                l0_caller, l0_retry_caller = model_caller, retry_caller
-                l1_guidance_text = _format_metric_guidance(metric_guidance) if metric_guidance else None
+                l0_caller = model_caller
                 if l1_guidance_text:
                     items["承接 L1 指标口径"] = [card.get("name") or card.get("metric_id") for card in metric_guidance]
                     l0_caller = _with_l1_guidance(model_caller, l1_guidance_text)
-                    l0_retry_caller = _with_l1_guidance(retry_caller, l1_guidance_text)
                 with capture_llm_calls() as calls:
                     response.update(_run_l0(question, conn, violations, l0_caller, items, as_of,
                                             relative_times=response["global_context"]["relative_times"]))
@@ -501,8 +546,15 @@ def _route_query(response: dict, routes: list, as_of: str, agent_enabled: bool, 
                              details={"items": items, "generated_sql": response["generated_sql"],
                                       "injected_to_model": l1_guidance_text},
                              security_violations=list(dict.fromkeys(violations)))
-                if agent_enabled and retry_reason and not any(step.get("security_violations") for step in trace):
-                    _retry_l0(response, conn, violations, retry_reason, as_of, l0_retry_caller)
+            if agent_enabled:
+                if retry_reason:
+                    if not any(step.get("security_violations") for step in trace):
+                        _retry_l0(response, conn, violations, retry_reason, as_of, data_retry_caller)
+                elif response["status"] == "ok" and response["generated_sql"]:
+                    issue = inspect_query_result(question, response["generated_sql"], response["rows"], response["value"])
+                    if issue:
+                        _retry_l0(response, conn, violations, issue, as_of, data_retry_caller, quality_check=True,
+                                  ontology_sections=ontology_sections, ontology_tables=ontology_tables)
     except sqlite3.Error as exc:
         response["answer_text"] = f"只读数据库访问失败（{type(exc).__name__}）"
         _append_step(trace, "database", layer_start, status="error", matched=False, reason=response["answer_text"])

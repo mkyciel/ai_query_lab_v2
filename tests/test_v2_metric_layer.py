@@ -283,6 +283,16 @@ class TestV2MetricLayer(unittest.TestCase):
                 self.assertEqual(json.loads(details["injected_to_model"]["下游指标口径"]), cards)
                 self.assertIn("候选指标", details["injected_to_model"]["L1 意图模型提示词"])
 
+    def test_intent_prompt_limits_compile_and_distinguishes_campaign_spend(self):
+        candidates = layer.retrieve_candidate_metrics("渠道日投放总花费", self.registry)
+        self.assertTrue(candidates)
+        prompt, _ = layer._intent_prompt(candidates, self.registry, DEFAULT_AS_OF)
+        self.assertIn("compile 仅用于纯单一标准指标的单值或常规维度分组", prompt)
+        self.assertIn("占比、比重、份额、同比、环比、TopN 排名", prompt)
+        self.assertIn("并列返回多个不同指标时，必须使用 guidance_only", prompt)
+        self.assertIn("dim_mkt_campaign.actual_spend，属于活动属性，返回 none", prompt)
+        self.assertIn("dws_mkt_channel_cost_daily.total_cost，不可代替营销活动的实际支出", prompt)
+
     def test_sensitive_and_write_requests_skip_model_and_sql(self):
         for question in (
             "查询注册用户数和身份证号码", "查询phone_masked和授信件均", "从用户表删除注册数据",
