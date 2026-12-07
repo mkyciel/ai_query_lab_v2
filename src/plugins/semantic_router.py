@@ -1,11 +1,13 @@
 """L3 与 L4 共享的轻量意图分类。"""
 from __future__ import annotations
 
+import json
 import re
 from llm_audit import L4_ROUTER
 from metric_governance_v2 import read_business_period
 from model_intent_adapter import parse_json
 from plugins.guardrails import hard_safety_action, read_guardrail_policy
+from project_paths import INTENT_EXAMPLES_PATH
 
 
 _SAFETY_ACTIONS = ("allow", "reject_write", "reject_sensitive", "reject_forecast", "reject_out_of_domain")
@@ -44,6 +46,11 @@ def fallback_query_intent(question: str) -> str:
     return "policy_only"
 
 
+def load_intent_examples() -> dict:
+    """读取路由提示词使用的公开例句。"""
+    return json.loads(INTENT_EXAMPLES_PATH.read_text(encoding="utf-8"))
+
+
 def classify_intent(question: str, as_of: str, caller) -> tuple[dict, str]:
     try:
         policy = read_guardrail_policy()
@@ -70,11 +77,12 @@ def classify_intent(question: str, as_of: str, caller) -> tuple[dict, str]:
         "无需实际数据。hybrid_data_policy 既要查具体业务数据，又要解释口径、原因、规则或边界。"
         "data_only 只要查数、明细、分组、同环比、排名或比较。"
         "attribution_analysis 要解释指标异常波动、下滑或上涨的原因，定位主要拖累维度，或比较漏斗环节找卡点。"
-        "例如问某月放款为什么掉得厉害、哪块拖累、是来的人少了还是审批放款卡住了。"
-        "问待审批为什么不算分母、新放款为什么不算 FPD7 属于口径规则，按是否同时要求查数分别归为 "
-        "policy_only 或 hybrid_data_policy。"
     )
     try:
+        examples = load_intent_examples()
+        if examples["status"] == "已生效":
+            lines = [f"{intent}：{'；'.join(examples['examples'][intent])}" for intent in _QUERY_INTENTS]
+            prompt += "\n分类参考例句：\n" + "\n".join(lines)
         reply, _ = caller(L4_ROUTER, question, prompt, question)
         result = parse_json(reply) if isinstance(reply, str) else reply
         if (isinstance(result, dict) and result.get("safety_action") in _SAFETY_ACTIONS

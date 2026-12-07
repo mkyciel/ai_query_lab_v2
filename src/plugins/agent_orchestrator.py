@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 import sqlite3
 import time
@@ -27,66 +28,88 @@ L5 = "L5_agent_orchestrator"
 L5_RETRY = "L5_agent_retry"
 ATTRIBUTION_LABEL = "L5 多步归因探索"
 
-_PERIOD_COLUMNS = {"环比": re.compile(r"环比|month[ _-]?over[ _-]?month|(?<![a-z])mom(?![a-z])", re.I),
-                   "同比": re.compile(r"同比|year[ _-]?over[ _-]?year|(?<![a-z])yoy(?![a-z])", re.I)}
-_SHARE = re.compile(r"占比|比重|比例|份额")
-_RATIO_COLUMN = re.compile(r"占比|比重|比例|份额|百分比|(?<![a-z])(?:share|ratio|pct|percent|percentage|rate)(?![a-z])", re.I)
+_PERIOD_COLUMNS = {
+    "mom": ("环比", re.compile(r"环比|month[ _-]?over[ _-]?month|(?<![a-z])mom(?![a-z])", re.I)),
+    "yoy": ("同比", re.compile(r"同比|year[ _-]?over[ _-]?year|(?<![a-z])yoy(?![a-z])", re.I)),
+}
+_RATIO_COLUMN = re.compile(r"占比|比重|比例|份额|百分比|(?<![a-z])(?:share|ratio|pct|percent|percentage)(?![a-z])", re.I)
 _DIMENSION_COLUMN = re.compile(
-    r"^(?:统计|业务)?(?:月|月份|年月|日期|季度|年份|维度|渠道|大区|地区|编号)$|"
-    r"^(?:month|year|quarter|day|date|week|period|region|channel)$|(?:^|_)(?:id|code)$", re.I,
+    r"^(?:统计|业务)?(?:月|月份|年月|日期|季度|年份|维度|渠道|大区|地区|编号|排名|名次)$|"
+    r"^(?:month|year|quarter|day|date|week|period|region|channel|rank|ranking)$|(?:^|_)(?:id|code)$", re.I,
 )
-_NUMBER = re.compile(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)")
-_QUANTITY = re.compile(
-    r"数量|金额|总额|总量|笔数|人数|户数|多少(?!\s*%)|几[笔人户元万]|"
-    r"(?:放款|借款|申请|进件|成交|注册|通过|取消|回收|入催|投放|还款|获客)[量额数]"
-)
+_NUMBER = re.compile(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?")
 
 
 def _is_number(value):
-    return type(value) in (int, float) or isinstance(value, str) and bool(_NUMBER.fullmatch(value.strip()))
+    if isinstance(value, str):
+        value = value.strip()
+        return bool(_NUMBER.fullmatch(value)) and math.isfinite(float(value))
+    return type(value) is int or type(value) is float and math.isfinite(value)
 
 
 def _is_null(value):
-    return value is None or isinstance(value, str) and value.strip().upper() == "NULL"
+    return value is None or isinstance(value, str) and value.strip().upper() in ("", "NULL")
 
 
-def inspect_query_result(question: str, generated_sql: str | None, rows: list[dict] | None, value) -> str | None:
-    """检查结果形状和空值，无需再次调用模型。"""
+def _percent_text(value):
+    return isinstance(value, str) and value.strip().endswith(("%", "％"))
+
+
+def _share_totals_match(cells):
+    values = [cell.strip().rstrip("%％").strip() if _percent_text(cell) else cell for cell in cells]
+    if not all(_is_number(value) for value in values):
+        return False
+    total = sum(float(value) for value in values)
+    return 95 <= total <= 105 or (not any(_percent_text(cell) for cell in cells) and 0.95 <= total <= 1.05)
+
+
+def inspect_query_result(question: str, generated_sql: str | None, rows: list[dict] | None, value, *,
+                         analysis_spec: dict | None = None) -> str | None:
+    """按 L1 输出的分析要求检查结果列与空值。"""
+    if not analysis_spec:
+        return None
+    calcs = analysis_spec.get("derived_calcs", [])
     rows = rows or []
     columns = list(rows[0]) if rows else []
     measures = [column for column in columns if not _DIMENSION_COLUMN.search(column)]
-    if rows:
-        for period, aliases in _PERIOD_COLUMNS.items():
-            if period not in question:
-                continue
-            period_columns = [column for column in columns if aliases.search(column)]
-            if not period_columns:
-                if len(measures) <= 1:
-                    return f"问题要求计算{period}，但返回结果缺少{period}列，请补充对应变化率列。"
-                last = next((column for column in reversed(measures) if all(
-                    _is_null(cell) or _is_number(cell.strip().removesuffix("%") if isinstance(cell, str) else cell)
-                    for cell in (row.get(column) for row in rows)
-                )), None)
-                if last is not None:
-                    period_columns = [last]
-            if any(_is_null(row.get(column)) for row in rows for column in period_columns):
-                return "返回结果的环比/同比存在空值（常见原因是未往前多拉取上一周期数据），请扩大基期时间窗口后再外层筛选目标区间。"
-        if columns and re.search(r"\d{4}\s*年|\d{4}-\d{2}", question) and re.search(
-            r"每(?:个)?月|各月|逐月|按月|月度|月均|分月", question
-        ):
-            months = [row.get(columns[0]) for row in rows if not _is_null(row.get(columns[0]))]
-            if months and all(re.fullmatch(r"0?[1-9]|1[0-2]", str(month)) for month in months):
-                return "月份列缺少四位年份，请将月份列统一格式化为 YYYY-MM（如 2026-01）。"
-    clauses = re.split(r"[，,。；;、]|以及|并(?:计算|给出|列出)?|同时|和|与|及", question)
-    if _SHARE.search(question) and any(_QUANTITY.search(part) and not _SHARE.search(part) for part in clauses):
-        has_share = any(
-            _RATIO_COLUMN.search(column)
-            or any(isinstance(row.get(column), str) and row[column].strip().endswith("%") for row in rows)
-            for column in columns
-        )
+    for calc, (label, aliases) in _PERIOD_COLUMNS.items():
+        if calc not in calcs:
+            continue
+        period_columns = [column for column in columns if aliases.search(column)]
+        if not period_columns:
+            return f"结果缺少{label}列，请扩大基期时间窗口并返回对应变化率。"
+        if any(_is_null(row.get(column)) for row in rows for column in period_columns):
+            return f"{label}列存在空值，请扩大基期时间窗口后再在最外层筛选目标区间。"
+
+    if analysis_spec.get("time_grain") == "month" and columns and all(
+        re.fullmatch(r"0?[1-9]|1[0-2]", str(row.get(columns[0]))) for row in rows
+    ):
+        return "月份列缺少四位年份，请将月份列统一格式化为 YYYY-MM。"
+
+    if "share" in calcs:
+        share_columns = [
+            column for column in measures
+            if not any(aliases.search(column) for _, aliases in _PERIOD_COLUMNS.values())
+            and (_RATIO_COLUMN.search(column) or any(_percent_text(row.get(column)) for row in rows))
+        ]
         numeric_count = sum(any(_is_number(row.get(column)) for row in rows) for column in measures)
-        if not has_share and (numeric_count == 1 or not rows and _is_number(value)):
+        if analysis_spec.get("requires_quantity") and not share_columns and (
+            numeric_count == 1 or not rows and _is_number(value)
+        ):
             return "问题同时要求统计数值与占比，但结果仅返回了单列数值，请补充占比列。"
+        for column in share_columns:
+            cells = [row.get(column) for row in rows]
+            if all(_is_null(cell) for cell in cells):
+                return f"占比列 {column} 全部为空，请检查分子与分母。"
+            if (analysis_spec.get("share_scope") == "full" and "top_n" not in calcs and len(rows) >= 2
+                    and not _share_totals_match(cells)):
+                return f"全量拆分的占比列 {column} 合计应约为 100%，请检查分组范围与统一分母。"
+
+    if "top_n" in calcs and not any(
+        _is_number(cell) or _percent_text(cell) and _is_number(cell.strip().rstrip("%％"))
+        for column in measures for cell in (row.get(column) for row in rows)
+    ):
+        return "前若干项排名缺少结果或数值列，请返回排名依据的数值。"
     return None
 
 
@@ -140,13 +163,10 @@ _ATTRIBUTION_METHOD = """
 优先使用相关 DWD 主事实表逐笔取数，只有用户明确指定日报口径时才考虑 DWS 日报。
 只用提供的公开列。禁止使用敏感列和废弃列，按本体的合法枚举、表内字段关系与关联基数取数。
 按题意推进以下阶段，最后一轮根据已有证据给结论：
-1. 确认异常幅度和前后多月趋势。统一时间归属、统计范围和业务口径，月份输出 YYYY-MM。
-2. 按相关业务维度分解增减贡献，对最大拖累维做二维交叉下钻（如大区×渠道）。
-   可在同一查询中用分层聚合分别返回单维贡献和二维交叉贡献。
-3. 对比锁定客群与全盘，定位漏斗变化。放款漏斗对比申请量、审批通过率、批后取消率和件均，
-   统一队列和分母。其他指标使用与该指标相关的环节。
-4. 分点报告现象幅度、主要单维及二维拖累、漏斗卡点和数据边界。引用探索轮次和查到的数值，
-   说明哪些推断尚无法验证。没有证据时不要猜测政策、系统故障、竞品等库外原因。
+1. 确认变化幅度和前后多期趋势。统一时间归属、统计范围和业务口径，月份输出 YYYY-MM。
+2. 按相关业务维度分层对比增减贡献，定位主要贡献维度，再按需交叉下钻。
+3. 对比相关业务环节及分层客群与整体表现，定位变化发生在哪些环节，统一队列和分母。
+4. 报告变化幅度、主要贡献和相关环节，引用实查探索轮次与数值，并说明库内证据能验证的范围。
 """
 
 

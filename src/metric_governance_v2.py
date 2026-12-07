@@ -25,7 +25,7 @@ COMPUTED_FIELDS = {"compiled_sql", "last_preview_value", "sql_tables", "upstream
                    "downstream_ids", "root_tables", "formatted_value"}
 COMMON_FIELDS = {"metric_id", "name", "aliases", "metric_type", "domain", "department_owner",
                  "conflict_group", "unit", "answer_type", "business_definition", "calculation_notes",
-                 "default_time_field", "primary_tables", "is_default", "as_of_mode"}
+                 "default_time_field", "primary_tables", "is_default", "as_of_mode", "spans_entities", "clarify_note"}
 ATOMIC_FIELDS = {"source_table", "aggregation", "measure_expr", "base_where", "custom_sql"}
 COMPOSITE_FIELDS = {"compose_mode", "numerator_id", "denominator_id", "formula", "depends_on", "custom_sql"}
 SQL_QUOTE_OR_COMMENT = re.compile(r"""'(?:''|[^'])*'|"(?:["]["]|[^"])*"|`(?:``|[^`])*`|\[[^\]]*\]|--[^\r\n]*|/\*[\s\S]*?(?:\*/|$)""")
@@ -227,6 +227,12 @@ def _normalize_metric(source, catalog, schema):
         notes = _text(source, "calculation_notes", optional=True)
         if notes:
             metric["calculation_notes"] = notes
+    if "spans_entities" in source:
+        if type(source["spans_entities"]) is not bool:
+            raise GovernanceError("spans_entities 必须为布尔值。")
+        metric["spans_entities"] = source["spans_entities"]
+    if "clarify_note" in source:
+        metric["clarify_note"] = _text(source, "clarify_note", optional=True)
     if not METRIC_ID.fullmatch(metric["metric_id"]):
         raise GovernanceError("metric_id 必须为 2–64 位小写英文字母、数字或下划线，并以字母开头。")
     metric.update(metric_type=metric_type,

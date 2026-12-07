@@ -91,7 +91,14 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "注册",
+            "正式注册日"
+          ],
+          "clarify_candidate": true
         },
         "gender": {
           "name": "gender",
@@ -356,7 +363,13 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "date",
+          "time_aliases": [
+            "旧版注册日"
+          ],
+          "clarify_candidate": false
         },
         "reg_source_old": {
           "name": "reg_source_old",
@@ -494,7 +507,13 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "首次授信申请"
+          ],
+          "clarify_candidate": false
         },
         "first_loan_time": {
           "name": "first_loan_time",
@@ -511,7 +530,13 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "首次放款"
+          ],
+          "clarify_candidate": false
         },
         "etl_load_time": {
           "name": "etl_load_time",
@@ -528,9 +553,17 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "technical",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "入仓时间",
+            "加载时间"
+          ],
+          "clarify_candidate": false
         }
-      }
+      },
+      "default_time_field": "register_time"
     },
     "DwdUserRiskLevelHist": {
       "class_id": "DwdUserRiskLevelHist",
@@ -575,7 +608,13 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "date",
+          "time_aliases": [
+            "版本生效日"
+          ],
+          "clarify_candidate": false
         },
         "valid_to": {
           "name": "valid_to",
@@ -592,7 +631,13 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "date",
+          "time_aliases": [
+            "版本失效日"
+          ],
+          "clarify_candidate": false
         },
         "is_current": {
           "name": "is_current",
@@ -865,7 +910,13 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "date",
+          "time_aliases": [
+            "风险评估日"
+          ],
+          "clarify_candidate": false
         },
         "etl_load_time": {
           "name": "etl_load_time",
@@ -882,9 +933,17 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "technical",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "入仓时间",
+            "加载时间"
+          ],
+          "clarify_candidate": false
         }
-      }
+      },
+      "default_time_field": null
     },
     "DwdUserCityLevelHist": {
       "class_id": "DwdUserCityLevelHist",
@@ -929,7 +988,13 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "date",
+          "time_aliases": [
+            "版本生效日"
+          ],
+          "clarify_candidate": false
         },
         "valid_to": {
           "name": "valid_to",
@@ -946,7 +1011,13 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "date",
+          "time_aliases": [
+            "版本失效日"
+          ],
+          "clarify_candidate": false
         },
         "is_current": {
           "name": "is_current",
@@ -1215,9 +1286,17 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "technical",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "入仓时间",
+            "加载时间"
+          ],
+          "clarify_candidate": false
         }
-      }
+      },
+      "default_time_field": null
     },
     "DwdUserTag": {
       "class_id": "DwdUserTag",
@@ -1542,7 +1621,13 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "最近登录日"
+          ],
+          "clarify_candidate": false
         },
         "rfm_segment": {
           "name": "rfm_segment",
@@ -1630,7 +1715,13 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "date",
+          "time_aliases": [
+            "标签快照日"
+          ],
+          "clarify_candidate": false
         },
         "etl_load_time": {
           "name": "etl_load_time",
@@ -1647,9 +1738,17 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "technical",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "入仓时间",
+            "加载时间"
+          ],
+          "clarify_candidate": false
         }
-      }
+      },
+      "default_time_field": null
     },
     "DimLoanProduct": {
       "class_id": "DimLoanProduct",
@@ -1949,7 +2048,13 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "date",
+          "time_aliases": [
+            "配置生效日"
+          ],
+          "clarify_candidate": false
         },
         "effective_to": {
           "name": "effective_to",
@@ -1966,7 +2071,13 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "date",
+          "time_aliases": [
+            "配置失效日"
+          ],
+          "clarify_candidate": false
         },
         "currency": {
           "name": "currency",
@@ -2029,7 +2140,8 @@
           "sensitive": false,
           "normalize_enum": false
         }
-      }
+      },
+      "default_time_field": null
     },
     "DimLoanPricingTier": {
       "class_id": "DimLoanPricingTier",
@@ -2120,7 +2232,13 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "date",
+          "time_aliases": [
+            "配置生效日"
+          ],
+          "clarify_candidate": false
         },
         "effective_to": {
           "name": "effective_to",
@@ -2137,7 +2255,13 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "date",
+          "time_aliases": [
+            "配置失效日"
+          ],
+          "clarify_candidate": false
         },
         "annual_interest_rate": {
           "name": "annual_interest_rate",
@@ -2329,7 +2453,13 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "date",
+          "time_aliases": [
+            "定价批准日"
+          ],
+          "clarify_candidate": false
         },
         "etl_load_time": {
           "name": "etl_load_time",
@@ -2346,9 +2476,17 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "technical",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "入仓时间",
+            "加载时间"
+          ],
+          "clarify_candidate": false
         }
-      }
+      },
+      "default_time_field": null
     },
     "DimMktCampaign": {
       "class_id": "DimMktCampaign",
@@ -2473,7 +2611,15 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "date",
+          "time_aliases": [
+            "开始",
+            "启动",
+            "上线"
+          ],
+          "clarify_candidate": true
         },
         "end_date": {
           "name": "end_date",
@@ -2490,7 +2636,14 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "date",
+          "time_aliases": [
+            "结束",
+            "下线"
+          ],
+          "clarify_candidate": true
         },
         "product_id": {
           "name": "product_id",
@@ -2725,9 +2878,17 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "technical",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "入仓时间",
+            "加载时间"
+          ],
+          "clarify_candidate": false
         }
-      }
+      },
+      "default_time_field": "start_date"
     },
     "DwdMktCouponGrant": {
       "class_id": "DwdMktCouponGrant",
@@ -2844,7 +3005,14 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "发放",
+            "发券"
+          ],
+          "clarify_candidate": true
         },
         "claim_time": {
           "name": "claim_time",
@@ -2861,7 +3029,14 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "领取",
+            "领券"
+          ],
+          "clarify_candidate": true
         },
         "redeem_time": {
           "name": "redeem_time",
@@ -2878,7 +3053,14 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "核销",
+            "用券"
+          ],
+          "clarify_candidate": true
         },
         "expire_time": {
           "name": "expire_time",
@@ -2895,7 +3077,14 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "券到期日",
+            "失效时间"
+          ],
+          "clarify_candidate": false
         },
         "coupon_status": {
           "name": "coupon_status",
@@ -3074,9 +3263,17 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "technical",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "入仓时间",
+            "加载时间"
+          ],
+          "clarify_candidate": false
         }
-      }
+      },
+      "default_time_field": "grant_time"
     },
     "DwsMktChannelCostDaily": {
       "class_id": "DwsMktChannelCostDaily",
@@ -3104,7 +3301,14 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "date",
+          "time_aliases": [
+            "统计日",
+            "业务日期"
+          ],
+          "clarify_candidate": true
         },
         "channel": {
           "name": "channel",
@@ -3364,9 +3568,17 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "technical",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "入仓时间",
+            "加载时间"
+          ],
+          "clarify_candidate": false
         }
-      }
+      },
+      "default_time_field": "stat_date"
     },
     "DwdCreditBureauSnapshot": {
       "class_id": "DwdCreditBureauSnapshot",
@@ -3427,7 +3639,14 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "征信快照日",
+            "征信观察日"
+          ],
+          "clarify_candidate": true
         },
         "bureau_score": {
           "name": "bureau_score",
@@ -3746,9 +3965,17 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "technical",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "入仓时间",
+            "加载时间"
+          ],
+          "clarify_candidate": false
         }
-      }
+      },
+      "default_time_field": "snapshot_time"
     },
     "DwdCreditApplication": {
       "class_id": "DwdCreditApplication",
@@ -3928,7 +4155,16 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "发起",
+            "申请",
+            "提交",
+            "进件"
+          ],
+          "clarify_candidate": true
         },
         "apply_amount": {
           "name": "apply_amount",
@@ -4077,7 +4313,16 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "审批",
+            "审核",
+            "获批",
+            "授信审批"
+          ],
+          "clarify_candidate": true
         },
         "region": {
           "name": "region",
@@ -4145,7 +4390,13 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "旧授信提交时间"
+          ],
+          "clarify_candidate": false
         },
         "credit_amt_legacy": {
           "name": "credit_amt_legacy",
@@ -4196,7 +4447,13 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "旧授信审批时间"
+          ],
+          "clarify_candidate": false
         },
         "etl_load_time": {
           "name": "etl_load_time",
@@ -4213,7 +4470,14 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "technical",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "入仓时间",
+            "加载时间"
+          ],
+          "clarify_candidate": false
         },
         "decision_mode": {
           "name": "decision_mode",
@@ -4256,9 +4520,17 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "date",
+          "time_aliases": [
+            "额度到期日",
+            "额度有效期"
+          ],
+          "clarify_candidate": false
         }
-      }
+      },
+      "default_time_field": "apply_time"
     },
     "DwdLoanApplication": {
       "class_id": "DwdLoanApplication",
@@ -4455,7 +4727,16 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "发起",
+            "申请",
+            "提交",
+            "申贷"
+          ],
+          "clarify_candidate": true
         },
         "loan_amount": {
           "name": "loan_amount",
@@ -4591,7 +4872,16 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "审批",
+            "审核",
+            "决审",
+            "借款审批"
+          ],
+          "clarify_candidate": true
         },
         "disbursement_time": {
           "name": "disbursement_time",
@@ -4608,7 +4898,15 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "放款",
+            "下款",
+            "出款"
+          ],
+          "clarify_candidate": true
         },
         "disbursed_amount": {
           "name": "disbursed_amount",
@@ -4710,7 +5008,14 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "到账",
+            "到卡"
+          ],
+          "clarify_candidate": true
         },
         "loan_amt": {
           "name": "loan_amt",
@@ -4872,7 +5177,14 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "technical",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "入仓时间",
+            "加载时间"
+          ],
+          "clarify_candidate": false
         },
         "is_first_loan": {
           "name": "is_first_loan",
@@ -4915,7 +5227,14 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "账务登记日",
+            "记账时间"
+          ],
+          "clarify_candidate": false
         },
         "booking_load_time": {
           "name": "booking_load_time",
@@ -4932,7 +5251,13 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "technical",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "账务入仓时间"
+          ],
+          "clarify_candidate": false
         },
         "booked_amount": {
           "name": "booked_amount",
@@ -4966,9 +5291,17 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "取消时间",
+            "取消日"
+          ],
+          "clarify_candidate": false
         }
-      }
+      },
+      "default_time_field": "apply_time"
     },
     "DwdRepaySchedule": {
       "class_id": "DwdRepaySchedule",
@@ -5046,7 +5379,14 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "date",
+          "time_aliases": [
+            "原应还日",
+            "展期前应还日"
+          ],
+          "clarify_candidate": false
         },
         "due_date": {
           "name": "due_date",
@@ -5063,7 +5403,16 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "date",
+          "time_aliases": [
+            "到期",
+            "应还",
+            "应还日",
+            "还款日"
+          ],
+          "clarify_candidate": true
         },
         "principal_due": {
           "name": "principal_due",
@@ -5182,7 +5531,15 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "date",
+          "time_aliases": [
+            "实还",
+            "已还",
+            "结清日"
+          ],
+          "clarify_candidate": true
         },
         "paid_principal": {
           "name": "paid_principal",
@@ -5390,7 +5747,14 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "technical",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "入仓时间",
+            "加载时间"
+          ],
+          "clarify_candidate": false
         },
         "partial_paid_date": {
           "name": "partial_paid_date",
@@ -5407,7 +5771,13 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "date",
+          "time_aliases": [
+            "部分还款日期"
+          ],
+          "clarify_candidate": false
         },
         "partial_paid_principal": {
           "name": "partial_paid_principal",
@@ -5441,9 +5811,16 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "date",
+          "time_aliases": [
+            "分期展期生效日"
+          ],
+          "clarify_candidate": false
         }
-      }
+      },
+      "default_time_field": "due_date"
     },
     "DwdRepayEarlySettlement": {
       "class_id": "DwdRepayEarlySettlement",
@@ -5521,7 +5898,14 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "请求时间",
+            "申请时间"
+          ],
+          "clarify_candidate": true
         },
         "settlement_time": {
           "name": "settlement_time",
@@ -5538,7 +5922,14 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "结清完成时间",
+            "实际结清日"
+          ],
+          "clarify_candidate": true
         },
         "remaining_principal": {
           "name": "remaining_principal",
@@ -5730,9 +6121,17 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "technical",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "入仓时间",
+            "加载时间"
+          ],
+          "clarify_candidate": false
         }
-      }
+      },
+      "default_time_field": "settlement_time"
     },
     "DwdRepayLoanExtension": {
       "class_id": "DwdRepayLoanExtension",
@@ -5810,7 +6209,14 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "请求时间",
+            "申请时间"
+          ],
+          "clarify_candidate": true
         },
         "effective_time": {
           "name": "effective_time",
@@ -5827,7 +6233,13 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "展期生效日"
+          ],
+          "clarify_candidate": true
         },
         "orig_maturity_date": {
           "name": "orig_maturity_date",
@@ -5844,7 +6256,13 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "date",
+          "time_aliases": [
+            "原合同到期日"
+          ],
+          "clarify_candidate": false
         },
         "new_maturity_date": {
           "name": "new_maturity_date",
@@ -5861,7 +6279,13 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "date",
+          "time_aliases": [
+            "调整后合同到期日"
+          ],
+          "clarify_candidate": false
         },
         "extended_months": {
           "name": "extended_months",
@@ -6002,9 +6426,17 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "technical",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "入仓时间",
+            "加载时间"
+          ],
+          "clarify_candidate": false
         }
-      }
+      },
+      "default_time_field": "effective_time"
     },
     "DwdCollCase": {
       "class_id": "DwdCollCase",
@@ -6099,7 +6531,13 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "date",
+          "time_aliases": [
+            "入催"
+          ],
+          "clarify_candidate": true
         },
         "entry_dpd": {
           "name": "entry_dpd",
@@ -6368,7 +6806,13 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "date",
+          "time_aliases": [
+            "结案"
+          ],
+          "clarify_candidate": true
         },
         "recovered_principal": {
           "name": "recovered_principal",
@@ -6419,7 +6863,13 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "date",
+          "time_aliases": [
+            "催回"
+          ],
+          "clarify_candidate": true
         },
         "etl_load_time": {
           "name": "etl_load_time",
@@ -6436,9 +6886,17 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "technical",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "入仓时间",
+            "加载时间"
+          ],
+          "clarify_candidate": false
         }
-      }
+      },
+      "default_time_field": "entry_date"
     },
     "DwdCollAction": {
       "class_id": "DwdCollAction",
@@ -6499,7 +6957,14 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "作业时间",
+            "催收动作日"
+          ],
+          "clarify_candidate": true
         },
         "action_type": {
           "name": "action_type",
@@ -6744,7 +7209,13 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "date",
+          "time_aliases": [
+            "跟进日"
+          ],
+          "clarify_candidate": false
         },
         "etl_load_time": {
           "name": "etl_load_time",
@@ -6761,9 +7232,17 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "technical",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "入仓时间",
+            "加载时间"
+          ],
+          "clarify_candidate": false
         }
-      }
+      },
+      "default_time_field": "action_time"
     },
     "DwdCollPtp": {
       "class_id": "DwdCollPtp",
@@ -6858,7 +7337,17 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "date",
+          "time_aliases": [
+            "承诺日",
+            "承诺日期",
+            "承诺时间",
+            "作出承诺"
+          ],
+          "clarify_candidate": true,
+          "clarify_note": "作出还款承诺的日期，用于统计当期作出的承诺。与约定最晚还款日期的统计范围不同，未指定日期角色时需确认。"
         },
         "promise_due_date": {
           "name": "promise_due_date",
@@ -6875,7 +7364,16 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "date",
+          "time_aliases": [
+            "承诺到期日",
+            "承诺应还日",
+            "约定还款日"
+          ],
+          "clarify_candidate": true,
+          "clarify_note": "约定最晚还款的日期，用于统计当期应履行的承诺。与作出承诺日期的统计范围不同，未指定日期角色时需确认。"
         },
         "promised_amount": {
           "name": "promised_amount",
@@ -6909,7 +7407,13 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "date",
+          "time_aliases": [
+            "承诺实际还款日"
+          ],
+          "clarify_candidate": false
         },
         "actual_paid_amount": {
           "name": "actual_paid_amount",
@@ -7064,9 +7568,17 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "technical",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "入仓时间",
+            "加载时间"
+          ],
+          "clarify_candidate": false
         }
-      }
+      },
+      "default_time_field": null
     },
     "DwsLoanSummaryDaily": {
       "class_id": "DwsLoanSummaryDaily",
@@ -7096,7 +7608,14 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "date",
+          "time_aliases": [
+            "统计日",
+            "业务日期"
+          ],
+          "clarify_candidate": true
         },
         "biz_channel": {
           "name": "biz_channel",
@@ -7419,7 +7938,13 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "technical",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "日报接收截止时间"
+          ],
+          "clarify_candidate": false
         },
         "etl_load_time": {
           "name": "etl_load_time",
@@ -7436,9 +7961,17 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "technical",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "入仓时间",
+            "加载时间"
+          ],
+          "clarify_candidate": false
         }
-      }
+      },
+      "default_time_field": "stat_date"
     },
     "DwsRiskVintageMonthly": {
       "class_id": "DwsRiskVintageMonthly",
@@ -7468,7 +8001,14 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "month",
+          "time_aliases": [
+            "放款批次月",
+            "放款所属月"
+          ],
+          "clarify_candidate": true
         },
         "mob": {
           "name": "mob",
@@ -7615,7 +8155,13 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "business",
+          "time_grain": "date",
+          "time_aliases": [
+            "月末观察日"
+          ],
+          "clarify_candidate": false
         },
         "loan_cnt": {
           "name": "loan_cnt",
@@ -7836,9 +8382,17 @@
           "enum": {},
           "exposed": true,
           "sensitive": false,
-          "normalize_enum": false
+          "normalize_enum": false,
+          "time_role": "technical",
+          "time_grain": "timestamp",
+          "time_aliases": [
+            "入仓时间",
+            "加载时间"
+          ],
+          "clarify_candidate": false
         }
-      }
+      },
+      "default_time_field": "cohort_month"
     }
   },
   "relations": [

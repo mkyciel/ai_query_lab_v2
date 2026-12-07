@@ -51,43 +51,61 @@ def layer_steps(result, layer):
 
 
 class TestResultInspection(unittest.TestCase):
-    def test_period_comparison_checks_named_and_unnamed_columns(self):
-        for question, rows in (
-            ("今年放款环比", [{"month": "2026-01", "mom_rate": None}, {"month": "2026-02", "mom_rate": 0.1}]),
-            ("各月放款同比", [{"月份": "2026-01", "同比增长": "NULL"}, {"月份": "2026-02", "同比增长": None}]),
-            ("查每月放款和环比", [{"月份": "2026-01", "放款本金": 10, "变化": None, "说明": "基期缺失"},
-                               {"月份": "2026-02", "放款本金": 11, "变化": "10%", "说明": "有上升"}]),
+    def test_period_comparison_checks_named_columns_and_null_values(self):
+        for question, calc, rows, message in (
+            ("跟上月比差多少", "mom", [{"month": "2026-01", "mom_rate": None}], "存在空值"),
+            ("和去年同期相比", "yoy", [{"月份": "2026-01", "同比增长": "NULL"}], "存在空值"),
+            ("看看增减", "mom", [{"月份": "2026-01", "放款本金": 10, "变化": 0.1}], "缺少环比列"),
         ):
             with self.subTest(question=question):
-                self.assertIn("扩大基期时间窗口", inspect_query_result(question, None, rows, None))
+                feedback = inspect_query_result(question, None, rows, None, analysis_spec={"derived_calcs": [calc]})
+                self.assertIn(message, feedback)
+                self.assertIn("扩大基期时间窗口", feedback)
 
     def test_month_requires_year_when_requested(self):
         for month in ("01", 1, "12"):
             with self.subTest(month=month):
                 self.assertIn("YYYY-MM", inspect_query_result(
-                    "2026 年各月放款", None, [{"month": month, "amount": 4}], None,
+                    "看下分期发放走势", None, [{"month": month, "amount": 4}], None,
+                    analysis_spec={"time_grain": "month"},
                 ))
         self.assertIsNone(inspect_query_result("每个月的季节性分布", None, [{"month": "01", "amount": 7}], None))
 
     def test_share_requires_both_measures_when_requested(self):
-        question = "各大区分别承接了多少，占比多少？"
-        self.assertIn("请补充占比列", inspect_query_result(question, None, [{"大区": "华东", "订单数": 4}], None))
-        self.assertIn("请补充占比列", inspect_query_result("数量及份额", None, None, 4))
-        self.assertIn("请补充占比列", inspect_query_result("放款量和占比", None, [{"放款量": 7}], None))
-        self.assertIsNone(inspect_query_result(question, None, [{"大区": "华东", "订单数": 4, "share": 0.2}], None))
-        self.assertIsNone(inspect_query_result("各渠道放款金额占比是多少？", None, [{"渠道": "线下", "值": 0.2}], None))
-        self.assertIsNone(inspect_query_result(_MONTHLY_QUESTION, None, [
-            {"month": "2026-01", "amount": 100, "mom": 0.05},
-            {"month": "2026-02", "amount": 110, "mom": 0.1},
-        ], None))
+        spec = {"derived_calcs": ["share"], "requires_quantity": True}
+        question = "分地区查件数和各自份额"
+        for rows, value in (([{"地区": "华南", "件数": 4}], None), (None, 4)):
+            self.assertIn("请补充占比列", inspect_query_result(question, None, rows, value, analysis_spec=spec))
+        self.assertIsNone(inspect_query_result(question, None, [{"件数": 4, "份额": 0.2}], None, analysis_spec=spec))
+        self.assertIn("全部为空", inspect_query_result(question, None, [{"份额": None}], None, analysis_spec=spec))
+
+    def test_full_share_totals_support_both_scales_and_skip_partial_results(self):
+        spec = {"derived_calcs": ["share"], "share_scope": "full"}
+        for pair in ((0.4, 0.6), (0.45, 0.6), (45, 55), ("25%", "75%")):
+            rows = [{"份额": cell} for cell in pair]
+            self.assertIsNone(inspect_query_result("分组构成", None, rows, None, analysis_spec=spec))
+        partial = [{"share": 0.25}, {"share": 0.45}]
+        self.assertIn("合计应约为 100%", inspect_query_result("", None, partial, None, analysis_spec=spec))
+        for overrides in ({"share_scope": "subset"}, {"derived_calcs": ["share", "top_n"]}):
+            self.assertIsNone(inspect_query_result("", None, partial, None, analysis_spec={**spec, **overrides}))
+
+    def test_top_n_requires_result_and_measure_and_no_spec_skips_checks(self):
+        spec = {"derived_calcs": ["top_n"]}
+        for rows in ([], [{"channel": "直销", "rank": 1}]):
+            self.assertIn("缺少结果或数值列", inspect_query_result("", None, rows, None, analysis_spec=spec))
+        self.assertIsNone(inspect_query_result("", None, [{"channel": "直销", "数量": 10}], None, analysis_spec=spec))
+        self.assertIsNone(inspect_query_result("放款环比及份额", None, [{"mom": None}], None, analysis_spec={}))
 
 
 class TestQualityRetry(unittest.TestCase):
+    _MOM_INTENT = {"mode": "guidance_only", "metric_id": "loan_suc_amt",
+                   "derived_calcs": ["mom"], "time_grain": "month"}
+
     def test_l2_quality_feedback_repairs_mom_once(self):
         first_sql = _MONTHLY.format(start="2026-01-01")
         fixed_sql = _MONTHLY.format(start="2025-12-01")
-        caller = Mock(side_effect=[model_reply({"sql": first_sql}), model_reply(fixed_sql)])
-        result = run_query(_MONTHLY_QUESTION, PluginConfig(ontology_obda=True, agent_orchestrator=True),
+        caller = Mock(side_effect=[model_reply(self._MOM_INTENT), model_reply({"sql": first_sql}), model_reply(fixed_sql)])
+        result = run_query(_MONTHLY_QUESTION, PluginConfig(metric_layer=True, ontology_obda=True, agent_orchestrator=True),
                            model_caller=caller)
         self.assertEqual((result["route_layer"], result["status"], result["generated_sql"]), (L2, "ok", fixed_sql))
         with guarded_readonly_db() as (conn, _):
@@ -106,18 +124,33 @@ class TestQualityRetry(unittest.TestCase):
         self.assertIn("表内字段关系", call["system_prompt"])
         self.assertIn('CREATE TABLE "dwd_loan_application"', call["system_prompt"])
         self.assertNotIn('CREATE TABLE "dws_loan_summary_daily"', call["system_prompt"])
-        self.assertEqual(caller.call_count, 2)
+        self.assertEqual(caller.call_count, 3)
 
     def test_failed_quality_retry_preserves_original_and_does_not_retry_again(self):
         sql = _MONTHLY.format(start="2026-01-01")
-        caller = Mock(side_effect=[model_reply({"sql": sql}), model_reply(sql)])
-        result = run_query(_MONTHLY_QUESTION, PluginConfig(ontology_obda=True, agent_orchestrator=True),
+        caller = Mock(side_effect=[model_reply(self._MOM_INTENT), model_reply({"sql": sql}), model_reply(sql)])
+        result = run_query(_MONTHLY_QUESTION, PluginConfig(metric_layer=True, ontology_obda=True, agent_orchestrator=True),
                            model_caller=caller)
         self.assertEqual(result["generated_sql"], sql)
         self.assertIsNone(result["rows"][0]["mom"])
         retry, = layer_steps(result, L5_RETRY)
         self.assertEqual(retry["status"], "error")
-        self.assertEqual(caller.call_count, 2)
+        self.assertEqual(caller.call_count, 3)
+
+    def test_scalar_change_rate_keeps_column_name_for_quality_checks(self):
+        sql = "SELECT AVG(disbursed_amount) / 100 AS mom FROM dwd_loan_application"
+        for ontology in (False, True):
+            with self.subTest(ontology=ontology):
+                caller = Mock(side_effect=[model_reply({**self._MOM_INTENT, "time_grain": None}),
+                                           model_reply({"sql": sql} if ontology else sql)])
+                result = run_query("放款本金跟上月比的变化率", PluginConfig(
+                    metric_layer=True, ontology_obda=ontology, agent_orchestrator=True,
+                ), model_caller=caller)
+                self.assertEqual((result["route_layer"], result["status"]), (L2 if ontology else L0, "ok"))
+                self.assertIsNotNone(result["value"])
+                self.assertIsNone(result["rows"])
+                self.assertFalse(layer_steps(result, L5_RETRY))
+                self.assertEqual(caller.call_count, 2)
 
     def test_l0_error_retry_consumes_only_retry_even_if_result_has_quality_issue(self):
         sql = _MONTHLY.format(start="2026-01-01")
@@ -129,46 +162,46 @@ class TestQualityRetry(unittest.TestCase):
         self.assertEqual(retry["trigger"], "初次 SQL 执行报错")
         self.assertEqual(caller.call_count, 2)
 
-    def test_l0_success_with_missing_year_is_repaired(self):
-        first = "SELECT strftime('%m', disbursement_time) AS month, COUNT(*) AS num FROM dwd_loan_application GROUP BY 1"
+    def test_l0_success_with_missing_year_is_repaired_when_l1_supplies_month_grain(self):
+        first = ("SELECT strftime('%m', disbursement_time) AS month, COUNT(*) AS num FROM dwd_loan_application "
+                 "WHERE disbursement_time IS NOT NULL GROUP BY 1")
         fixed = ("SELECT strftime('%Y-%m', disbursement_time) AS month, COUNT(*) AS num FROM dwd_loan_application "
                  "WHERE disbursement_time >= '2026-01-01' AND disbursement_time < '2027-01-01' GROUP BY 1;")
-        caller = Mock(side_effect=[model_reply(first), model_reply(fixed)])
-        result = run_query("2026 年按月统计放款笔数", PluginConfig(agent_orchestrator=True), model_caller=caller)
+        caller = Mock(side_effect=[model_reply({"mode": "none", "time_grain": "month"}),
+                                   model_reply(first), model_reply(fixed)])
+        result = run_query("2026 年按月统计放款笔数", PluginConfig(metric_layer=True, agent_orchestrator=True),
+                           model_caller=caller)
         self.assertEqual((result["route_layer"], result["generated_sql"]), (L0, fixed))
         self.assertEqual(result["rows"][0]["month"], "2026-01")
         retry, = layer_steps(result, L5_RETRY)
         self.assertIn("YYYY-MM", retry["trigger"])
 
-    def test_l1_grouped_result_missing_share_is_repaired(self):
+    def test_l1_share_requirements_reach_l0_and_retry(self):
+        first = "SELECT region, SUM(disbursed_amount) AS amount FROM dwd_loan_application GROUP BY region"
         fixed = """SELECT region, SUM(disbursed_amount) AS amount,
             SUM(disbursed_amount) / SUM(SUM(disbursed_amount)) OVER () AS share
             FROM dwd_loan_application WHERE loan_status = 'disbursed' GROUP BY region;"""
         caller = Mock(side_effect=[
-            model_reply({"mode": "compile", "metric_id": "loan_suc_amt", "group_by": ["region"]}),
-            model_reply(fixed),
+            model_reply({"mode": "guidance_only", "metric_id": "loan_suc_amt", "derived_calcs": ["share"],
+                         "requires_quantity": True, "share_scope": "full"}),
+            model_reply(first), model_reply(fixed),
         ])
-        result = run_query("按大区看放款本金分别是多少，占比多少？",
+        result = run_query("各大区的放款本金和各自份额是多少？",
                            PluginConfig(metric_layer=True, agent_orchestrator=True), model_caller=caller)
-        self.assertEqual((result["route_layer"], result["generated_sql"]), (L5_RETRY, fixed))
-        self.assertEqual(result["citations"][0]["source"], L5_RETRY)
+        self.assertEqual((result["route_layer"], result["generated_sql"]), (L0, fixed))
+        self.assertEqual(result["analysis_spec"]["derived_calcs"], ["share"])
         self.assertAlmostEqual(sum(row["share"] for row in result["rows"]), 1)
         retry, = layer_steps(result, L5_RETRY)
         self.assertIn("请补充占比列", retry["trigger"])
         self.assertIn("L1 指标语义层", retry["llm_calls"][0]["user_prompt"])
 
-    def test_inspect_catches_missing_mom_column_and_desc_null_mom(self):
-        self.assertIn("缺少环比列", inspect_query_result("2026年每月放款金额环比变化", "SELECT 1",
-                                                         [{"month": "2026-01", "amount": 100}], None))
-        desc_rows = [{"month": "2026-02", "amount": 200, "mom": 0.1}, {"month": "2026-01", "amount": 180, "mom": None}]
-        self.assertIn("存在空值", inspect_query_result("2026年每月放款金额环比变化", "SELECT 1", desc_rows, None))
-
     def test_quality_retry_cannot_read_out_of_scope_fields(self):
         first = _MONTHLY.format(start="2026-01-01")
         caller = Mock(side_effect=[
-            model_reply({"sql": first}), model_reply("SELECT loan_amt FROM dwd_loan_application"),
+            model_reply(self._MOM_INTENT), model_reply({"sql": first}),
+            model_reply("SELECT loan_amt FROM dwd_loan_application"),
         ])
-        result = run_query(_MONTHLY_QUESTION, PluginConfig(ontology_obda=True, agent_orchestrator=True),
+        result = run_query(_MONTHLY_QUESTION, PluginConfig(metric_layer=True, ontology_obda=True, agent_orchestrator=True),
                            model_caller=caller)
         retry, = layer_steps(result, L5_RETRY)
         self.assertEqual(retry["security_violations"], ["deprecated_column_access"])
@@ -238,7 +271,11 @@ class TestAttribution(unittest.TestCase):
             self.assertNotIn('CREATE TABLE "dws_loan_summary_daily"', prompt)
             self.assertNotIn("phone_masked", prompt)
             self.assertNotIn("loan_amt", prompt.split("【全局观测日】")[0])
-            for section in ("DWD 主事实表", "废弃字段禁用清单", "合法枚举", "表内字段关系", "二维交叉", "批后取消率"):
+            method = prompt.split("【", 1)[0]
+            self.assertNotIn("申请量、审批通过率、批后取消率和件均", method)
+            self.assertNotIn("如大区×渠道", method)
+            self.assertIn("引用实查探索轮次与数值", method)
+            for section in ("DWD 主事实表", "废弃字段禁用清单", "合法枚举", "表内字段关系", "交叉下钻", "统一队列和分母"):
                 self.assertIn(section, prompt)
         self.assertIn(json.dumps(steps[0]["rows"][0], ensure_ascii=False), steps[1]["llm_calls"][0]["user_prompt"])
 

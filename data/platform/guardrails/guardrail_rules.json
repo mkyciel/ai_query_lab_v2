@@ -115,30 +115,10 @@
         "承诺还款"
       ]
     },
-    "time_field_aliases": {
-      "dwd_coll_ptp.promise_date": [
-        "承诺日",
-        "承诺日期",
-        "承诺时间"
-      ],
-      "dwd_coll_ptp.promise_due_date": [
-        "承诺到期日",
-        "承诺应还日",
-        "约定还款日"
-      ],
-      "dwd_coll_case.entry_date": [
-        "入催"
-      ],
-      "dwd_loan_application.disbursement_time": [
-        "放款",
-        "下款"
-      ],
-      "dwd_loan_application.fund_arrival_time": [
-        "到账"
-      ],
-      "dwd_user_info.register_time": [
-        "注册"
-      ]
-    }
+    "time_role_waiver_patterns": [
+      "不限(?:时间|日期|月份|期间)|(?:时间|日期|月份|期间)(?:不限|不限制)|全部放款|所有放款",
+      "(?:按|以|仅按)(?:业务|统计|指定|对应|各自|相应|同一)?(?:时间|日期|时点)(?:统计|计算|筛选|为准|归属)",
+      "(?:两个环节|两者|均|都|也)(?:限定|限制|在|按|统计)"
+    ]
   }
 }

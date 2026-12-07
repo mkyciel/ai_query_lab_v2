@@ -20,9 +20,10 @@ from llm_audit import L0, LAYERS, LOG_STATUSES, load_recent_llm_logs
 from metric_governance_v2 import DependencyError, GovernanceError, METRIC_ID, MetricGovernance, compute_lineage
 from model_intent_adapter import config_status
 from ontology_governance_v2 import OntologyGovernance
+from plugins.semantic_router import load_intent_examples
 from project_paths import (
     DB_V2_PATH, DEFAULT_AS_OF, EVAL_DIR, EVAL_HISTORY_PATH, EVAL_RUNS_DIR, GUARDRAILS_DIR, KNOWLEDGE_DIR,
-    MAPPINGS_V2_PATH, ONTOLOGY_V2_PATH, PROJECT_ROOT, SHAPES_V2_PATH, WEB_DIR,
+    INTENT_EXAMPLES_PATH, MAPPINGS_V2_PATH, ONTOLOGY_V2_PATH, PROJECT_ROOT, SHAPES_V2_PATH, WEB_DIR,
 )
 from security_policy_v2 import sensitive_column_names
 
@@ -383,7 +384,7 @@ def lab_metadata_v2(catalog, workspace):
               for table in metrics.pop("physical_tables")]
     dictionary_path = PROJECT_ROOT / "docs" / "data_dictionary_v2.md"
     paths = (DB_V2_PATH, V2_GOVERNANCE.catalog_path, MAPPINGS_V2_PATH, ONTOLOGY_V2_PATH,
-             SHAPES_V2_PATH, dictionary_path, HANDBOOK_V2_PATH, GUARDRAIL_RULES_PATH)
+             SHAPES_V2_PATH, dictionary_path, HANDBOOK_V2_PATH, GUARDRAIL_RULES_PATH, INTENT_EXAMPLES_PATH)
     if V2_GOVERNANCE.export_path.exists():
         paths += (V2_GOVERNANCE.export_path,)
     assets = {path.name: {"filename": path.name,
@@ -406,7 +407,8 @@ def lab_metadata_v2(catalog, workspace):
             "data_dictionary": dictionary, "asset_files": assets,
             "ontology_revision": workspace["revision"], "ontology_drift": workspace["drift"],
             "shacl_rules": workspace["shacl_rules"], "ontology_sources": workspace["sources"],
-            "v2_knowledge": _knowledge_v2(), "v2_guardrails": guardrails}
+            "v2_knowledge": _knowledge_v2(), "v2_guardrails": guardrails,
+            "v2_router_examples": load_intent_examples()}
 
 
 class Handler(BaseHTTPRequestHandler):

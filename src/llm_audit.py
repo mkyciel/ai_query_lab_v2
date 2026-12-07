@@ -21,9 +21,10 @@ from project_paths import LLM_LOGS_DIR
 L0 = "L0_bare_text2sql"
 L1 = "L1_metric_layer"
 L2 = "L2_ontology_obda"
+L4_GUARDRAILS = "L4_guardrails"
 L4_ROUTER = "L4_semantic_router"
 L5_ATTRIBUTION = "L5_attribution"
-LAYERS = (L0, L1, L2, L4_ROUTER, L5_ATTRIBUTION)
+LAYERS = (L0, L1, L2, L4_ROUTER, L4_GUARDRAILS, L5_ATTRIBUTION)
 LOG_STATUSES = ("success", "error")
 _APPEND_LOCK = Lock()
 _CAPTURES = ContextVar("llm_call_captures", default=())

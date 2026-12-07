@@ -289,6 +289,33 @@ class TestV2MetricLayer(unittest.TestCase):
         self.assertIn("并列返回多个不同指标时，必须使用 guidance_only", prompt)
         self.assertIn("dim_mkt_campaign.actual_spend，属于活动属性，返回 none", prompt)
         self.assertIn("dws_mkt_channel_cost_daily.total_cost，不可代替营销活动的实际支出", prompt)
+        for field in ("derived_calcs", "time_grain", "requires_quantity", "share_scope"):
+            self.assertIn(field, prompt)
+
+    def test_analysis_spec_defaults_and_validates_model_fields(self):
+        default = {"derived_calcs": [], "time_grain": None, "requires_quantity": False, "share_scope": None}
+        for reply, expected in (
+            ({"mode": "none"}, default),
+            ({"mode": "none", "derived_calcs": "mom", "time_grain": "hour",
+              "requires_quantity": "true", "share_scope": "unknown"}, default),
+            ({"mode": "none", "derived_calcs": ["mom", "share", {}, "mom"], "time_grain": "month",
+              "requires_quantity": True, "share_scope": "subset"},
+             {"derived_calcs": ["mom", "share"], "time_grain": "month",
+              "requires_quantity": True, "share_scope": "subset"}),
+        ):
+            result = layer.resolve_with_metric_layer("核对放款本金", Mock(), llm_caller=Mock(return_value=reply))
+            self.assertEqual(result["analysis_spec"], expected)
+        result = layer.resolve_with_metric_layer(
+            "跟上月比，放款本金差多少", Mock(),
+            llm_caller=Mock(return_value={"mode": "compile", "metric_id": "loan_suc_amt", "derived_calcs": ["mom"]}),
+        )
+        self.assertEqual((result["mode"], result["analysis_spec"]["derived_calcs"]), ("guidance_only", ["mom"]))
+        conn = Mock()
+        conn.execute.return_value.fetchone.return_value = (12,)
+        result = layer.resolve_with_metric_layer(
+            "放款本金", conn, llm_caller=Mock(return_value={"mode": "compile", "metric_id": "loan_suc_amt"}),
+        )
+        self.assertEqual((result["mode"], result["analysis_spec"]), ("compile", default))
 
     def test_question_words_do_not_bypass_metric_intent(self):
         for question in (

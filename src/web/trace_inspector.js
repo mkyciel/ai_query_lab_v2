@@ -253,7 +253,8 @@
       record.sql_executed_ok === false ? ['SQL 未执行成功', 'neutral'] : null;
     const security = list(record.security_violations);
     const options = list(record.clarification_options);
-    const answer = `<p class="ti-answer">${esc(record.answer_text || '未记录回答文本。')}</p>`;
+    const answer = `<p class="ti-answer">${esc(record.answer_text || '未记录回答文本。')}</p>` +
+      (record.answer_note ? `<p class="ti-answer">${esc(record.answer_note)}</p>` : '');
     const needsClarification = mode === 'query' && record.status === 'clarified';
     const clarification = needsClarification || options.length ?
       `<div class="ti-injection"><strong>待确认的业务口径</strong>

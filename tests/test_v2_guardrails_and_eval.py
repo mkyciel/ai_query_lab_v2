@@ -27,6 +27,7 @@ from baseline_text2sql import (
     normalize_group_key,
 )
 from pipeline_engine import L0, L3, L4_ROUTER, PluginConfig, run_query
+from plugins.semantic_router import classify_intent, load_intent_examples
 from plugins.guardrails import (
     L4,
     assess_guardrails,
@@ -269,50 +270,147 @@ class TestGuardrails(unittest.TestCase):
             self.assertEqual((metric["metric_id"], metric["resolution"]), ("credit_avg_amt", "default"))
         self.assertIsNone(resolve_default_metric("按户均计算平均授信金额", self.config))
 
-    def test_time_roles_and_disambiguation(self):
-        for question, fields in (
-            ("2025年上半年在app注册的用户产生的放款总金额", {
-                "dwd_user_info.register_time", "dwd_loan_application.disbursement_time",
-            }),
-            ("2026年3月授信并放款的金额", {
-                "dwd_credit_application.apply_time", "dwd_credit_application.decision_time",
-                "dwd_loan_application.apply_time", "dwd_loan_application.disbursement_time",
-                "dwd_loan_application.fund_arrival_time",
-            }),
-            ("上个月授信并放款的金额", {
-                "dwd_credit_application.apply_time", "dwd_loan_application.disbursement_time",
-            }),
-        ):
-            with self.subTest(question=question):
-                decision = self.decision(question)
-                self.assertEqual(decision["guardrail_rule"], "time_role")
-                self.assertLessEqual(fields, {item["field"] for item in decision["clarification_details"]["options"]})
-        for question in (
-            "2025年上半年在app注册的用户产生的放款总金额，放款时间不限",
-            "2025年上半年在app注册的用户在2026年3月的放款总金额",
-            "2026年3月授信并放款的金额，按放款时间统计",
-            "2026年3月的放款金额",
-        ):
-            with self.subTest(question=question):
-                self.assertIsNone(self.decision(question))
+    def test_router_injects_configured_examples(self):
+        examples = load_intent_examples()
+        self.assertEqual(examples["status"], "已生效")
+        self.assertTrue(examples["description"])
+        self.assertEqual(set(examples["examples"]),
+                         {"data_only", "policy_only", "hybrid_data_policy", "attribution_analysis"})
+        caller = Mock(return_value=({"safety_action": "allow", "query_intent": "data_only", "reason": "查询数据。"}, {}))
+        result, source = classify_intent("核对展期情况", "2027-01-15", caller)
+        self.assertEqual((result["query_intent"], source), ("data_only", "model"))
+        prompt = caller.call_args.args[2]
+        for sentences in examples["examples"].values():
+            self.assertIn(len(sentences), (1, 2))
+            for sentence in sentences:
+                self.assertIn(sentence, prompt)
 
-    def test_single_entity_uses_business_date_roles_from_metadata(self):
-        decision = self.decision("2026年12月的 PTP 有多少？")
-        self.assertEqual(decision["guardrail_rule"], "time_role")
-        fields = {item["field"] for item in decision["clarification_details"]["options"]}
-        self.assertEqual(fields, {"dwd_coll_ptp.promise_date", "dwd_coll_ptp.promise_due_date",
-                                  "dwd_coll_ptp.actual_paid_date"})
-        for question in ("2026年12月的 PTP 履约率", "按承诺应还日看2026年12月的 PTP",
-                         "按 promise_date 统计2026年12月的 PTP", "2026年12月放款了多少",
-                         "2026年12月在 APP 注册的客户", "2026年12月入催的催收案件"):
+    def test_time_role_resolution_order(self):
+        caller = Mock()
+        for question, field, source in (
+            ("上个月营销活动和借款申请，按出款查", "dwd_loan_application.disbursement_time", "explicit"),
+            ("上个月的授信申请和借款申请，按审批统计", "dwd_credit_application.decision_time", "explicit"),
+            ("上个月的授信申请和借款申请，按借款审批统计", "dwd_loan_application.decision_time", "explicit"),
+            ("上个月借款申请，按放款时间统计", "dwd_loan_application.disbursement_time", "explicit"),
+            ("上个月按用户看授信到放款转化率", "dwd_credit_application.apply_time", "metric_default"),
+            ("上个月按用户看授信到放款转化率，按到账统计", "dwd_loan_application.fund_arrival_time", "explicit"),
+            ("上个月借款申请总数", "dwd_loan_application.apply_time", "entity_default"),
+            ("上个月营销活动产生的借款申请数", "dim_mkt_campaign.start_date", "entity_default"),
+        ):
             with self.subTest(question=question):
-                self.assertIsNone(self.decision(question))
-        synthetic = deepcopy(self.config)
-        entity = synthetic["mappings"]["classes"]["DwdCollPtp"]
-        entity.update(name="独立业务事件", table="test_event")
-        decision = resolve_with_guardrails("上个月的独立业务事件有多少？", synthetic)
+                decision, context = assess_guardrails(question, self.config, model_caller=caller)
+                self.assertIsNone(decision)
+                self.assertEqual(context["time_role_resolution"]["field"], field)
+                self.assertEqual(context["time_role_resolution"]["source"], source)
+        decision, context = assess_guardrails("上个月借款申请，时间不限", self.config, model_caller=caller)
+        self.assertIsNone(decision)
+        self.assertNotIn("time_role_resolution", context)
+        caller.assert_not_called()
+
+    def test_field_notes_drive_ptp_clarification_before_defaults(self):
+        config = deepcopy(self.config)
+        entity = config["mappings"]["classes"]["DwdCollPtp"]
+        entity["default_time_field"] = "promise_date"
+        # 标准指标自身已有明确默认时间且无指标级 clarify_note 时，优先按指标默认时间放行。
+        metric_decision, metric_ctx = assess_guardrails("上个月的 PTP 履约率", config)
+        self.assertIsNone(metric_decision)
+        self.assertEqual(metric_ctx["time_role_resolution"]["field"], "dwd_coll_ptp.promise_due_date")
+        self.assertEqual(metric_ctx["time_role_resolution"]["source"], "metric_default")
+        # 问句无时间条件时不触发时间角色追问。
+        self.assertIsNone(resolve_with_guardrails("累计有多少条还款承诺？", config))
+
+        question = "上个月的还款承诺有多少条？"
+        decision = resolve_with_guardrails(question, config)
         self.assertEqual(decision["guardrail_rule"], "time_role")
-        self.assertIn("test_event.promise_due_date", {item["field"] for item in decision["clarification_details"]["options"]})
+        options = decision["clarification_details"]["options"]
+        self.assertEqual({item["field"] for item in options},
+                         {"dwd_coll_ptp.promise_date", "dwd_coll_ptp.promise_due_date"})
+        self.assertTrue(all(item["clarify_note"] for item in options))
+        self.assertTrue(all("（dwd_coll_ptp." in item for item in decision["clarification_options"]))
+
+        model = Mock(return_value=('{"needs_clarification": true}', {}))
+        self.assertEqual(assess_guardrails(question, config, model_caller=model)[0]["status"], "clarified")
+        model.assert_called_once()
+        self.assertEqual(model.call_args.args[0], L4)
+        self.assertIn("约定最晚还款", model.call_args.args[3])
+        model.reset_mock()
+        decision, context = assess_guardrails("按承诺应还日看上个月的 PTP", config, model_caller=model)
+        self.assertIsNone(decision)
+        self.assertEqual(context["time_role_resolution"]["field"], "dwd_coll_ptp.promise_due_date")
+        model.assert_not_called()
+
+        model = Mock(return_value=({"needs_clarification": False, "field": "dwd_coll_ptp.promise_date"}, {}))
+        decision, context = assess_guardrails(question, config, model_caller=model)
+        self.assertIsNone(decision)
+        self.assertEqual(context["time_role_resolution"]["source"], "clarification_model")
+        self.assertEqual(context["time_role_resolution"]["field"], "dwd_coll_ptp.promise_date")
+        model = Mock(side_effect=RuntimeError("模型不可用"))
+        self.assertEqual(assess_guardrails(question, config, model_caller=model)[0]["status"], "clarified")
+
+    def test_candidates_follow_metadata_without_spending_tokens(self):
+        config = deepcopy(self.config)
+        entity = config["mappings"]["classes"]["DwdCollPtp"]
+        entity.update(name="独立业务事件", table="test_event")
+        fields = entity["fields"]
+        for field in fields.values():
+            field.pop("clarify_note", None)
+        caller = Mock()
+        question = "上个月的独立业务事件有多少？"
+        decision, _ = assess_guardrails(question, config, model_caller=caller)
+        self.assertEqual({item["field"] for item in decision["clarification_details"]["options"]},
+                         {"test_event.promise_date", "test_event.promise_due_date"})
+        fields["promise_date"]["clarify_candidate"] = False
+        decision, context = assess_guardrails(question, config, model_caller=caller)
+        self.assertIsNone(decision)
+        self.assertEqual(context["time_role_resolution"]["source"], "unique_candidate")
+        self.assertEqual(context["time_role_resolution"]["field"], "test_event.promise_due_date")
+        caller.assert_not_called()
+
+    def test_metric_note_blocks_time_default_until_resolved(self):
+        config = deepcopy(self.config)
+        metric = next(item for item in config["catalog"]["metrics"] if item["metric_id"] == "credit_to_loan_user_rate")
+        metric["clarify_note"] = "转化队列可按授信申请或放款发生批次归属。"
+        question = "上个月按用户看授信到放款转化率"
+        model = Mock(return_value=({"needs_clarification": False}, {}))
+        decision = resolve_with_guardrails(question, config)
+        self.assertEqual(decision["status"], "clarified")
+        self.assertIsNone(assess_guardrails(question, config, model_caller=model)[0])
+        model.assert_called_once()
+        self.assertIn(metric["clarify_note"], model.call_args.args[3])
+
+    def test_pipeline_records_clarification_call_and_preserves_answer_formats(self):
+        routed = ({"safety_action": "allow", "query_intent": "data_only", "reason": "查询数据。"}, {})
+        caller = Mock(side_effect=[routed, ({"needs_clarification": True}, {"usage": {"total_tokens": 7}})])
+        result = run_query("上个月 PTP 有几个", PluginConfig(guardrails=True), model_caller=caller)
+        self.assertEqual(result["status"], "clarified")
+        guardrail = next(step for step in result["trace"] if step["layer"] == L4)
+        call, = guardrail["llm_calls"]
+        self.assertEqual((call["caller_layer"], call["usage"]["total_tokens"]), (L4, 7))
+        self.assertEqual(result["llm_call_count"], 2)
+
+        for sql, note_key in (("SELECT COUNT(*) FROM dim_mkt_campaign", "answer_text"),
+                              ("SELECT start_date, COUNT(*) AS n FROM dim_mkt_campaign GROUP BY start_date", "answer_note")):
+            caller = Mock(side_effect=[routed, (sql, {})])
+            result = run_query("上个月的营销活动数", PluginConfig(guardrails=True), model_caller=caller)
+            self.assertEqual(result["status"], "ok")
+            self.assertIn("时间口径：按", result[note_key])
+            self.assertIn("dim_mkt_campaign.start_date", result[note_key])
+            self.assertEqual(result["time_role_resolution"]["source"], "entity_default")
+            guardrail = next(step for step in result["trace"] if step["layer"] == L4)
+            self.assertIn("采用时间字段", {item["label"] for item in guardrail["layer_context"]["items"]})
+            self.assertFalse(guardrail["llm_calls"])
+            if note_key == "answer_note":
+                self.assertEqual(json.loads(result["answer_text"]), result["rows"])
+
+    def test_l1_compiles_with_resolved_time_field_even_when_model_omits_override(self):
+        routed = ({"safety_action": "allow", "query_intent": "data_only", "reason": "查询数据。"}, {})
+        intent = {"mode": "compile", "metric_id": "loan_suc_amt", "start": "2026-12-01", "end": "2027-01-01"}
+        caller = Mock(side_effect=[routed, (intent, {})])
+        result = run_query("上个月按到账时间看放款本金", PluginConfig(guardrails=True, metric_layer=True),
+                           model_caller=caller)
+        self.assertEqual((result["route_layer"], result["status"]), (llm_audit.L1, "ok"))
+        self.assertIn('"fund_arrival_time" >=', result["generated_sql"])
+        self.assertIn("dwd_loan_application.fund_arrival_time", result["answer_text"])
 
     def test_relative_dates_and_pipeline_context(self):
         for expression, start, end in (

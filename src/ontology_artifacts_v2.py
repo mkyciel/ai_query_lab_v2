@@ -15,7 +15,7 @@ from validate_ontology_v2 import (
 SEED_ASSETS = ("metric_reference_v2.json", "docs/data_dictionary_v2.md")
 MAINTAINED_ASSETS = (
     "metric_catalog_v2.json", "obda_mappings_v2.json", "ontology_mappings_v2.json",
-    "guardrail_rules.json", "lending_policy_handbook_v2.md",
+    "guardrail_rules.json", "lending_policy_handbook_v2.md", "router/intent_examples.json",
 )
 DERIVED_ASSETS = ("lending_v2.ttl", "lending_shapes_v2.ttl", "docs/metric_catalog_v2_export.md")
 

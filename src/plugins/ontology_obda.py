@@ -864,9 +864,10 @@ def _intent_prompt(question, context, pack, ddl, as_of, metric_guidance, sensiti
         "关联条件使用显式 ON。按所需业务粒度使用 EXISTS、去重或预聚合。"
         "时点拉链条件拆成两个以 AND 连接的比较，保留生效日含当天、失效日不含当天的边界。"
         "遵循指标口径和合法枚举，无法确定口径时说明缺少的条件。"
-        "计算连续月度环比（MoM）时，取数起日必须向前扩展一个月作为首月基期。"
-        "例如查询 2026 年每月环比时从 2025-12-01 起算，完成环比计算后在最外层筛选目标月份区间，避免首月环比为 NULL。"
-        "按月分组和输出月份列时统一使用 YYYY-MM 格式（如 2026-01），禁止只输出无年份的两位月份（如 01）。"
+        "计算环比或同比时，查询起点要比展示区间多取一个比较期，"
+        "完成变化率计算后在最外层筛选目标展示区间，避免首期变化率为 NULL。"
+        "派生结果列名应注明环比、同比或占比等计算口径。"
+        "按月分组和输出月份列时统一使用 YYYY-MM 格式，禁止只输出无年份的月份。"
     )
     return instructions + "\n\n" + "\n\n".join(f"【{label}】\n{content}" for label, content in sections.items()), sections
 
@@ -1051,6 +1052,7 @@ def resolve_with_ontology_obda(question: str, conn, as_of: str = DEFAULT_AS_OF, 
               and (rows[0][0] is None or isinstance(rows[0][0], (int, float))))
     if scalar:
         value = rows[0][0]
+        details["scalar_column"] = columns[0]
         citation["answer_type"] = "scalar_rate" if answer_type == "scalar_rate" else "scalar_number"
         display = ("无可计算结果" if value is None else
                    format(value, ".2%") if citation["answer_type"] == "scalar_rate" else str(value))

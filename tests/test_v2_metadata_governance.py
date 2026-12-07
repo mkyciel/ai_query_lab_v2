@@ -412,6 +412,8 @@ class TestV2Http(GovernanceTestCase):
         self.assertEqual(set(metadata["ontology_sources"]), {"turtle", "obda_json", "shacl_turtle"})
         self.assertEqual(metadata["v2_knowledge"]["sections"][0]["id"], "DOC-1.1")
         self.assertIn("bank_card_masked", metadata["v2_guardrails"]["sensitive_columns"])
+        self.assertEqual(metadata["v2_router_examples"], app.load_intent_examples())
+        self.assertIn("intent_examples.json", metadata["asset_files"])
 
     def test_eval_overview_preserves_dev_history_and_blind_test_area(self):
         status, result = self.request("GET", "/api/lab/eval-overview")
@@ -498,6 +500,15 @@ class TestV2Http(GovernanceTestCase):
         self.assertEqual(self.request("DELETE", METRICS + "/test_rate", {"expected_revision": self.engine.read()["revision"]})[0], 200)
         self.assertEqual(self.request("DELETE", METRICS + "/test_users", {"expected_revision": self.engine.read()["revision"]})[0], 200)
         self.assertEqual(self.request("DELETE", METRICS + "/test_users", {"expected_revision": self.engine.read()["revision"]})[0], 404)
+
+    def test_metric_clarification_metadata_round_trip(self):
+        status, created = self.request("POST", METRICS, atomic(spans_entities=True, clarify_note="确认统计队列。"))
+        self.assertEqual(status, 201)
+        self.assertIs(self.current("test_users")["spans_entities"], True)
+        self.assertEqual(created["metric"]["clarify_note"], "确认统计队列。")
+        for payload in ({"spans_entities": "true"}, {"clarify_note": ["确认"]}):
+            status, _ = self.request("PUT", METRICS + "/test_users", {"expected_revision": created["revision"], **payload})
+            self.assertEqual(status, 400)
 
     def test_calculation_notes_round_trip_validation_and_clear(self):
         path = METRICS + "/test_users"

@@ -31,7 +31,7 @@ from project_paths import DB_V2_PATH, MAPPINGS_V2_PATH, ONTOLOGY_V2_PATH, SHAPES
 from security_policy_v2 import CORE_SENSITIVE_COLUMNS
 from validate_ontology_v2 import (
     CARDINALITIES, FK_FIELDS, LEND, RELATION_KINDS, _row_counts, add_custom_shape,
-    build_ontology_graph_v2, read_foreign_keys, run_custom_rule, validate_ontology_v2,
+    build_ontology_graph_v2, read_foreign_keys, run_custom_rule, validate_ontology_v2, validate_time_metadata,
 )
 
 RELATION_ID = re.compile(r"[a-z][a-zA-Z0-9_]{1,63}", re.ASCII)
@@ -323,6 +323,9 @@ class OntologyGovernance:
             if "domain_id" in payload:
                 domains = {domain["domain_id"] for domain in mappings["domains"]}
                 entry["domain_id"] = _choice(payload["domain_id"], domains, "业务域")
+            if "default_time_field" in payload:
+                default = payload["default_time_field"]
+                entry["default_time_field"] = None if default == "" else default
             fields = payload.get("fields", {})
             _require(isinstance(fields, dict), "fields 须为以字段名为键的对象。")
             for column, patch in fields.items():
@@ -347,6 +350,20 @@ class OntologyGovernance:
                     field["replaced_by"] = replacement or None
                 if "enum" in patch:
                     self._update_enum(field, patch["enum"])
+                for prop in ("time_role", "time_grain", "clarify_candidate"):
+                    if prop in patch:
+                        field[prop] = patch[prop]
+                if "time_aliases" in patch:
+                    aliases = patch["time_aliases"]
+                    _require(isinstance(aliases, list), "时间别名须为文本列表。")
+                    field["time_aliases"] = list(dict.fromkeys(_text(alias, "时间别名", limit=200) for alias in aliases))
+                if "clarify_note" in patch:
+                    note = patch["clarify_note"]
+                    field["clarify_note"] = None if note is None else _text(note, "澄清说明", optional=True) or None
+            try:
+                validate_time_metadata(entry)
+            except ValueError as exc:
+                raise GovernanceError(str(exc)) from exc
             return {"class": {**entry, **self._class_guidance().get(class_id, {})}}
         return self._save(expected_revision, edit)
 

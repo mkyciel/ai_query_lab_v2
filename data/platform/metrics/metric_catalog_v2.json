@@ -411,7 +411,8 @@
         "dwd_loan_application"
       ],
       "calculation_notes": "用额度按成功放款认定。同一用户多笔授信或支用仍只计一人。",
-      "as_of_mode": "current_only"
+      "as_of_mode": "current_only",
+      "spans_entities": true
     },
     {
       "metric_id": "credit_apply_user_cnt",
@@ -900,7 +901,8 @@
         "dwd_loan_application"
       ],
       "calculation_notes": "按获批进件衡量实际使用。同一进件多次借款只计一笔成功支用。",
-      "as_of_mode": "current_only"
+      "as_of_mode": "current_only",
+      "spans_entities": true
     },
     {
       "metric_id": "credit_high_risk_apply_rate",

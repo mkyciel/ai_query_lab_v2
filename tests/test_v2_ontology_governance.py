@@ -126,6 +126,34 @@ class TestOntologyGovernance(unittest.TestCase):
             self.assertNotIn(prop, published[class_id])
             self.assertEqual(node[prop], expected[prop])
 
+    def test_time_metadata_edit_and_validation(self):
+        class_id = "DwdLoanApplication"
+        result = self.engine.update_class(class_id, {
+            "default_time_field": "fund_arrival_time",
+            "fields": {"fund_arrival_time": {
+                "time_role": "business", "time_grain": "timestamp", "time_aliases": ["资金入账", "资金入账"],
+                "clarify_candidate": True, "clarify_note": "确认是否按资金到账统计。",
+            }},
+        }, 1)
+        self.assertEqual(result["class"]["default_time_field"], "fund_arrival_time")
+        fields = self.engine.read_mappings()["classes"][class_id]["fields"]
+        self.assertEqual(fields["fund_arrival_time"]["time_aliases"], ["资金入账"])
+        self.assertEqual(fields["fund_arrival_time"]["clarify_note"], "确认是否按资金到账统计。")
+        before = self.snapshot()
+        for payload in (
+            {"default_time_field": "etl_load_time"},
+            {"default_time_field": "missing_column"},
+            {"fields": {"fund_arrival_time": {"status": "sensitive"}}},
+            {"fields": {"apply_time": {"time_role": "申请"}}},
+            {"fields": {"apply_time": {"time_grain": "month"}}},
+            {"fields": {"etl_load_time": {"clarify_candidate": True}}},
+            {"fields": {"apply_time": {"time_aliases": "提交"}}},
+            {"fields": {"apply_time": {"clarify_note": {"reason": "确认日期"}}}},
+        ):
+            with self.subTest(payload=payload), self.assertRaises(GovernanceError):
+                self.engine.update_class(class_id, payload, 2)
+        self.assertEqual(self.snapshot(), before)
+
     def test_relationship_crud_and_physical_fk_protection(self):
         physical = next(edge for edge in self.engine.get_ontology_workspace()["graph"]["edges"]
                         if edge["is_physical_fk"])

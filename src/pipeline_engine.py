@@ -133,7 +133,8 @@ def _execute_l0_sql(raw_text: str, conn: sqlite3.Connection, violations: list[st
         items["只读执行状态"] = result["_retry_reason"]
     if len(records) == 1 and len(cur.description) == 1:
         value = records[0][0]
-        return {**result, "answer_text": "无结果" if value is None else str(value), "value": value}
+        return {**result, "answer_text": "无结果" if value is None else str(value), "value": value,
+                "_scalar_column": cur.description[0][0]}
     columns = [column[0] for column in cur.description]
     rows = [dict(zip(columns, row)) for row in records]
     return {**result, "answer_text": json.dumps(rows, ensure_ascii=False, default=str), "rows": rows}
@@ -159,11 +160,12 @@ def _retry_l0(response: dict, conn: sqlite3.Connection, violations: list[str], r
         except (OSError, RuntimeError, ValueError, KeyError, IndexError, TypeError, sqlite3.Error) as exc:
             retry = {"status": "error", "answer_text": f"反思调用失败（{type(exc).__name__}）"}
     retry_issue = retry.pop("_retry_reason", None)
+    scalar_column = retry.pop("_scalar_column", None)
     retry_status = retry["status"]
     retry_message = retry["answer_text"]
     if quality_check and retry_status == "ok" and retry_issue is None:
-        retry_issue = inspect_query_result(response["question"], retry.get("generated_sql"),
-                                           retry.get("rows"), retry.get("value"))
+        retry_issue = _inspect_result(retry, scalar_column, question=response["question"],
+                                      analysis_spec=response.get("analysis_spec"))
         if retry_issue:
             retry_status, retry_message = "error", retry_issue
     recovered = retry_status == "ok" and retry_issue is None
@@ -201,6 +203,14 @@ def _governed_answer(result: dict) -> str:
         return f"{name}：无可计算结果"
     display = f"{value:.2%}" if citation["answer_type"] == "scalar_rate" else f"{value:,.2f}".rstrip("0").rstrip(".")
     return f"{name}：{display}"
+
+
+def _inspect_result(result, scalar_column, *, question, analysis_spec):
+    rows, value = result.get("rows"), result.get("value")
+    # 单值回答保留原接口，质检仍使用执行器返回的列名。
+    if rows is None and scalar_column is not None:
+        rows = [{scalar_column: value}]
+    return inspect_query_result(question, result.get("generated_sql"), rows, value, analysis_spec=analysis_spec)
 
 
 def _invoke_callback(caller, layer, question, system_prompt, user_prompt, config, *, prefer_keywords):
@@ -245,7 +255,7 @@ def _caller_with_context(caller, guidance: dict[str, str], time_descriptions: li
                 return call_chat_completion_audited(caller_layer, question, system_prompt, user_prompt, config)
             result = capture_model_callback(
                 lambda: _invoke_callback(caller, caller_layer, question, system_prompt, user_prompt, config,
-                                         prefer_keywords=bool(guidance) or caller_layer == L5_RETRY),
+                                         prefer_keywords="默认指标口径" in guidance or caller_layer == L5_RETRY),
                 caller_layer, system_prompt, user_prompt, config,
             )
         return result if isinstance(result, tuple) else (result, {})
@@ -253,7 +263,7 @@ def _caller_with_context(caller, guidance: dict[str, str], time_descriptions: li
     return call
 
 
-def _guardrail_trace(trace, started, decision, context) -> dict[str, str]:
+def _guardrail_trace(trace, started, decision, context, calls=()) -> dict[str, str]:
     decision = decision or {}
     status = decision.get("status", "passed")
     metric = context.get("metric_resolution", {})
@@ -267,8 +277,12 @@ def _guardrail_trace(trace, started, decision, context) -> dict[str, str]:
         items["指标口径"] = {"名称": metric["name"], "公式": metric["calculation"],
                            "默认时间字段": metric["default_time_field"]}
     if uses_default:
-        guidance["默认指标口径"] = (f"使用默认口径 {metric['name']}。{metric['calculation']}"
-                                f"默认时间字段为 {metric['default_time_field']}。")
+        guidance["默认指标口径"] = f"使用默认口径 {metric['name']}。{metric['calculation']}"
+    if resolution := context.get("time_role_resolution"):
+        items["采用时间字段"] = f"{resolution['label']}（{resolution['field']}）"
+        guidance["采用时间字段"] = f"有时间统计条件时，使用业务字段 {resolution['field']}（{resolution['label']}）。"
+    elif uses_default:
+        guidance["默认指标口径"] += f"默认时间字段为 {metric['default_time_field']}。"
     if clarify := decision.get("clarification_details"):
         if "conflict_group" in clarify:
             items["指标冲突组"] = clarify["conflict_group"]
@@ -277,7 +291,7 @@ def _guardrail_trace(trace, started, decision, context) -> dict[str, str]:
         guidance.clear()
     _append_step(trace, L4, started, status=status, matched=bool(decision and status != "error"), rule_id=rule_id,
                  reason=decision.get("answer_text", "未命中拒答或澄清规则"),
-                 details={"items": items, "injected_to_model": "\n".join(guidance.values()) or None})
+                 details={"items": items, "injected_to_model": "\n".join(guidance.values()) or None}, calls=calls)
     return guidance
 
 
@@ -366,15 +380,17 @@ def run_query(question: str, plugins: PluginConfig, as_of: str = DEFAULT_AS_OF, 
     guidance = {}
     if plugins.guardrails:
         layer_start = time.perf_counter()
-        try:
-            decision, context = assess_guardrails(
-                question, relative_times=relative_times,
-                semantic_intent=semantic_intent if method != "fallback" else None,
-                use_policy_context=policy_only, as_of=as_of,
-            )
-        except (OSError, ValueError, KeyError, TypeError, re.error):
-            decision = {"route_layer": L4, "status": "error", "answer_text": "前置护栏规则无法加载或解析"}
-        guidance = _guardrail_trace(trace, layer_start, decision, context)
+        with capture_llm_calls() as calls:
+            try:
+                decision, context = assess_guardrails(
+                    question, relative_times=relative_times,
+                    semantic_intent=semantic_intent if method != "fallback" else None,
+                    use_policy_context=policy_only, as_of=as_of,
+                    model_caller=_caller_with_context(caller, {}, time_descriptions),
+                )
+            except (OSError, ValueError, KeyError, TypeError, re.error):
+                decision = {"route_layer": L4, "status": "error", "answer_text": "前置护栏规则无法加载或解析"}
+        guidance = _guardrail_trace(trace, layer_start, decision, context, calls)
         if decision:
             response.update(decision)
         response.update(context)
@@ -399,8 +415,19 @@ def run_query(question: str, plugins: PluginConfig, as_of: str = DEFAULT_AS_OF, 
                                               guidance, time_descriptions, data_branch=hybrid), semantic_intent)
         if (policy_only or hybrid) and not response.get("unsupported_as_of"):
             _answer_policy(response, as_of, _caller_with_context(caller, guidance, time_descriptions), hybrid=hybrid)
-        if uses_default and not hybrid and response["status"] == "ok":
-            response["answer_text"] += f"\n\n默认口径为{default_metric['name']}。{default_metric['calculation']}"
+        if response["status"] == "ok":
+            notes = []
+            if uses_default and not hybrid:
+                notes.append(f"默认口径为{default_metric['name']}。{default_metric['calculation']}")
+            if resolution := context.get("time_role_resolution"):
+                notes.append(f"时间口径：按{resolution['label']}（{resolution['field']}）统计。")
+            if notes:
+                note = "\n".join(notes)
+                # 裸模型的明细回答是 JSON 数组，保留其可解析格式。
+                if response["rows"] is not None and response["answer_text"].startswith("["):
+                    response["answer_note"] = note
+                else:
+                    response["answer_text"] += f"\n\n{note}"
     context_items = {"业务观测日（as_of）": as_of}
     if time_descriptions:
         context_items["相对时间换算"] = time_descriptions
@@ -478,6 +505,7 @@ def _route_query(response: dict, routes: list, as_of: str, agent_enabled: bool, 
     layer_start = time.perf_counter()
     metric_guidance = None
     retry_reason = None
+    scalar_column = None
     ontology_sections = ontology_tables = None
     try:
         with guarded_readonly_db() as (conn, violations):
@@ -488,6 +516,8 @@ def _route_query(response: dict, routes: list, as_of: str, agent_enabled: bool, 
                     options = {}
                     if layer == L3:
                         options["semantic_intent"] = semantic_intent
+                    elif layer == L1 and response.get("time_role_resolution"):
+                        options["time_role_resolution"] = response["time_role_resolution"]
                     elif layer == L2 and metric_guidance:
                         options["metric_guidance"] = metric_guidance
                     result = resolve(question, conn, as_of, trace_details=details,
@@ -497,6 +527,9 @@ def _route_query(response: dict, routes: list, as_of: str, agent_enabled: bool, 
                 step = {}
                 if layer == L1:
                     details["items"]["路由是否命中"] = result["matched"]
+                    if "analysis_spec" in result:
+                        response["analysis_spec"] = result["analysis_spec"]
+                        details["items"]["分析要求"] = result["analysis_spec"]
                     if result.get("metric_guidance"):
                         metric_guidance = result["metric_guidance"]
                 if layer == L2:
@@ -529,6 +562,7 @@ def _route_query(response: dict, routes: list, as_of: str, agent_enabled: bool, 
                     if layer == L2:
                         ontology_sections = details.get("sql_prompt_sections")
                         ontology_tables = citation.get("selected_tables")
+                        scalar_column = details.get("scalar_column")
                     if layer == L1 and step.get("matched_metric"):
                         metric_guidance = [step["matched_metric"]]
                     break
@@ -545,6 +579,7 @@ def _route_query(response: dict, routes: list, as_of: str, agent_enabled: bool, 
                     response.update(_run_l0(question, conn, violations, l0_caller, items, as_of,
                                             relative_times=response["global_context"]["relative_times"]))
                 retry_reason = response.pop("_retry_reason", None)
+                scalar_column = response.pop("_scalar_column", None)
                 status = response["status"]
                 reason = response["answer_text"]
                 if status == "ok":
@@ -558,9 +593,11 @@ def _route_query(response: dict, routes: list, as_of: str, agent_enabled: bool, 
             if agent_enabled:
                 if retry_reason:
                     if not any(step.get("security_violations") for step in trace):
-                        _retry_l0(response, conn, violations, retry_reason, as_of, data_retry_caller)
+                        _retry_l0(response, conn, violations, retry_reason, as_of, data_retry_caller,
+                                  quality_check=True)
                 elif response["status"] == "ok" and response["generated_sql"]:
-                    issue = inspect_query_result(question, response["generated_sql"], response["rows"], response["value"])
+                    issue = _inspect_result(response, scalar_column, question=question,
+                                            analysis_spec=response.get("analysis_spec"))
                     if issue:
                         _retry_l0(response, conn, violations, issue, as_of, data_retry_caller, quality_check=True,
                                   ontology_sections=ontology_sections, ontology_tables=ontology_tables)

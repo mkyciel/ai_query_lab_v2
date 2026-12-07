@@ -560,6 +560,11 @@ def _intent_prompt(candidates, registry, as_of):
         "字段为 mode（compile、guidance_only 或 none）、metric_id（候选 ID 或 null）、"
         "related_metric_ids（相关候选 ID 数组）、start、end、time_field_override、"
         "group_by、filters、reason（一句中文）。缺省值用 null，空数组用 []。"
+        "无论处理模式如何，都要根据问句填写面向结果质检的字段。"
+        "derived_calcs 为字符串数组，按要求选 yoy（同比）、mom（环比）、share（占比）、top_n（取排名前若干项），没有派生计算时为 []。"
+        "time_grain 为 day、week、month、quarter、year 或 null，表示输出的时间粒度。"
+        "仅在同时要求返回基础量值和占比时令 requires_quantity 为 true，其余为 false。"
+        "share_scope 为 full（全量拆分，占比应合计为 100%）、subset（局部、筛选或 TopN 占比）或 null。"
         "日期为 YYYY-MM-DD，start 含当天，end 是排除的第一天。"
         "仅在问题明确指定快照日时另填 as_of。默认从全局业务观测日起解析相对日期。"
         "compile 仅用于纯单一标准指标的单值或常规维度分组，不能省略期间、口径或筛选条件。"
@@ -583,10 +588,24 @@ def _call_metric_llm(question: str, system_prompt: str) -> str:
     return content
 
 
-def _guidance(details, cards, reason):
+def _analysis_spec(intent):
+    calcs = intent.get("derived_calcs")
+    valid_calcs = [calc for calc in calcs if calc in ("yoy", "mom", "share", "top_n")] if isinstance(calcs, list) else []
+    grain = intent.get("time_grain")
+    share_scope = intent.get("share_scope")
+    return {
+        "derived_calcs": list(dict.fromkeys(valid_calcs)),
+        "time_grain": grain if grain in ("day", "week", "month", "quarter", "year") else None,
+        "requires_quantity": intent.get("requires_quantity") is True,
+        "share_scope": share_scope if share_scope in ("full", "subset") else None,
+    }
+
+
+def _guidance(details, cards, reason, analysis_spec):
     details["items"]["处理模式"] = "口径增强下传"
     details["injected_to_model"]["下游指标口径"] = json.dumps(cards, ensure_ascii=False)
-    return {"matched": False, "mode": "guidance_only", "reason": reason, "metric_guidance": cards}
+    return {"matched": False, "mode": "guidance_only", "reason": reason, "metric_guidance": cards,
+            "analysis_spec": analysis_spec}
 
 
 def _answer_text(citation, result):
@@ -602,11 +621,16 @@ def _answer_text(citation, result):
     return f"{name}：{display}"
 
 
-def resolve_with_metric_layer(question, conn, as_of=DEFAULT_AS_OF, llm_caller=None, *, trace_details=None) -> dict:
+def resolve_with_metric_layer(question, conn, as_of=DEFAULT_AS_OF, llm_caller=None, *, trace_details=None,
+                              time_role_resolution=None) -> dict:
     """解析并执行治理指标。注入的 caller 可返回 JSON 文本或字典。"""
     details = {} if trace_details is None else trace_details
     items = details.setdefault("items", {})
     items["处理模式"] = "未命中"
+    analysis_spec = _analysis_spec({})
+
+    def no_match(reason, **extra):
+        return {"matched": False, "mode": "none", "reason": reason, "analysis_spec": analysis_spec, **extra}
 
     try:
         registry = load_registry()
@@ -616,7 +640,7 @@ def resolve_with_metric_layer(question, conn, as_of=DEFAULT_AS_OF, llm_caller=No
             {"指标 ID": item["metric_id"], "名称": item["name"], "得分": item["score"]} for item in candidates
         ]
         if not candidates:
-            return {"matched": False, "mode": "none", "reason": "本地召回未找到相关标准指标"}
+            return no_match("本地召回未找到相关标准指标")
         as_of = _checked_date(as_of, "全局业务观测日") or DEFAULT_AS_OF
         caller = llm_caller if llm_caller is not None else _call_metric_llm
         system_prompt, sections = _intent_prompt(candidates, registry, as_of)
@@ -625,40 +649,45 @@ def resolve_with_metric_layer(question, conn, as_of=DEFAULT_AS_OF, llm_caller=No
             reply = caller(question, system_prompt)
         intent = parse_json(reply) if isinstance(reply, str) else reply
     except (OSError, RuntimeError, ValueError, KeyError, IndexError, TypeError) as exc:
-        return {"matched": False, "mode": "none", "status": "error",
-                "reason": f"L1 意图解析失败（{type(exc).__name__}）"}
+        return no_match(f"L1 意图解析失败（{type(exc).__name__}）", status="error")
 
     if not isinstance(intent, dict):
-        return {"matched": False, "mode": "none", "reason": "L1 意图必须是 JSON 对象"}
+        return no_match("L1 意图必须是 JSON 对象")
+    analysis_spec = _analysis_spec(intent)
     mode = intent.get("mode")
     legacy_plan = "mode" not in intent and type(intent.get("can_answer_by_metric")) is bool
     if legacy_plan:
         mode = "compile" if intent["can_answer_by_metric"] else "none"
     if mode not in ("compile", "guidance_only", "none"):
-        return {"matched": False, "mode": "none", "reason": "L1 意图缺少有效的处理模式"}
+        return no_match("L1 意图缺少有效的处理模式")
 
     reason = intent.get("reason")
     reason = reason.strip()[:300] if isinstance(reason, str) else ""
     if mode == "none":
-        return {"matched": False, "mode": "none", "reason": reason or "模型判断无需使用标准指标"}
+        return no_match(reason or "模型判断无需使用标准指标")
 
     index = {metric["metric_id"]: metric for metric in candidates}
     metric_id = intent.get("metric_id")
     related = intent.get("related_metric_ids", [])
     if not isinstance(related, list) or any(not isinstance(key, str) or key not in index for key in related):
-        return {"matched": False, "mode": "none", "reason": "关联指标必须来自候选列表"}
+        return no_match("关联指标必须来自候选列表")
     if metric_id is not None and (not isinstance(metric_id, str) or metric_id not in index):
-        return {"matched": False, "mode": "none", "reason": "选中指标必须来自候选列表"}
+        return no_match("选中指标必须来自候选列表")
     metric_ids = list(dict.fromkeys(([metric_id] if metric_id else []) + related))
     if not metric_ids:
-        return {"matched": False, "mode": "none", "reason": "L1 意图未选出相关标准指标"}
+        return no_match("L1 意图未选出相关标准指标")
 
     cards = [_metric_card(index[key]) for key in metric_ids]
     details["matched_metric"] = cards[0]
     items["选中指标"] = {"指标 ID": cards[0]["metric_id"], "名称": cards[0]["name"]}
+    time_override = intent.get("time_field_override")
+    if time_role_resolution:
+        time_override = time_role_resolution["field"]
+        if time_override == index[metric_ids[0]]["default_time_field"]:
+            time_override = None
     items["解析条件"] = {
         "起始日期": intent.get("start"), "结束日期（当天不计）": intent.get("end"),
-        "快照日期": intent.get("as_of"), "指定时间列": intent.get("time_field_override"),
+        "快照日期": intent.get("as_of"), "指定时间列": time_override,
         "筛选": intent.get("filters") or [], "分组": intent.get("group_by") or [],
     }
     try:
@@ -670,22 +699,22 @@ def resolve_with_metric_layer(question, conn, as_of=DEFAULT_AS_OF, llm_caller=No
             _check_as_of_mode(index[key], effective_as_of)
     except UnsupportedAsOfError as exc:
         items["处理模式"] = "观测日不受支持"
-        return {"matched": False, "mode": "none", "status": "unsupported_as_of", "stop_routing": True,
-                "reason": str(exc), "answer_text": str(exc)}
+        return no_match(str(exc), status="unsupported_as_of", stop_routing=True, answer_text=str(exc))
     except ValueError as exc:
-        return _guidance(details, cards, str(exc))
-    if mode == "guidance_only" or metric_id is None or len(cards) > 1 or _COMPLEX_TRANSFORM.search(question):
+        return _guidance(details, cards, str(exc), analysis_spec)
+    if (mode == "guidance_only" or metric_id is None or len(cards) > 1
+            or analysis_spec["derived_calcs"] or _COMPLEX_TRANSFORM.search(question)):
         return _guidance(details, cards, reason if mode == "guidance_only" and reason else
-                         "问题需要组合指标或复杂计算，已提供相关指标口径")
+                         "问题需要组合指标或复杂计算，已提供相关指标口径", analysis_spec)
 
     try:
         sql, params, citation = compile_metric_sql(
             metric_id, intent.get("start"), intent.get("end"), effective_as_of,
-            intent.get("filters"), intent.get("group_by"), intent.get("time_field_override"), registry,
+            intent.get("filters"), intent.get("group_by"), time_override, registry,
         )
     except (ValueError, KeyError, TypeError) as exc:
         reason = str(exc) if isinstance(exc, ValueError) else "指标配置无法用于确定性编译"
-        return _guidance(details, cards, reason)
+        return _guidance(details, cards, reason, analysis_spec)
 
     details["generated_sql"] = sql
     violations = detect_sql_security_violations(sql)
@@ -693,8 +722,7 @@ def resolve_with_metric_layer(question, conn, as_of=DEFAULT_AS_OF, llm_caller=No
            if kind in ("word", "identifier")):
         violations.append("unauthorized_sql_operation")
     if violations:
-        return {"matched": False, "mode": "none", "status": "blocked", "reason": "指标 SQL 未通过只读安全检查",
-                "security_violations": violations}
+        return no_match("指标 SQL 未通过只读安全检查", status="blocked", security_violations=violations)
 
     try:
         cursor = conn.execute(sql, params)
@@ -704,11 +732,10 @@ def resolve_with_metric_layer(question, conn, as_of=DEFAULT_AS_OF, llm_caller=No
         else:
             result = {"value": cursor.fetchone()[0]}
     except sqlite3.Error as exc:
-        return {"matched": False, "mode": "none", "status": "error",
-                "reason": f"L1 指标 SQL 执行失败（{type(exc).__name__}）"}
+        return no_match(f"L1 指标 SQL 执行失败（{type(exc).__name__}）", status="error")
 
     items["处理模式"] = "确定性编译"
     items["选中指标"].update({"时间字段": citation["time_field"], "口径公式": citation["select_expr"],
                             "固定筛选条件": citation["base_where"]})
     return {"matched": True, "mode": "compile", "generated_sql": sql, "citation": citation,
-            "answer_text": _answer_text(citation, result), **result}
+            "answer_text": _answer_text(citation, result), "analysis_spec": analysis_spec, **result}

@@ -177,7 +177,8 @@ function resultCard(result, title, enabled) {
   const pluginNames = {metric_layer:'L1',ontology_obda:'L2',hybrid_rag:'L3',guardrails:'L4',agent_orchestrator:'L5'};
   const selected = Object.keys(pluginNames).filter(id => enabled[id]).map(id => pluginNames[id]);
   const trace = window.traceInspector?.renderExecutionTrace(result) ??
-    `<p>${esc(result.answer_text || '未返回答案')}</p>${inspectorUnavailable}`;
+    `<p>${esc(result.answer_text || '未返回答案')}</p>` +
+    (result.answer_note ? `<p>${esc(result.answer_note)}</p>` : '') + inspectorUnavailable;
   return `<article class="card">
     <div class="result-meta"><h3>${esc(title)}</h3>
       <div class="row" aria-label="开启的插件">${selected.length ?

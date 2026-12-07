@@ -221,6 +221,36 @@ def _local(uri):
     return value[len(str(LEND)):]
 
 
+def validate_time_metadata(entry):
+    table = entry["table"]
+    fields = entry["fields"]
+    default = entry.get("default_time_field")
+    if default is not None:
+        field = fields.get(default) if isinstance(default, str) else None
+        _require(field and field["status"] == "active" and field.get("time_role") == "business"
+                 and not field.get("sensitive") and not is_sensitive_column(table, default, sensitive=()),
+                 f"{table} 的默认时间字段须指向本实体启用的非敏感业务时间字段。")
+    for column, field in fields.items():
+        label = f"{table}.{column}"
+        role = field.get("time_role")
+        if "time_role" in field:
+            _require(role in ("business", "technical"), f"{label} 的时间角色无效。")
+        if "time_grain" in field:
+            unit = field["unit_or_enum"].partition("。")[0]
+            grain = {"时间戳": "timestamp", "日期": "date", "月份": "month"}.get(unit)
+            _require(grain is not None and field["time_grain"] == grain, f"{label} 的时间粒度与字段单位不一致。")
+        if "time_aliases" in field:
+            aliases = field["time_aliases"]
+            _require(isinstance(aliases, list) and all(isinstance(alias, str) and alias.strip() for alias in aliases),
+                     f"{label} 的时间别名须为非空文本组成的列表。")
+        if "clarify_candidate" in field:
+            candidate = field["clarify_candidate"]
+            _require(type(candidate) is bool and (not candidate or role == "business"),
+                     f"{label} 的澄清候选须为布尔值，且只允许业务时间字段作为候选。")
+        note = field.get("clarify_note")
+        _require(note is None or isinstance(note, str) and bool(note.strip()), f"{label} 的澄清说明须为非空文本或空值。")
+
+
 def _validate_mappings(conn, ontology, mappings, schema):
     classes = mappings["classes"]
     by_table = {entry["table"]: key for key, entry in classes.items()}
@@ -241,6 +271,7 @@ def _validate_mappings(conn, ontology, mappings, schema):
                  and ontology.value(LEND[key], LEND.physicalTable) == Literal(table),
                  f"{key} 的业务域、表或说明缺失或不一致。")
         _require(entry["fields"].keys() == fields.keys(), f"{key} 的字段映射与实库不一致。")
+        validate_time_metadata(entry)
         _require(entry["primary_key"] == [field["name"] for field in sorted(
             fields.values(), key=lambda field: field["primary_key_order"]
         ) if field["primary_key"]], f"{key} 的主键映射有误。")
