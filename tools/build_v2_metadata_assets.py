@@ -1,29 +1,34 @@
 """从 v2 实库、字段字典和指标参考口径生成并验证平台资产。"""
 from __future__ import annotations
 
+import argparse
 import json
 import math
 import re
+import sqlite3
 import sys
 from collections import Counter
 from contextlib import closing
+from copy import deepcopy
 from pathlib import Path
-
-from rdflib import Literal
+from tempfile import mkdtemp
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from baseline_text2sql import open_readonly_db
 from metric_governance_v2 import (
-    export_catalog_markdown, read_catalog, read_physical_schema, rebuild_metrics, write_asset, write_catalog,
+    COMMON_FIELDS, export_catalog_markdown, read_catalog, read_physical_schema, rebuild_metrics,
 )
+from ontology_artifacts_v2 import (
+    MAINTAINED_METRIC_FIELDS, MAINTAINED_OBDA_CLASS_FIELDS, MAINTAINED_OBDA_FIELD_FIELDS,
+    MAINTAINED_OBDA_RELATION_FIELDS, assert_maintained_assets_preserved, assert_rdf_semantics_equal,
+    render_ontology_turtle, render_r2rml_turtle, render_shapes_turtle,
+)
+from ontology_governance_v2 import _asset_bytes, _ontology_source, _publish, _shapes_source
 from project_paths import (
     DB_V2_PATH, MAPPINGS_V2_PATH, METRIC_CATALOG_V2_PATH, METRIC_EXPORT_V2_PATH, METRIC_REFERENCE_V2_PATH,
     ONTOLOGY_V2_PATH, PROJECT_ROOT, SHAPES_V2_PATH,
 )
-from validate_ontology_v2 import (
-    BUSINESS_RULES, EFFECTIVE_INTERVAL, LEND, RDF_TYPES, business_select, read_foreign_keys, r2rml_projection,
-    validate_ontology_v2,
-)
+from validate_ontology_v2 import EFFECTIVE_INTERVAL, read_foreign_keys, validate_ontology_v2
 
 if __package__:
     from .generate_lending_data_v2 import SCHEMA_METADATA
@@ -77,14 +82,6 @@ ENUM_NORMALIZATION = {
     "dim_mkt_campaign.channel_code": {"app": ["APP"], "h5": ["H5"], "mini_program": ["MINI_PROGRAM"],
                                         "partner_api": ["PARTNER_API"]},
 }
-
-PREF = f"@prefix lend: <{LEND}> .\n"
-TURTLE_PREFIXES = PREF + (
-    "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n"
-    "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n"
-    "@prefix sh: <http://www.w3.org/ns/shacl#> .\n"
-    "@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n\n"
-)
 
 
 def _document_fields():
@@ -161,8 +158,10 @@ def build_mappings(conn, schema, period):
                                  "description": documented[table]["description"], "primary_key": primary,
                                  "fields": fields}
     relations = _relations(conn, schema, classes)
-    return {"version": "2.0", "business_period": period, "domains": domains, "classes": classes, "relations": relations,
-            "enum_aliases": enum_aliases, "r2rml_example": _r2rml(classes)}
+    mappings = {"version": "2.0", "business_period": period, "domains": domains, "classes": classes,
+                "relations": relations, "enum_aliases": enum_aliases}
+    mappings["r2rml_example"] = render_r2rml_turtle(mappings)
+    return mappings
 
 
 def _relations(conn, schema, classes):
@@ -207,119 +206,12 @@ def _relations(conn, schema, classes):
     return relations
 
 
-def _statement(subject, attributes):
-    return subject + " " + " ;\n    ".join(f"{predicate} {value}" for predicate, value in attributes) + " .\n\n"
-
-
-def _r2rml(classes):
-    result = [PREF, "@prefix rr: <http://www.w3.org/ns/r2rml#> .\n\n"]
-    for key, entry in classes.items():
-        template = str(LEND[key]) + "/" + "/".join("{" + column + "}" for column in entry["primary_key"])
-        fields = [
-            ("rr:predicateObjectMap", f'[ rr:predicate lend:{field["property_id"]} ; rr:objectMap '
-             f'[ rr:column {Literal(name).n3()} ; rr:datatype <{RDF_TYPES[field["type"]]}> ] ]')
-            for name, field in entry["fields"].items() if field["exposed"]
-        ]
-        result.append(_statement(f"lend:{key}Map", [
-            ("a", "rr:TriplesMap"),
-            ("rr:logicalTable", f"[ rr:sqlQuery {Literal(r2rml_projection(entry)).n3()} ]"),
-            ("rr:subjectMap", f"[ rr:template {Literal(template).n3()} ; rr:class lend:{key} ]"), *fields,
-        ]))
-    return "".join(result).rstrip() + "\n"
-
-
 def build_ontology(mappings):
-    result = [TURTLE_PREFIXES, _statement("lend:Ontology", [
-        ("a", "owl:Ontology"), ("owl:versionInfo", '"2.0"'), ("rdfs:label", '"借贷业务本体 v2"@zh'),
-    ])]
-    for name in ("domainId", "physicalTable", "status", "sensitive", "cardinality", "relationKind", "fanoutRisk",
-                 "validInterval", "joinGrain"):
-        result.append(_statement(f"lend:{name}", [("a", "owl:AnnotationProperty")]))
-    for key, entry in mappings["classes"].items():
-        result.append(_statement(f"lend:{key}", [
-            ("a", "owl:Class"), ("rdfs:label", Literal(entry["name"], lang="zh").n3()),
-            ("rdfs:comment", Literal(entry["description"], lang="zh").n3()),
-            ("lend:domainId", Literal(entry["domain_id"]).n3()), ("lend:physicalTable", Literal(entry["table"]).n3()),
-        ]))
-        for field in entry["fields"].values():
-            attributes = [
-                ("a", "owl:DatatypeProperty"), ("rdfs:domain", f"lend:{key}"),
-                ("rdfs:range", f'<{RDF_TYPES[field["type"]]}>'),
-                ("rdfs:label", Literal(field["column"]).n3()),
-                ("rdfs:comment", Literal(field["description"], lang="zh").n3()),
-                ("lend:status", Literal(field["status"]).n3()),
-            ]
-            if field["status"] == "deprecated":
-                attributes.append(("owl:deprecated", "true"))
-            if field["status"] == "sensitive":
-                attributes.append(("lend:sensitive", "true"))
-            result.append(_statement(f'lend:{field["property_id"]}', attributes))
-    for entry in mappings["relations"]:
-        attributes = [
-            ("a", "owl:ObjectProperty"), ("rdfs:label", Literal(entry["label"], lang="zh").n3()),
-            ("rdfs:domain", f'lend:{entry["source"]}'), ("rdfs:range", f'lend:{entry["target"]}'),
-            ("lend:cardinality", Literal(entry["cardinality"]).n3()),
-            ("lend:relationKind", Literal(entry["relation_kind"]).n3()),
-            ("lend:fanoutRisk", Literal(entry["fanout_risk"]).n3()),
-            ("rdfs:comment", Literal(entry["fanout_note"], lang="zh").n3()),
-        ]
-        if "inverse_id" in entry:
-            attributes.append(("owl:inverseOf", f'lend:{entry["inverse_id"]}'))
-            if entry["physical_cardinality"] in ("1:1", "N:1"):
-                attributes.append(("a", "owl:FunctionalProperty"))
-        if "valid_interval" in entry:
-            attributes.append(("lend:validInterval", Literal(entry["valid_interval"]).n3()))
-        if "join_grain" in entry:
-            attributes.append(("lend:joinGrain", Literal(entry["join_grain"], lang="zh").n3()))
-        result.append(_statement(f'lend:{entry["id"]}', attributes))
-    return "".join(result).rstrip() + "\n"
-
-
-def _property_shape(key, field, suffix, predicate, expression, message):
-    return _statement(f"lend:{key}_{field}_{suffix}", [
-        ("a", "sh:PropertyShape"), ("sh:targetClass", f"lend:{key}"), ("sh:path", f"lend:{key}_{field}"),
-        (f"sh:{predicate}", expression), ("sh:message", Literal(message, lang="zh").n3()),
-    ])
+    return render_ontology_turtle(mappings)
 
 
 def build_shapes(mappings):
-    result = [TURTLE_PREFIXES]
-    for key, entry in mappings["classes"].items():
-        for column, field in entry["fields"].items():
-            if field["primary_key"]:
-                result.append(_property_shape(key, column, "Required", "minCount", "1",
-                                              f"{field['description']}为主键组成字段，必须有值。"))
-            if not field["exposed"]:
-                result.append(_property_shape(key, column, "Private", "maxCount", "0",
-                                              f"{field['description']}是敏感字段，分析映射禁止读取。"))
-            if field["enum"]:
-                values = " ".join(Literal(int(value) if field["type"] == "INTEGER" else value).n3()
-                                  for value in field["enum"])
-                result.append(_property_shape(key, column, "Enum", "in", f"( {values} )",
-                                              f"{field['description']}应符合字段字典的规范枚举。"))
-            if field["status"] == "active" and field["unit_or_enum"] == "元":
-                result.append(_property_shape(key, column, "NonNegative", "minInclusive", "0",
-                                              f"{field['description']}的金额应大于或等于零。"))
-
-    for key, start, end, description in (
-        ("DwdUserRiskLevelHist", "valid_from", "valid_to", "用户风险拉链"),
-        ("DwdUserCityLevelHist", "valid_from", "valid_to", "用户城市拉链"),
-        ("DimLoanProduct", "effective_from", "effective_to", "产品配置"),
-        ("DimLoanPricingTier", "effective_from", "effective_to", "定价配置"),
-    ):
-        result.append(_property_shape(key, start, "Interval", "lessThan", f"lend:{key}_{end}",
-                                      f"{description}的生效日必须早于失效日。"))
-    as_of = mappings["business_period"]["as_of"]
-    for column, label in (("paid_date", "实际全额归还本金日期"), ("partial_paid_date", "部分还款日期")):
-        result.append(_property_shape("DwdRepaySchedule", column, "AsOf", "maxInclusive", Literal(as_of).n3(),
-                                      f"{label}不得晚于快照观测日 {as_of}。"))
-    for key, rule in BUSINESS_RULES.items():
-        message = Literal(rule["message"], lang="zh").n3()
-        result.append(_statement(f"lend:{key}", [
-            ("a", "sh:NodeShape"), ("sh:targetClass", f'lend:{rule["class_id"]}'), ("sh:message", message),
-            ("sh:sparql", f"[ sh:message {message} ; sh:select {Literal(business_select(rule)).n3()} ]"),
-        ]))
-    return "".join(result).rstrip() + "\n"
+    return render_shapes_turtle(mappings)
 
 
 def build_catalog(conn, schema, reference):
@@ -352,35 +244,174 @@ def build_catalog(conn, schema, reference):
         current = metric["last_preview_value"]
         if not math.isclose(current, expected, rel_tol=1e-13, abs_tol=1e-13):
             raise ValueError(f"{metric['metric_id']} 实库试算 {current} 与参考值 {expected} 不一致。")
-        source["reference_value"] = expected
     return catalog
 
 
-def main():
+def _inherit_revision(existing, candidate):
+    previous, rebuilt = existing.get("revision", 1), candidate.get("revision", 1)
+    candidate["revision"] = max(previous, rebuilt)
+    if previous >= rebuilt and "updated_at" in existing:
+        candidate["updated_at"] = existing["updated_at"]
+
+
+def merge_maintained_catalog(existing, candidate):
+    merged = deepcopy(candidate)
+    by_id = {metric["metric_id"]: metric for metric in merged["metrics"]}
+    # 正式指标的定义也可能已通过治理页修改，以正式版本为准。
+    by_id.update({metric["metric_id"]: deepcopy(metric) for metric in existing["metrics"]})
+    merged["metrics"] = list(by_id.values())
+    merged["domains"] = list(dict.fromkeys([*merged["domains"], *existing.get("domains", [])]))
+    merged["conflict_groups"].update(deepcopy(existing.get("conflict_groups", {})))
+    _inherit_revision(existing, merged)
+    return merged
+
+
+def _inherit_fields(existing, candidate, fields):
+    candidate.update({field: deepcopy(existing[field]) for field in fields if field in existing})
+
+
+def merge_maintained_mappings(existing, candidate):
+    merged = deepcopy(candidate)
+    for key, entry in existing["classes"].items():
+        rebuilt = merged["classes"].get(key)
+        if rebuilt is None:
+            continue
+        _inherit_fields(entry, rebuilt, MAINTAINED_OBDA_CLASS_FIELDS)
+        for column, field in entry["fields"].items():
+            if column in rebuilt["fields"]:
+                _inherit_fields(field, rebuilt["fields"][column], MAINTAINED_OBDA_FIELD_FIELDS)
+            merged["enum_aliases"].pop(f"{entry['table']}.{column}", None)
+    merged["enum_aliases"].update(deepcopy(existing.get("enum_aliases", {})))
+    relations = {entry["id"]: entry for entry in merged["relations"]}
+    for entry in existing.get("relations", []):
+        key = entry["id"]
+        if not entry.get("foreign_key"):
+            relations[key] = deepcopy(entry)
+        elif key in relations:
+            _inherit_fields(entry, relations[key], MAINTAINED_OBDA_RELATION_FIELDS)
+    merged["relations"] = list(relations.values())
+    rules = {rule["rule_id"]: rule for rule in merged.get("custom_rules", [])}
+    rules.update({rule["rule_id"]: deepcopy(rule) for rule in existing.get("custom_rules", [])})
+    merged["custom_rules"] = list(rules.values())
+    _inherit_revision(existing, merged)
+    return merged
+
+
+def _rebuild_maintained_metrics(conn, catalog, schema):
+    # 治理页当前的指标编译器拒绝尚未注册的扩展字段。编译后按原值恢复维护字段。
+    maintained = {metric["metric_id"]: {key: metric[key] for key in MAINTAINED_METRIC_FIELDS if key in metric}
+                  for metric in catalog["metrics"]}
+    for metric in catalog["metrics"]:
+        for key in maintained[metric["metric_id"]].keys() - COMMON_FIELDS:
+            del metric[key]
+    rebuild_metrics(conn, catalog, schema)
+    for metric in catalog["metrics"]:
+        metric.update(maintained[metric["metric_id"]])
+
+
+def main(*, out_dir: Path | None = None, write_live: bool = False, from_seed: bool = False) -> Path:
+    if write_live and out_dir is not None:
+        raise ValueError("正式写回（--write-live）与指定输出目录（--out-dir）不能同时使用。")
+    live_paths = (METRIC_EXPORT_V2_PATH, ONTOLOGY_V2_PATH, SHAPES_V2_PATH, METRIC_CATALOG_V2_PATH, MAPPINGS_V2_PATH)
+    protected = {path.resolve() for path in (*live_paths, METRIC_REFERENCE_V2_PATH)}
+    if out_dir is not None:
+        out_dir = Path(out_dir).resolve()
+        if any((out_dir / path.name).resolve() in protected for path in live_paths):
+            raise ValueError("指定输出目录会覆盖正式资产，请另选目录或显式使用 --write-live。")
+
+    snapshots = {}
+    existing_catalog = existing_mappings = None
+    if write_live or not from_seed:
+        for path in (METRIC_CATALOG_V2_PATH, MAPPINGS_V2_PATH):
+            snapshots[path] = _asset_bytes(path)
+        existing_catalog, existing_mappings = (
+            json.loads(original) if original is not None else None for original in snapshots.values()
+        )
     reference = read_catalog(METRIC_REFERENCE_V2_PATH)
     with closing(open_readonly_db(DB_V2_PATH)) as conn:
-        conn.execute("PRAGMA query_only = ON")
+        conn.execute("BEGIN")
         schema = read_physical_schema(conn)
         catalog = build_catalog(conn, schema, reference)
         mappings = build_mappings(conn, schema, catalog["business_period"])
-        ontology = build_ontology(mappings)
-        shapes = build_shapes(mappings)
+        if not from_seed:
+            if existing_catalog is not None:
+                catalog = merge_maintained_catalog(existing_catalog, catalog)
+                _rebuild_maintained_metrics(conn, catalog, schema)
+            if existing_mappings is not None:
+                mappings = merge_maintained_mappings(existing_mappings, mappings)
+        if write_live or not from_seed:
+            assert_maintained_assets_preserved(
+                existing_catalog=existing_catalog, candidate_catalog=catalog,
+                existing_mappings=existing_mappings, candidate_mappings=mappings,
+            )
+
+        mappings["r2rml_example"] = render_r2rml_turtle(mappings)
+        ontology, shapes = build_ontology(mappings), build_shapes(mappings)
+        assert_rdf_semantics_equal(ontology, _ontology_source(mappings), label="OWL 本体")
+        assert_rdf_semantics_equal(shapes, _shapes_source(mappings), label="SHACL 约束")
         report = validate_ontology_v2(conn, mappings=mappings, ontology_source=ontology, shapes_source=shapes)
-        if not report["ok"] or report["latency_ms"] >= 3000:
-            failures = [f"{check['id']}={check['violation_count']}" for check in report["shacl"]["checks"]
-                        if not check["passed"]]
-            raise ValueError(f"本体实库校验失败或超过 3 秒：{failures}，{report['latency_ms']} 毫秒")
-    write_catalog(METRIC_CATALOG_V2_PATH, catalog)
-    write_catalog(METRIC_REFERENCE_V2_PATH, reference)
-    write_asset(METRIC_EXPORT_V2_PATH, export_catalog_markdown(catalog))
-    write_asset(ONTOLOGY_V2_PATH, ontology)
-    write_asset(MAPPINGS_V2_PATH, json.dumps(mappings, ensure_ascii=False, indent=2) + "\n")
-    write_asset(SHAPES_V2_PATH, shapes)
+        if not report["ok"]:
+            failures = "、".join(f"{check['id']}（{check['violation_count']} 条）"
+                                for check in report["shacl"]["checks"] if not check["passed"])
+            raise ValueError(f"本体实库校验未通过，发现违例：{failures}。")
+        if report["latency_ms"] >= 3000:
+            raise ValueError(f"本体实库校验超过 3 秒，实际耗时 {report['latency_ms']} 毫秒。")
+
+    contents = (
+        export_catalog_markdown(catalog), ontology, shapes,
+        json.dumps(catalog, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
+        json.dumps(mappings, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
+    )
+    if write_live:
+        paths = live_paths
+    else:
+        out_dir = out_dir or Path(mkdtemp(prefix="v2_metadata_rebuild_"))
+        paths = tuple(out_dir / path.name for path in live_paths)
+    for parent in {path.parent for path in paths}:
+        parent.mkdir(parents=True, exist_ok=True)
+    _publish(zip(paths, contents), expected=snapshots if write_live else None)
+
     counts = Counter(metric["metric_type"] for metric in catalog["metrics"])
-    print(f"生成并验证 {counts['atomic']} 个原子指标、{counts['composite']} 个复合指标；{sum(counts.values())} 项参考口径一致。")
-    print(f"本体覆盖 20 表 368 字段与 30 条物理外键；{report['shacl']['check_count']} 条规则，"
-          f"0 违例，{report['latency_ms']} 毫秒。")
+    print(f"生成 {counts['atomic']} 个原子指标、{counts['composite']} 个复合指标。"
+          f"已核验 {len(reference['metrics'])} 项种子参考口径。")
+    obda, shacl = report["obda"], report["shacl"]
+    print(f"本体覆盖 {obda['table_count']} 张表、{obda['field_count']} 个字段、"
+          f"{obda['foreign_key_count']} 条物理外键。{shacl['check_count']} 条规则，0 条违例。")
+    if write_live:
+        print(f"已写回正式资产和派生产物，项目目录为 {PROJECT_ROOT}。")
+        return PROJECT_ROOT
+    print(f"重建产物已输出至 {out_dir}。")
+    return out_dir
+
+
+class _HelpFormatter(argparse.HelpFormatter):
+    def add_usage(self, usage, actions, groups, prefix=None):
+        super().add_usage(usage, actions, groups, prefix="用法：")
+
+
+class _ArgumentParser(argparse.ArgumentParser):
+    def error(self, message):
+        self.exit(2, "命令行参数无效，请用 --help 查看可用选项。\n")
+
+
+def _cli():
+    parser = _ArgumentParser(
+        add_help=False, usage="%(prog)s [--out-dir 路径 | --write-live] [--from-seed]",
+        description="重建并校验 v2 元数据资产，默认将产物输出到临时目录。",
+        formatter_class=_HelpFormatter,
+    )
+    options = parser.add_argument_group("选项")
+    options.add_argument("-h", "--help", action="help", help="显示帮助并退出。")
+    output = options.add_mutually_exclusive_group()
+    output.add_argument("--out-dir", type=Path, metavar="路径", help="将重建产物输出到指定目录。")
+    output.add_argument("--write-live", action="store_true", help="通过防丢失检查后写回正式资产与派生产物。")
+    options.add_argument("--from-seed", action="store_true", help="仅用种子构建候选资产，跳过正式资产合并。")
+    args = parser.parse_args()
+    try:
+        main(**vars(args))
+    except (ValueError, OSError, sqlite3.Error, KeyError, TypeError) as exc:
+        parser.exit(1, f"元数据重建失败：{exc}\n")
 
 
 if __name__ == "__main__":
-    main()
+    _cli()

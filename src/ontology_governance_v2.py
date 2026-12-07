@@ -14,21 +14,23 @@ from tempfile import TemporaryDirectory
 from threading import Lock
 from time import perf_counter
 
-from rdflib import BNode, Graph, Literal
-from rdflib.collection import Collection
+from rdflib import Graph
 from rdflib.exceptions import ParserError
-from rdflib.namespace import OWL, RDF, RDFS, SH
+from rdflib.namespace import RDF, SH
 
 from baseline_text2sql import open_readonly_db
 from metric_governance_v2 import (
     SENSITIVE_COLUMNS, GovernanceError, NotFoundError, RevisionConflictError,
     read_catalog, read_physical_schema, write_asset,
 )
+from ontology_artifacts_v2 import (
+    assert_rdf_semantics_equal, build_core_shapes_graph, relation_view,
+    render_ontology_turtle, render_r2rml_turtle, render_shapes_turtle,
+)
 from project_paths import DB_V2_PATH, MAPPINGS_V2_PATH, ONTOLOGY_V2_PATH, SHAPES_V2_PATH
 from validate_ontology_v2 import (
-    BUSINESS_RULES, CARDINALITIES, FK_FIELDS, LEND, RDF_TYPES, RELATION_KINDS, RR,
-    _row_counts, add_custom_shape, build_ontology_graph_v2, business_select,
-    r2rml_projection, read_foreign_keys, run_custom_rule, validate_ontology_v2,
+    CARDINALITIES, FK_FIELDS, LEND, RELATION_KINDS, _row_counts, add_custom_shape,
+    build_ontology_graph_v2, read_foreign_keys, run_custom_rule, validate_ontology_v2,
 )
 
 RELATION_ID = re.compile(r"[a-z][a-zA-Z0-9_]{1,63}", re.ASCII)
@@ -77,127 +79,24 @@ def _graph(**namespaces):
     return graph
 
 
-def _add(graph, subject, properties):
-    for predicate, value in properties.items():
-        if value is not None:
-            graph.add((subject, predicate, value))
-
-
-def _zh(value):
-    return Literal(value, lang="zh")
-
-
 def _relation_view(entry):
-    from_column, to_column = entry.get("from_column"), entry.get("to_column")
-    fk = entry.get("foreign_key")
-    if fk:
-        child, parent = fk["from_column"], fk["to_column"]
-        from_column, to_column = (parent, child) if entry["cardinality"] == "1:N" else (child, parent)
-    elif entry.get("join_columns"):
-        from_column = from_column or entry["join_columns"][0]
-        to_column = to_column or entry["join_columns"][0]
-    return {**entry, "relation_id": entry["id"], "name": entry["label"],
-            "from_class": entry["source"], "to_class": entry["target"],
-            "from_column": from_column, "to_column": to_column, "is_physical_fk": bool(fk),
-            "description": entry.get("description", entry.get("fanout_note", "")),
-            "temporal_rule": entry.get("temporal_rule", entry.get("valid_interval"))}
+    return relation_view(entry)
 
 
 def _ontology_source(mappings):
-    graph = _graph(owl=OWL, rdfs=RDFS)
-    _add(graph, LEND.Ontology, {RDF.type: OWL.Ontology, OWL.versionInfo: Literal(mappings["version"]),
-                                RDFS.label: _zh("借贷业务本体 v2")})
-    for annotation in ("domainId", "physicalTable", "status", "sensitive", "isSensitive", "replacedBy",
-                       "cardinality", "relationKind", "fanoutRisk", "validInterval", "joinGrain",
-                       "fromColumn", "toColumn", "temporalRule"):
-        graph.add((LEND[annotation], RDF.type, OWL.AnnotationProperty))
-    for class_id, entry in mappings["classes"].items():
-        _add(graph, LEND[class_id], {RDF.type: OWL.Class, RDFS.label: _zh(entry["name"]),
-                                    RDFS.comment: _zh(entry["description"]), LEND.domainId: Literal(entry["domain_id"]),
-                                    LEND.physicalTable: Literal(entry["table"])})
-        for column, field in entry["fields"].items():
-            sensitive = field["status"] == "sensitive"
-            replacement = field.get("replaced_by")
-            _add(graph, LEND[field["property_id"]], {
-                RDF.type: OWL.DatatypeProperty, RDFS.domain: LEND[class_id], RDFS.range: RDF_TYPES[field["type"]],
-                RDFS.label: Literal(field.get("label", column)), RDFS.comment: _zh(field["description"]),
-                LEND.status: Literal(field["status"]),
-                OWL.deprecated: Literal(True) if field["status"] == "deprecated" else None,
-                LEND.sensitive: Literal(True) if sensitive else None,
-                LEND.isSensitive: Literal(True) if sensitive else None,
-                LEND.replacedBy: LEND[f"{class_id}_{replacement}"] if replacement else None,
-            })
-    for entry in map(_relation_view, mappings["relations"]):
-        _add(graph, LEND[entry["id"]], {
-            RDF.type: OWL.ObjectProperty, RDFS.domain: LEND[entry["source"]], RDFS.range: LEND[entry["target"]],
-            RDFS.label: _zh(entry["label"]), RDFS.comment: _zh(entry["description"]),
-            LEND.cardinality: Literal(entry["cardinality"]), LEND.relationKind: Literal(entry["relation_kind"]),
-            LEND.fanoutRisk: Literal(entry["fanout_risk"]),
-            LEND.fromColumn: Literal(entry["from_column"]) if entry["from_column"] else None,
-            LEND.toColumn: Literal(entry["to_column"]) if entry["to_column"] else None,
-            OWL.inverseOf: LEND[entry["inverse_id"]] if "inverse_id" in entry else None,
-            LEND.validInterval: Literal(entry["valid_interval"]) if "valid_interval" in entry else None,
-            LEND.joinGrain: _zh(entry["join_grain"]) if "join_grain" in entry else None,
-            LEND.temporalRule: Literal(entry["temporal_rule"]) if entry["temporal_rule"] else None,
-        })
-    return graph.serialize(format="turtle")
+    return render_ontology_turtle(mappings)
 
 
 def _r2rml_source(mappings):
-    graph = _graph(rr=RR)
-    for class_id, entry in mappings["classes"].items():
-        node = LEND[f"{class_id}Map"]
-        logical, subject = BNode(), BNode()
-        _add(graph, node, {RDF.type: RR.TriplesMap, RR.logicalTable: logical, RR.subjectMap: subject})
-        graph.add((logical, RR.sqlQuery, Literal(r2rml_projection(entry))))
-        template = str(LEND[class_id]) + "/" + "/".join("{" + key + "}" for key in entry["primary_key"])
-        _add(graph, subject, {RR.template: Literal(template), RR["class"]: LEND[class_id]})
-        for column, field in entry["fields"].items():
-            if field["exposed"]:
-                predicate, obj = BNode(), BNode()
-                graph.add((node, RR.predicateObjectMap, predicate))
-                _add(graph, predicate, {RR.predicate: LEND[field["property_id"]], RR.objectMap: obj})
-                _add(graph, obj, {RR.column: Literal(column), RR.datatype: RDF_TYPES[field["type"]]})
-    return graph.serialize(format="turtle")
+    return render_r2rml_turtle(mappings)
 
 
-def _core_shapes(mappings):
-    graph = _graph(sh=SH)
+def _core_shapes(mappings, *, as_of=None):
+    return build_core_shapes_graph(mappings, as_of=as_of)
 
-    def property_shape(class_id, column, suffix, constraint, value, message):
-        node = LEND[f"{class_id}_{column}_{suffix}"]
-        _add(graph, node, {RDF.type: SH.PropertyShape, SH.targetClass: LEND[class_id],
-                           SH.path: LEND[f"{class_id}_{column}"], constraint: value, SH.message: _zh(message)})
 
-    for class_id, entry in mappings["classes"].items():
-        for column, field in entry["fields"].items():
-            label = field["description"]
-            if field["primary_key"]:
-                property_shape(class_id, column, "Required", SH.minCount, Literal(1), f"{label}为主键组成字段，必须有值。")
-            if not field["exposed"]:
-                property_shape(class_id, column, "Private", SH.maxCount, Literal(0), f"{label}是敏感字段，分析映射禁止读取。")
-                continue
-            if field["enum"]:
-                values = BNode()
-                Collection(graph, values, [Literal(int(key) if field["type"] == "INTEGER" else key)
-                                           for key in field["enum"]])
-                property_shape(class_id, column, "Enum", SH["in"], values, f"{label}应符合字段字典的规范枚举。")
-            if field["status"] == "active" and field["unit_or_enum"] == "元":
-                property_shape(class_id, column, "NonNegative", SH.minInclusive, Literal(0), f"{label}不能为负数。")
-    for class_id, start, end in (
-        ("DwdUserRiskLevelHist", "valid_from", "valid_to"), ("DwdUserCityLevelHist", "valid_from", "valid_to"),
-        ("DimLoanProduct", "effective_from", "effective_to"), ("DimLoanPricingTier", "effective_from", "effective_to"),
-    ):
-        property_shape(class_id, start, "Interval", SH.lessThan, LEND[f"{class_id}_{end}"], "生效日期须早于失效日期。")
-    for column in ("paid_date", "partial_paid_date"):
-        property_shape("DwdRepaySchedule", column, "AsOf", SH.maxInclusive,
-                       Literal(mappings["business_period"]["as_of"]), "还款日期不能晚于快照日。")
-    for rule_id, rule in BUSINESS_RULES.items():
-        sparql = BNode()
-        _add(graph, LEND[rule_id], {RDF.type: SH.NodeShape, SH.targetClass: LEND[rule["class_id"]],
-                                   SH.message: _zh(rule["message"]), SH.sparql: sparql})
-        _add(graph, sparql, {SH.select: Literal(business_select(rule)), SH.message: _zh(rule["message"])})
-    return graph
+def _shapes_source(mappings):
+    return render_shapes_turtle(mappings)
 
 
 def _system_rules(shapes, custom_ids, validation):
@@ -255,17 +154,29 @@ def _drift(conn, mappings, schema):
             f"字段差异 {len(db_columns ^ mapped_columns)} 项、外键差异 {len(db_fks ^ mapped_fks)} 项。"}
 
 
-def _publish(assets):
-    """先准备全部新旧文件，再逐个原子替换。OBDA 版本最后发布。"""
+def _asset_bytes(path):
+    try:
+        return path.read_bytes()
+    except FileNotFoundError:
+        return None
+
+
+def _publish(assets, *, expected=None):
+    """先准备全部新旧文件，再按调用方提供的顺序逐个原子替换。"""
     with ExitStack() as stack:
         staged = []
         for path, content in assets:
             temporary = Path(stack.enter_context(TemporaryDirectory(prefix=".ontology-", dir=path.parent)))
             backup, candidate = temporary / "previous", temporary / "candidate"
-            shutil.copy2(path, backup)
+            previous = backup if path.exists() else None
+            if previous is not None:
+                shutil.copy2(path, previous)
             write_asset(candidate, content)
-            candidate.chmod(backup.stat().st_mode & 0o777)
-            staged.append((path, backup, candidate))
+            if previous is not None:
+                candidate.chmod(previous.stat().st_mode & 0o777)
+            staged.append((path, previous, candidate))
+        if expected and any(_asset_bytes(path) != original for path, original in expected.items()):
+            raise ValueError("重建期间正式资产已更新，请重新运行后再写回。")
         published = []
         try:
             for path, backup, candidate in staged:
@@ -273,7 +184,10 @@ def _publish(assets):
                 published.append((path, backup))
         except OSError:
             for path, backup in reversed(published):
-                os.replace(backup, path)
+                if backup is None:
+                    path.unlink()
+                else:
+                    os.replace(backup, path)
             raise
 
 
@@ -384,11 +298,10 @@ class OntologyGovernance:
                 }
                 mappings["r2rml_example"] = _r2rml_source(mappings)
                 ontology = _ontology_source(mappings)
-                shapes = _core_shapes(mappings)
-                for rule in mappings["custom_rules"]:
-                    _require((LEND[rule["rule_id"]], None, None) not in shapes, "规则 ID 与系统规则冲突。")
-                    add_custom_shape(shapes, rule)
-                shapes_source = shapes.serialize(format="turtle")
+                shapes_source = _shapes_source(mappings)
+                for label, rdf_source in (("OWL 本体", ontology), ("SHACL 约束", shapes_source)):
+                    roundtrip = Graph().parse(data=rdf_source, format="turtle").serialize(format="turtle")
+                    assert_rdf_semantics_equal(rdf_source, roundtrip, label=label)
                 validation = validate_ontology_v2(conn, mappings=mappings, ontology_source=ontology,
                                                   shapes_source=shapes_source)
                 obda = json.dumps(mappings, ensure_ascii=False, allow_nan=False, indent=2) + "\n"
