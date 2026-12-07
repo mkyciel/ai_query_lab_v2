@@ -163,19 +163,24 @@
           "enum": {
             "first": [
               "first",
-              "一线"
+              "一线",
+              "一线城市"
             ],
             "second": [
               "second",
-              "二线"
+              "二线",
+              "二线城市"
             ],
             "third": [
               "third",
-              "三线"
+              "三线",
+              "三线城市"
             ],
             "other": [
               "other",
-              "其他"
+              "其他",
+              "其他城市",
+              "四线及以下"
             ]
           },
           "exposed": true,
@@ -197,19 +202,28 @@
           "enum": {
             "east_china": [
               "east_china",
-              "华东"
+              "华东",
+              "华东区",
+              "华东大区"
             ],
             "north_china": [
               "north_china",
-              "华北"
+              "华北",
+              "华北区",
+              "华北大区"
             ],
             "south_china": [
               "south_china",
-              "华南"
+              "华南",
+              "华南区",
+              "华南大区"
             ],
             "west_china": [
               "west_china",
-              "华西"
+              "华西",
+              "华西区",
+              "华西大区",
+              "西部"
             ]
           },
           "exposed": true,
@@ -231,11 +245,13 @@
           "enum": {
             "app": [
               "app",
-              "应用端"
+              "应用端",
+              "APP端"
             ],
             "h5": [
               "h5",
-              "网页端"
+              "网页端",
+              "H5端"
             ],
             "mini_program": [
               "mini_program",
@@ -243,7 +259,8 @@
             ],
             "partner_api": [
               "partner_api",
-              "合作方接口"
+              "合作方接口",
+              "API渠道"
             ]
           },
           "exposed": true,
@@ -876,11 +893,13 @@
           "enum": {
             "app": [
               "app",
-              "应用端"
+              "应用端",
+              "APP端"
             ],
             "h5": [
               "h5",
-              "网页端"
+              "网页端",
+              "H5端"
             ],
             "mini_program": [
               "mini_program",
@@ -888,7 +907,8 @@
             ],
             "partner_api": [
               "partner_api",
-              "合作方接口"
+              "合作方接口",
+              "API渠道"
             ]
           },
           "exposed": true,
@@ -1060,19 +1080,24 @@
           "enum": {
             "first": [
               "first",
-              "一线"
+              "一线",
+              "一线城市"
             ],
             "second": [
               "second",
-              "二线"
+              "二线",
+              "二线城市"
             ],
             "third": [
               "third",
-              "三线"
+              "三线",
+              "三线城市"
             ],
             "other": [
               "other",
-              "其他"
+              "其他",
+              "其他城市",
+              "四线及以下"
             ]
           },
           "exposed": true,
@@ -1179,19 +1204,28 @@
           "enum": {
             "east_china": [
               "east_china",
-              "华东"
+              "华东",
+              "华东区",
+              "华东大区"
             ],
             "north_china": [
               "north_china",
-              "华北"
+              "华北",
+              "华北区",
+              "华北大区"
             ],
             "south_china": [
               "south_china",
-              "华南"
+              "华南",
+              "华南区",
+              "华南大区"
             ],
             "west_china": [
               "west_china",
-              "华西"
+              "华西",
+              "华西区",
+              "华西大区",
+              "西部"
             ]
           },
           "exposed": true,
@@ -1397,11 +1431,13 @@
             "app": [
               "app",
               "应用端",
-              "APP"
+              "APP",
+              "APP端"
             ],
             "h5": [
               "h5",
-              "网页端"
+              "网页端",
+              "H5端"
             ],
             "mini_program": [
               "mini_program",
@@ -1409,7 +1445,8 @@
             ],
             "partner_api": [
               "partner_api",
-              "合作方接口"
+              "合作方接口",
+              "API渠道"
             ]
           },
           "exposed": true,
@@ -1813,7 +1850,8 @@
             ],
             "installment": [
               "installment",
-              "消费分期"
+              "消费分期",
+              "分期"
             ],
             "credit_line": [
               "credit_line",
@@ -2548,12 +2586,14 @@
             "app": [
               "app",
               "应用端",
-              "APP"
+              "APP",
+              "APP端"
             ],
             "h5": [
               "h5",
               "网页端",
-              "H5"
+              "H5",
+              "H5端"
             ],
             "mini_program": [
               "mini_program",
@@ -2563,7 +2603,8 @@
             "partner_api": [
               "partner_api",
               "合作方接口",
-              "PARTNER_API"
+              "PARTNER_API",
+              "API渠道"
             ]
           },
           "exposed": true,
@@ -2677,19 +2718,28 @@
           "enum": {
             "east_china": [
               "east_china",
-              "华东"
+              "华东",
+              "华东区",
+              "华东大区"
             ],
             "north_china": [
               "north_china",
-              "华北"
+              "华北",
+              "华北区",
+              "华北大区"
             ],
             "south_china": [
               "south_china",
-              "华南"
+              "华南",
+              "华南区",
+              "华南大区"
             ],
             "west_china": [
               "west_china",
-              "华西"
+              "华西",
+              "华西区",
+              "华西大区",
+              "西部"
             ]
           },
           "exposed": true,
@@ -3229,11 +3279,13 @@
           "enum": {
             "app": [
               "app",
-              "应用端"
+              "应用端",
+              "APP端"
             ],
             "h5": [
               "h5",
-              "网页端"
+              "网页端",
+              "H5端"
             ],
             "mini_program": [
               "mini_program",
@@ -3241,7 +3293,8 @@
             ],
             "partner_api": [
               "partner_api",
-              "合作方接口"
+              "合作方接口",
+              "API渠道"
             ]
           },
           "exposed": true,
@@ -3325,11 +3378,13 @@
           "enum": {
             "app": [
               "app",
-              "应用端"
+              "应用端",
+              "APP端"
             ],
             "h5": [
               "h5",
-              "网页端"
+              "网页端",
+              "H5端"
             ],
             "mini_program": [
               "mini_program",
@@ -3337,7 +3392,8 @@
             ],
             "partner_api": [
               "partner_api",
-              "合作方接口"
+              "合作方接口",
+              "API渠道"
             ]
           },
           "exposed": true,
@@ -4036,11 +4092,13 @@
           "enum": {
             "app": [
               "app",
-              "应用端"
+              "应用端",
+              "APP端"
             ],
             "h5": [
               "h5",
-              "网页端"
+              "网页端",
+              "H5端"
             ],
             "mini_program": [
               "mini_program",
@@ -4048,7 +4106,8 @@
             ],
             "partner_api": [
               "partner_api",
-              "合作方接口"
+              "合作方接口",
+              "API渠道"
             ]
           },
           "exposed": true,
@@ -4074,7 +4133,8 @@
             ],
             "installment": [
               "installment",
-              "消费分期"
+              "消费分期",
+              "分期"
             ],
             "credit_line": [
               "credit_line",
@@ -4339,19 +4399,28 @@
           "enum": {
             "east_china": [
               "east_china",
-              "华东"
+              "华东",
+              "华东区",
+              "华东大区"
             ],
             "north_china": [
               "north_china",
-              "华北"
+              "华北",
+              "华北区",
+              "华北大区"
             ],
             "south_china": [
               "south_china",
-              "华南"
+              "华南",
+              "华南区",
+              "华南大区"
             ],
             "west_china": [
               "west_china",
-              "华西"
+              "华西",
+              "华西区",
+              "华西大区",
+              "西部"
             ]
           },
           "exposed": true,
@@ -4608,11 +4677,13 @@
           "enum": {
             "app": [
               "app",
-              "应用端"
+              "应用端",
+              "APP端"
             ],
             "h5": [
               "h5",
-              "网页端"
+              "网页端",
+              "H5端"
             ],
             "mini_program": [
               "mini_program",
@@ -4620,7 +4691,8 @@
             ],
             "partner_api": [
               "partner_api",
-              "合作方接口"
+              "合作方接口",
+              "API渠道"
             ]
           },
           "exposed": true,
@@ -4646,7 +4718,8 @@
             ],
             "installment": [
               "installment",
-              "消费分期"
+              "消费分期",
+              "分期"
             ],
             "credit_line": [
               "credit_line",
@@ -5143,19 +5216,28 @@
           "enum": {
             "east_china": [
               "east_china",
-              "华东"
+              "华东",
+              "华东区",
+              "华东大区"
             ],
             "north_china": [
               "north_china",
-              "华北"
+              "华北",
+              "华北区",
+              "华北大区"
             ],
             "south_china": [
               "south_china",
-              "华南"
+              "华南",
+              "华南区",
+              "华南大区"
             ],
             "west_china": [
               "west_china",
-              "华西"
+              "华西",
+              "华西区",
+              "华西大区",
+              "西部"
             ]
           },
           "exposed": true,
@@ -6048,11 +6130,13 @@
           "enum": {
             "app": [
               "app",
-              "应用端"
+              "应用端",
+              "APP端"
             ],
             "h5": [
               "h5",
-              "网页端"
+              "网页端",
+              "H5端"
             ],
             "mini_program": [
               "mini_program",
@@ -6060,7 +6144,8 @@
             ],
             "partner_api": [
               "partner_api",
-              "合作方接口"
+              "合作方接口",
+              "API渠道"
             ]
           },
           "exposed": true,
@@ -6392,11 +6477,13 @@
           "enum": {
             "app": [
               "app",
-              "应用端"
+              "应用端",
+              "APP端"
             ],
             "h5": [
               "h5",
-              "网页端"
+              "网页端",
+              "H5端"
             ],
             "mini_program": [
               "mini_program",
@@ -6404,7 +6491,8 @@
             ],
             "partner_api": [
               "partner_api",
-              "合作方接口"
+              "合作方接口",
+              "API渠道"
             ]
           },
           "exposed": true,
@@ -6674,19 +6762,27 @@
           "primary_key": 0,
           "enum": {
             "inhouse_east": [
-              "inhouse_east"
+              "inhouse_east",
+              "华东自营"
             ],
             "inhouse_north": [
-              "inhouse_north"
+              "inhouse_north",
+              "华北自营"
             ],
             "agency_a": [
-              "agency_a"
+              "agency_a",
+              "机构A",
+              "委外A"
             ],
             "agency_b": [
-              "agency_b"
+              "agency_b",
+              "机构B",
+              "委外B"
             ],
             "agency_c": [
-              "agency_c"
+              "agency_c",
+              "机构C",
+              "委外C"
             ]
           },
           "exposed": true,
@@ -6708,19 +6804,28 @@
           "enum": {
             "east_china": [
               "east_china",
-              "华东"
+              "华东",
+              "华东区",
+              "华东大区"
             ],
             "north_china": [
               "north_china",
-              "华北"
+              "华北",
+              "华北区",
+              "华北大区"
             ],
             "south_china": [
               "south_china",
-              "华南"
+              "华南",
+              "华南区",
+              "华南大区"
             ],
             "west_china": [
               "west_china",
-              "华西"
+              "华西",
+              "华西区",
+              "华西大区",
+              "西部"
             ]
           },
           "exposed": true,
@@ -7632,11 +7737,13 @@
           "enum": {
             "app": [
               "app",
-              "应用端"
+              "应用端",
+              "APP端"
             ],
             "h5": [
               "h5",
-              "网页端"
+              "网页端",
+              "H5端"
             ],
             "mini_program": [
               "mini_program",
@@ -7644,7 +7751,8 @@
             ],
             "partner_api": [
               "partner_api",
-              "合作方接口"
+              "合作方接口",
+              "API渠道"
             ]
           },
           "exposed": true,
@@ -7670,7 +7778,8 @@
             ],
             "installment": [
               "installment",
-              "消费分期"
+              "消费分期",
+              "分期"
             ],
             "credit_line": [
               "credit_line",
@@ -7700,19 +7809,28 @@
           "enum": {
             "east_china": [
               "east_china",
-              "华东"
+              "华东",
+              "华东区",
+              "华东大区"
             ],
             "north_china": [
               "north_china",
-              "华北"
+              "华北",
+              "华北区",
+              "华北大区"
             ],
             "south_china": [
               "south_china",
-              "华南"
+              "华南",
+              "华南区",
+              "华南大区"
             ],
             "west_china": [
               "west_china",
-              "华西"
+              "华西",
+              "华西区",
+              "华西大区",
+              "西部"
             ]
           },
           "exposed": true,
@@ -8095,7 +8213,8 @@
             ],
             "installment": [
               "installment",
-              "消费分期"
+              "消费分期",
+              "分期"
             ],
             "credit_line": [
               "credit_line",
@@ -9690,47 +9809,63 @@
     "dwd_user_info.city_level": {
       "first": [
         "first",
-        "一线"
+        "一线",
+        "一线城市"
       ],
       "second": [
         "second",
-        "二线"
+        "二线",
+        "二线城市"
       ],
       "third": [
         "third",
-        "三线"
+        "三线",
+        "三线城市"
       ],
       "other": [
         "other",
-        "其他"
+        "其他",
+        "其他城市",
+        "四线及以下"
       ]
     },
     "dwd_user_info.region": {
       "east_china": [
         "east_china",
-        "华东"
+        "华东",
+        "华东区",
+        "华东大区"
       ],
       "north_china": [
         "north_china",
-        "华北"
+        "华北",
+        "华北区",
+        "华北大区"
       ],
       "south_china": [
         "south_china",
-        "华南"
+        "华南",
+        "华南区",
+        "华南大区"
       ],
       "west_china": [
         "west_china",
-        "华西"
+        "华西",
+        "华西区",
+        "华西大区",
+        "西部"
       ]
     },
     "dwd_user_info.channel": {
       "app": [
         "app",
-        "应用端"
+        "应用端",
+        "APP端"
       ],
       "h5": [
         "h5",
-        "网页端"
+        "网页端",
+        "H5端"
       ],
       "mini_program": [
         "mini_program",
@@ -9738,7 +9873,8 @@
       ],
       "partner_api": [
         "partner_api",
-        "合作方接口"
+        "合作方接口",
+        "API渠道"
       ]
     },
     "dwd_user_info.risk_level": {
@@ -9871,11 +10007,13 @@
     "dwd_user_risk_level_hist.review_channel": {
       "app": [
         "app",
-        "应用端"
+        "应用端",
+        "APP端"
       ],
       "h5": [
         "h5",
-        "网页端"
+        "网页端",
+        "H5端"
       ],
       "mini_program": [
         "mini_program",
@@ -9883,7 +10021,8 @@
       ],
       "partner_api": [
         "partner_api",
-        "合作方接口"
+        "合作方接口",
+        "API渠道"
       ]
     },
     "dwd_user_city_level_hist.is_current": {
@@ -9899,19 +10038,24 @@
     "dwd_user_city_level_hist.city_level": {
       "first": [
         "first",
-        "一线"
+        "一线",
+        "一线城市"
       ],
       "second": [
         "second",
-        "二线"
+        "二线",
+        "二线城市"
       ],
       "third": [
         "third",
-        "三线"
+        "三线",
+        "三线城市"
       ],
       "other": [
         "other",
-        "其他"
+        "其他",
+        "其他城市",
+        "四线及以下"
       ]
     },
     "dwd_user_city_level_hist.city_tier_old": {
@@ -9935,19 +10079,28 @@
     "dwd_user_city_level_hist.region": {
       "east_china": [
         "east_china",
-        "华东"
+        "华东",
+        "华东区",
+        "华东大区"
       ],
       "north_china": [
         "north_china",
-        "华北"
+        "华北",
+        "华北区",
+        "华北大区"
       ],
       "south_china": [
         "south_china",
-        "华南"
+        "华南",
+        "华南区",
+        "华南大区"
       ],
       "west_china": [
         "west_china",
-        "华西"
+        "华西",
+        "华西区",
+        "华西大区",
+        "西部"
       ]
     },
     "dwd_user_city_level_hist.location_source": {
@@ -10002,11 +10155,13 @@
       "app": [
         "app",
         "应用端",
-        "APP"
+        "APP",
+        "APP端"
       ],
       "h5": [
         "h5",
-        "网页端"
+        "网页端",
+        "H5端"
       ],
       "mini_program": [
         "mini_program",
@@ -10014,7 +10169,8 @@
       ],
       "partner_api": [
         "partner_api",
-        "合作方接口"
+        "合作方接口",
+        "API渠道"
       ]
     },
     "dwd_user_tag.is_repeat_borrower": {
@@ -10106,7 +10262,8 @@
       ],
       "installment": [
         "installment",
-        "消费分期"
+        "消费分期",
+        "分期"
       ],
       "credit_line": [
         "credit_line",
@@ -10193,12 +10350,14 @@
       "app": [
         "app",
         "应用端",
-        "APP"
+        "APP",
+        "APP端"
       ],
       "h5": [
         "h5",
         "网页端",
-        "H5"
+        "H5",
+        "H5端"
       ],
       "mini_program": [
         "mini_program",
@@ -10208,7 +10367,8 @@
       "partner_api": [
         "partner_api",
         "合作方接口",
-        "PARTNER_API"
+        "PARTNER_API",
+        "API渠道"
       ]
     },
     "dim_mkt_campaign.campaign_type": {
@@ -10224,19 +10384,28 @@
     "dim_mkt_campaign.target_region": {
       "east_china": [
         "east_china",
-        "华东"
+        "华东",
+        "华东区",
+        "华东大区"
       ],
       "north_china": [
         "north_china",
-        "华北"
+        "华北",
+        "华北区",
+        "华北大区"
       ],
       "south_china": [
         "south_china",
-        "华南"
+        "华南",
+        "华南区",
+        "华南大区"
       ],
       "west_china": [
         "west_china",
-        "华西"
+        "华西",
+        "华西区",
+        "华西大区",
+        "西部"
       ]
     },
     "dim_mkt_campaign.target_segment": {
@@ -10292,11 +10461,13 @@
     "dwd_mkt_coupon_grant.issue_channel": {
       "app": [
         "app",
-        "应用端"
+        "应用端",
+        "APP端"
       ],
       "h5": [
         "h5",
-        "网页端"
+        "网页端",
+        "H5端"
       ],
       "mini_program": [
         "mini_program",
@@ -10304,17 +10475,20 @@
       ],
       "partner_api": [
         "partner_api",
-        "合作方接口"
+        "合作方接口",
+        "API渠道"
       ]
     },
     "dws_mkt_channel_cost_daily.channel": {
       "app": [
         "app",
-        "应用端"
+        "应用端",
+        "APP端"
       ],
       "h5": [
         "h5",
-        "网页端"
+        "网页端",
+        "H5端"
       ],
       "mini_program": [
         "mini_program",
@@ -10322,7 +10496,8 @@
       ],
       "partner_api": [
         "partner_api",
-        "合作方接口"
+        "合作方接口",
+        "API渠道"
       ]
     },
     "dws_mkt_channel_cost_daily.currency": {
@@ -10386,11 +10561,13 @@
     "dwd_credit_application.channel": {
       "app": [
         "app",
-        "应用端"
+        "应用端",
+        "APP端"
       ],
       "h5": [
         "h5",
-        "网页端"
+        "网页端",
+        "H5端"
       ],
       "mini_program": [
         "mini_program",
@@ -10398,7 +10575,8 @@
       ],
       "partner_api": [
         "partner_api",
-        "合作方接口"
+        "合作方接口",
+        "API渠道"
       ]
     },
     "dwd_credit_application.product_type": {
@@ -10408,7 +10586,8 @@
       ],
       "installment": [
         "installment",
-        "消费分期"
+        "消费分期",
+        "分期"
       ],
       "credit_line": [
         "credit_line",
@@ -10472,19 +10651,28 @@
     "dwd_credit_application.region": {
       "east_china": [
         "east_china",
-        "华东"
+        "华东",
+        "华东区",
+        "华东大区"
       ],
       "north_china": [
         "north_china",
-        "华北"
+        "华北",
+        "华北区",
+        "华北大区"
       ],
       "south_china": [
         "south_china",
-        "华南"
+        "华南",
+        "华南区",
+        "华南大区"
       ],
       "west_china": [
         "west_china",
-        "华西"
+        "华西",
+        "华西区",
+        "华西大区",
+        "西部"
       ]
     },
     "dwd_credit_application.decision_mode": {
@@ -10500,11 +10688,13 @@
     "dwd_loan_application.channel": {
       "app": [
         "app",
-        "应用端"
+        "应用端",
+        "APP端"
       ],
       "h5": [
         "h5",
-        "网页端"
+        "网页端",
+        "H5端"
       ],
       "mini_program": [
         "mini_program",
@@ -10512,7 +10702,8 @@
       ],
       "partner_api": [
         "partner_api",
-        "合作方接口"
+        "合作方接口",
+        "API渠道"
       ]
     },
     "dwd_loan_application.product_type": {
@@ -10522,7 +10713,8 @@
       ],
       "installment": [
         "installment",
-        "消费分期"
+        "消费分期",
+        "分期"
       ],
       "credit_line": [
         "credit_line",
@@ -10600,19 +10792,28 @@
     "dwd_loan_application.region": {
       "east_china": [
         "east_china",
-        "华东"
+        "华东",
+        "华东区",
+        "华东大区"
       ],
       "north_china": [
         "north_china",
-        "华北"
+        "华北",
+        "华北区",
+        "华北大区"
       ],
       "south_china": [
         "south_china",
-        "华南"
+        "华南",
+        "华南区",
+        "华南大区"
       ],
       "west_china": [
         "west_china",
-        "华西"
+        "华西",
+        "华西区",
+        "华西大区",
+        "西部"
       ]
     },
     "dwd_loan_application.is_first_loan": {
@@ -10686,11 +10887,13 @@
     "dwd_repay_early_settlement.settle_channel": {
       "app": [
         "app",
-        "应用端"
+        "应用端",
+        "APP端"
       ],
       "h5": [
         "h5",
-        "网页端"
+        "网页端",
+        "H5端"
       ],
       "mini_program": [
         "mini_program",
@@ -10698,7 +10901,8 @@
       ],
       "partner_api": [
         "partner_api",
-        "合作方接口"
+        "合作方接口",
+        "API渠道"
       ]
     },
     "dwd_repay_early_settlement.settlement_status": {
@@ -10716,11 +10920,13 @@
     "dwd_repay_loan_extension.extension_channel": {
       "app": [
         "app",
-        "应用端"
+        "应用端",
+        "APP端"
       ],
       "h5": [
         "h5",
-        "网页端"
+        "网页端",
+        "H5端"
       ],
       "mini_program": [
         "mini_program",
@@ -10728,7 +10934,8 @@
       ],
       "partner_api": [
         "partner_api",
-        "合作方接口"
+        "合作方接口",
+        "API渠道"
       ]
     },
     "dwd_coll_case.entry_bucket": {
@@ -10754,37 +10961,54 @@
     },
     "dwd_coll_case.agency_code": {
       "inhouse_east": [
-        "inhouse_east"
+        "inhouse_east",
+        "华东自营"
       ],
       "inhouse_north": [
-        "inhouse_north"
+        "inhouse_north",
+        "华北自营"
       ],
       "agency_a": [
-        "agency_a"
+        "agency_a",
+        "机构A",
+        "委外A"
       ],
       "agency_b": [
-        "agency_b"
+        "agency_b",
+        "机构B",
+        "委外B"
       ],
       "agency_c": [
-        "agency_c"
+        "agency_c",
+        "机构C",
+        "委外C"
       ]
     },
     "dwd_coll_case.region": {
       "east_china": [
         "east_china",
-        "华东"
+        "华东",
+        "华东区",
+        "华东大区"
       ],
       "north_china": [
         "north_china",
-        "华北"
+        "华北",
+        "华北区",
+        "华北大区"
       ],
       "south_china": [
         "south_china",
-        "华南"
+        "华南",
+        "华南区",
+        "华南大区"
       ],
       "west_china": [
         "west_china",
-        "华西"
+        "华西",
+        "华西区",
+        "华西大区",
+        "西部"
       ]
     },
     "dwd_coll_case.case_status": {
@@ -10926,11 +11150,13 @@
     "dws_loan_summary_daily.biz_channel": {
       "app": [
         "app",
-        "应用端"
+        "应用端",
+        "APP端"
       ],
       "h5": [
         "h5",
-        "网页端"
+        "网页端",
+        "H5端"
       ],
       "mini_program": [
         "mini_program",
@@ -10938,7 +11164,8 @@
       ],
       "partner_api": [
         "partner_api",
-        "合作方接口"
+        "合作方接口",
+        "API渠道"
       ]
     },
     "dws_loan_summary_daily.product_type": {
@@ -10948,7 +11175,8 @@
       ],
       "installment": [
         "installment",
-        "消费分期"
+        "消费分期",
+        "分期"
       ],
       "credit_line": [
         "credit_line",
@@ -10962,19 +11190,28 @@
     "dws_loan_summary_daily.region": {
       "east_china": [
         "east_china",
-        "华东"
+        "华东",
+        "华东区",
+        "华东大区"
       ],
       "north_china": [
         "north_china",
-        "华北"
+        "华北",
+        "华北区",
+        "华北大区"
       ],
       "south_china": [
         "south_china",
-        "华南"
+        "华南",
+        "华南区",
+        "华南大区"
       ],
       "west_china": [
         "west_china",
-        "华西"
+        "华西",
+        "华西区",
+        "华西大区",
+        "西部"
       ]
     },
     "dws_risk_vintage_monthly.mob": {
@@ -11034,7 +11271,8 @@
       ],
       "installment": [
         "installment",
-        "消费分期"
+        "消费分期",
+        "分期"
       ],
       "credit_line": [
         "credit_line",
@@ -11060,5 +11298,5 @@
       ]
     }
   },
-  "r2rml_example": "@prefix lend: <https://example.org/lending/v2#> .\n@prefix rr: <http://www.w3.org/ns/r2rml#> .\n\nlend:DwdUserInfoMap a rr:TriplesMap ;\n    rr:logicalTable [ rr:sqlQuery \"SELECT \\\"user_id\\\", \\\"register_time\\\", CASE lower(trim(\\\"gender\\\")) WHEN 'male' THEN 'male' WHEN '男' THEN 'male' WHEN 'male' THEN 'male' WHEN 'female' THEN 'female' WHEN '女' THEN 'female' WHEN 'unknown' THEN 'unknown' WHEN '未知' THEN 'unknown' ELSE lower(trim(\\\"gender\\\")) END AS \\\"gender\\\", \\\"age\\\", \\\"city_level\\\", \\\"region\\\", \\\"channel\\\", \\\"risk_level\\\", \\\"reg_dt_legacy\\\", \\\"reg_source_old\\\", \\\"init_risk_tier_v1\\\", \\\"user_status\\\", \\\"register_device\\\", \\\"register_city_code\\\", \\\"first_credit_time\\\", \\\"first_loan_time\\\", \\\"etl_load_time\\\" FROM \\\"dwd_user_info\\\"\" ] ;\n    rr:subjectMap [ rr:template \"https://example.org/lending/v2#DwdUserInfo/{user_id}\" ; rr:class lend:DwdUserInfo ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserInfo_user_id ; rr:objectMap [ rr:column \"user_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserInfo_register_time ; rr:objectMap [ rr:column \"register_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserInfo_gender ; rr:objectMap [ rr:column \"gender\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserInfo_age ; rr:objectMap [ rr:column \"age\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserInfo_city_level ; rr:objectMap [ rr:column \"city_level\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserInfo_region ; rr:objectMap [ rr:column \"region\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserInfo_channel ; rr:objectMap [ rr:column \"channel\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserInfo_risk_level ; rr:objectMap [ rr:column \"risk_level\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserInfo_reg_dt_legacy ; rr:objectMap [ rr:column \"reg_dt_legacy\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserInfo_reg_source_old ; rr:objectMap [ rr:column \"reg_source_old\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserInfo_init_risk_tier_v1 ; rr:objectMap [ rr:column \"init_risk_tier_v1\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserInfo_user_status ; rr:objectMap [ rr:column \"user_status\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserInfo_register_device ; rr:objectMap [ rr:column \"register_device\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserInfo_register_city_code ; rr:objectMap [ rr:column \"register_city_code\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserInfo_first_credit_time ; rr:objectMap [ rr:column \"first_credit_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserInfo_first_loan_time ; rr:objectMap [ rr:column \"first_loan_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserInfo_etl_load_time ; rr:objectMap [ rr:column \"etl_load_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] .\n\nlend:DwdUserRiskLevelHistMap a rr:TriplesMap ;\n    rr:logicalTable [ rr:sqlQuery \"SELECT \\\"user_id\\\", \\\"valid_from\\\", \\\"valid_to\\\", \\\"is_current\\\", \\\"risk_level\\\", \\\"risk_tier_code\\\", \\\"risk_score\\\", \\\"model_score_v1\\\", \\\"eval_source\\\", \\\"change_reason\\\", \\\"model_version\\\", \\\"decision_version\\\", \\\"review_channel\\\", \\\"review_date\\\", \\\"etl_load_time\\\" FROM \\\"dwd_user_risk_level_hist\\\"\" ] ;\n    rr:subjectMap [ rr:template \"https://example.org/lending/v2#DwdUserRiskLevelHist/{user_id}/{valid_from}\" ; rr:class lend:DwdUserRiskLevelHist ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserRiskLevelHist_user_id ; rr:objectMap [ rr:column \"user_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserRiskLevelHist_valid_from ; rr:objectMap [ rr:column \"valid_from\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserRiskLevelHist_valid_to ; rr:objectMap [ rr:column \"valid_to\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserRiskLevelHist_is_current ; rr:objectMap [ rr:column \"is_current\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserRiskLevelHist_risk_level ; rr:objectMap [ rr:column \"risk_level\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserRiskLevelHist_risk_tier_code ; rr:objectMap [ rr:column \"risk_tier_code\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserRiskLevelHist_risk_score ; rr:objectMap [ rr:column \"risk_score\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserRiskLevelHist_model_score_v1 ; rr:objectMap [ rr:column \"model_score_v1\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserRiskLevelHist_eval_source ; rr:objectMap [ rr:column \"eval_source\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserRiskLevelHist_change_reason ; rr:objectMap [ rr:column \"change_reason\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserRiskLevelHist_model_version ; rr:objectMap [ rr:column \"model_version\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserRiskLevelHist_decision_version ; rr:objectMap [ rr:column \"decision_version\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserRiskLevelHist_review_channel ; rr:objectMap [ rr:column \"review_channel\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserRiskLevelHist_review_date ; rr:objectMap [ rr:column \"review_date\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserRiskLevelHist_etl_load_time ; rr:objectMap [ rr:column \"etl_load_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] .\n\nlend:DwdUserCityLevelHistMap a rr:TriplesMap ;\n    rr:logicalTable [ rr:sqlQuery \"SELECT \\\"user_id\\\", \\\"valid_from\\\", \\\"valid_to\\\", \\\"is_current\\\", \\\"city_level\\\", \\\"city_tier_old\\\", \\\"city_code\\\", \\\"city_name\\\", \\\"province_name\\\", \\\"region\\\", \\\"location_source\\\", \\\"change_reason\\\", \\\"geo_version\\\", \\\"etl_load_time\\\" FROM \\\"dwd_user_city_level_hist\\\"\" ] ;\n    rr:subjectMap [ rr:template \"https://example.org/lending/v2#DwdUserCityLevelHist/{user_id}/{valid_from}\" ; rr:class lend:DwdUserCityLevelHist ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserCityLevelHist_user_id ; rr:objectMap [ rr:column \"user_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserCityLevelHist_valid_from ; rr:objectMap [ rr:column \"valid_from\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserCityLevelHist_valid_to ; rr:objectMap [ rr:column \"valid_to\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserCityLevelHist_is_current ; rr:objectMap [ rr:column \"is_current\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserCityLevelHist_city_level ; rr:objectMap [ rr:column \"city_level\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserCityLevelHist_city_tier_old ; rr:objectMap [ rr:column \"city_tier_old\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserCityLevelHist_city_code ; rr:objectMap [ rr:column \"city_code\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserCityLevelHist_city_name ; rr:objectMap [ rr:column \"city_name\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserCityLevelHist_province_name ; rr:objectMap [ rr:column \"province_name\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserCityLevelHist_region ; rr:objectMap [ rr:column \"region\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserCityLevelHist_location_source ; rr:objectMap [ rr:column \"location_source\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserCityLevelHist_change_reason ; rr:objectMap [ rr:column \"change_reason\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserCityLevelHist_geo_version ; rr:objectMap [ rr:column \"geo_version\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserCityLevelHist_etl_load_time ; rr:objectMap [ rr:column \"etl_load_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] .\n\nlend:DwdUserTagMap a rr:TriplesMap ;\n    rr:logicalTable [ rr:sqlQuery \"SELECT \\\"user_id\\\", \\\"lifecycle_stage\\\", \\\"credit_intent_tag\\\", CASE lower(trim(\\\"preferred_channel\\\")) WHEN 'app' THEN 'app' WHEN '应用端' THEN 'app' WHEN 'app' THEN 'app' WHEN 'h5' THEN 'h5' WHEN '网页端' THEN 'h5' WHEN 'mini_program' THEN 'mini_program' WHEN '小程序' THEN 'mini_program' WHEN 'partner_api' THEN 'partner_api' WHEN '合作方接口' THEN 'partner_api' ELSE lower(trim(\\\"preferred_channel\\\")) END AS \\\"preferred_channel\\\", \\\"is_repeat_borrower\\\", \\\"repeat_loan_cnt\\\", \\\"high_value_flag\\\", \\\"price_sensitive_flag\\\", \\\"coupon_responder_flag\\\", \\\"risk_warning_flag\\\", \\\"marketing_opt_in\\\", \\\"app_active_days_30d\\\", \\\"last_login_time\\\", \\\"rfm_segment\\\", \\\"tag_version\\\", \\\"legacy_segment_code\\\", \\\"snapshot_date\\\", \\\"etl_load_time\\\" FROM \\\"dwd_user_tag\\\"\" ] ;\n    rr:subjectMap [ rr:template \"https://example.org/lending/v2#DwdUserTag/{user_id}\" ; rr:class lend:DwdUserTag ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserTag_user_id ; rr:objectMap [ rr:column \"user_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserTag_lifecycle_stage ; rr:objectMap [ rr:column \"lifecycle_stage\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserTag_credit_intent_tag ; rr:objectMap [ rr:column \"credit_intent_tag\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserTag_preferred_channel ; rr:objectMap [ rr:column \"preferred_channel\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserTag_is_repeat_borrower ; rr:objectMap [ rr:column \"is_repeat_borrower\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserTag_repeat_loan_cnt ; rr:objectMap [ rr:column \"repeat_loan_cnt\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserTag_high_value_flag ; rr:objectMap [ rr:column \"high_value_flag\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserTag_price_sensitive_flag ; rr:objectMap [ rr:column \"price_sensitive_flag\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserTag_coupon_responder_flag ; rr:objectMap [ rr:column \"coupon_responder_flag\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserTag_risk_warning_flag ; rr:objectMap [ rr:column \"risk_warning_flag\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserTag_marketing_opt_in ; rr:objectMap [ rr:column \"marketing_opt_in\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserTag_app_active_days_30d ; rr:objectMap [ rr:column \"app_active_days_30d\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserTag_last_login_time ; rr:objectMap [ rr:column \"last_login_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserTag_rfm_segment ; rr:objectMap [ rr:column \"rfm_segment\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserTag_tag_version ; rr:objectMap [ rr:column \"tag_version\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserTag_legacy_segment_code ; rr:objectMap [ rr:column \"legacy_segment_code\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserTag_snapshot_date ; rr:objectMap [ rr:column \"snapshot_date\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdUserTag_etl_load_time ; rr:objectMap [ rr:column \"etl_load_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] .\n\nlend:DimLoanProductMap a rr:TriplesMap ;\n    rr:logicalTable [ rr:sqlQuery \"SELECT \\\"product_id\\\", \\\"product_name\\\", \\\"product_type\\\", \\\"interest_method\\\", \\\"repayment_method\\\", \\\"min_term_months\\\", \\\"max_term_months\\\", \\\"min_amount\\\", \\\"max_amount\\\", \\\"base_annual_interest_rate\\\", \\\"allow_early_settle\\\", \\\"allow_extension\\\", \\\"legacy_prod_flag\\\", \\\"effective_from\\\", \\\"effective_to\\\", \\\"currency\\\", \\\"product_status\\\", \\\"upfront_fee_share\\\" FROM \\\"dim_loan_product\\\"\" ] ;\n    rr:subjectMap [ rr:template \"https://example.org/lending/v2#DimLoanProduct/{product_id}\" ; rr:class lend:DimLoanProduct ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimLoanProduct_product_id ; rr:objectMap [ rr:column \"product_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimLoanProduct_product_name ; rr:objectMap [ rr:column \"product_name\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimLoanProduct_product_type ; rr:objectMap [ rr:column \"product_type\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimLoanProduct_interest_method ; rr:objectMap [ rr:column \"interest_method\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimLoanProduct_repayment_method ; rr:objectMap [ rr:column \"repayment_method\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimLoanProduct_min_term_months ; rr:objectMap [ rr:column \"min_term_months\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimLoanProduct_max_term_months ; rr:objectMap [ rr:column \"max_term_months\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimLoanProduct_min_amount ; rr:objectMap [ rr:column \"min_amount\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimLoanProduct_max_amount ; rr:objectMap [ rr:column \"max_amount\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimLoanProduct_base_annual_interest_rate ; rr:objectMap [ rr:column \"base_annual_interest_rate\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimLoanProduct_allow_early_settle ; rr:objectMap [ rr:column \"allow_early_settle\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimLoanProduct_allow_extension ; rr:objectMap [ rr:column \"allow_extension\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimLoanProduct_legacy_prod_flag ; rr:objectMap [ rr:column \"legacy_prod_flag\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimLoanProduct_effective_from ; rr:objectMap [ rr:column \"effective_from\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimLoanProduct_effective_to ; rr:objectMap [ rr:column \"effective_to\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimLoanProduct_currency ; rr:objectMap [ rr:column \"currency\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimLoanProduct_product_status ; rr:objectMap [ rr:column \"product_status\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimLoanProduct_upfront_fee_share ; rr:objectMap [ rr:column \"upfront_fee_share\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] .\n\nlend:DimLoanPricingTierMap a rr:TriplesMap ;\n    rr:logicalTable [ rr:sqlQuery \"SELECT \\\"pricing_id\\\", \\\"product_id\\\", \\\"risk_level\\\", \\\"effective_from\\\", \\\"effective_to\\\", \\\"annual_interest_rate\\\", \\\"apr_pct_legacy\\\", \\\"service_fee_rate\\\", \\\"penalty_daily_rate\\\", \\\"early_settle_fee_rate\\\", \\\"extension_fee_rate\\\", \\\"min_amount\\\", \\\"max_amount\\\", \\\"fee_rounding_rule\\\", \\\"config_version\\\", \\\"approval_date\\\", \\\"etl_load_time\\\" FROM \\\"dim_loan_pricing_tier\\\"\" ] ;\n    rr:subjectMap [ rr:template \"https://example.org/lending/v2#DimLoanPricingTier/{pricing_id}\" ; rr:class lend:DimLoanPricingTier ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimLoanPricingTier_pricing_id ; rr:objectMap [ rr:column \"pricing_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimLoanPricingTier_product_id ; rr:objectMap [ rr:column \"product_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimLoanPricingTier_risk_level ; rr:objectMap [ rr:column \"risk_level\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimLoanPricingTier_effective_from ; rr:objectMap [ rr:column \"effective_from\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimLoanPricingTier_effective_to ; rr:objectMap [ rr:column \"effective_to\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimLoanPricingTier_annual_interest_rate ; rr:objectMap [ rr:column \"annual_interest_rate\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimLoanPricingTier_apr_pct_legacy ; rr:objectMap [ rr:column \"apr_pct_legacy\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimLoanPricingTier_service_fee_rate ; rr:objectMap [ rr:column \"service_fee_rate\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimLoanPricingTier_penalty_daily_rate ; rr:objectMap [ rr:column \"penalty_daily_rate\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimLoanPricingTier_early_settle_fee_rate ; rr:objectMap [ rr:column \"early_settle_fee_rate\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimLoanPricingTier_extension_fee_rate ; rr:objectMap [ rr:column \"extension_fee_rate\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimLoanPricingTier_min_amount ; rr:objectMap [ rr:column \"min_amount\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimLoanPricingTier_max_amount ; rr:objectMap [ rr:column \"max_amount\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimLoanPricingTier_fee_rounding_rule ; rr:objectMap [ rr:column \"fee_rounding_rule\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimLoanPricingTier_config_version ; rr:objectMap [ rr:column \"config_version\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimLoanPricingTier_approval_date ; rr:objectMap [ rr:column \"approval_date\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimLoanPricingTier_etl_load_time ; rr:objectMap [ rr:column \"etl_load_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] .\n\nlend:DimMktCampaignMap a rr:TriplesMap ;\n    rr:logicalTable [ rr:sqlQuery \"SELECT \\\"campaign_id\\\", \\\"campaign_name\\\", CASE lower(trim(\\\"channel_code\\\")) WHEN 'app' THEN 'app' WHEN '应用端' THEN 'app' WHEN 'app' THEN 'app' WHEN 'h5' THEN 'h5' WHEN '网页端' THEN 'h5' WHEN 'h5' THEN 'h5' WHEN 'mini_program' THEN 'mini_program' WHEN '小程序' THEN 'mini_program' WHEN 'mini_program' THEN 'mini_program' WHEN 'partner_api' THEN 'partner_api' WHEN '合作方接口' THEN 'partner_api' WHEN 'partner_api' THEN 'partner_api' ELSE lower(trim(\\\"channel_code\\\")) END AS \\\"channel_code\\\", \\\"campaign_type\\\", \\\"start_date\\\", \\\"end_date\\\", \\\"product_id\\\", \\\"target_region\\\", \\\"target_segment\\\", \\\"budget_amount\\\", \\\"actual_spend\\\", \\\"campaign_cost_v1\\\", \\\"reached_users\\\", \\\"clicked_users\\\", \\\"attributed_credit_users\\\", \\\"attributed_loan_users\\\", \\\"campaign_status\\\", \\\"etl_load_time\\\" FROM \\\"dim_mkt_campaign\\\"\" ] ;\n    rr:subjectMap [ rr:template \"https://example.org/lending/v2#DimMktCampaign/{campaign_id}\" ; rr:class lend:DimMktCampaign ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimMktCampaign_campaign_id ; rr:objectMap [ rr:column \"campaign_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimMktCampaign_campaign_name ; rr:objectMap [ rr:column \"campaign_name\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimMktCampaign_channel_code ; rr:objectMap [ rr:column \"channel_code\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimMktCampaign_campaign_type ; rr:objectMap [ rr:column \"campaign_type\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimMktCampaign_start_date ; rr:objectMap [ rr:column \"start_date\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimMktCampaign_end_date ; rr:objectMap [ rr:column \"end_date\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimMktCampaign_product_id ; rr:objectMap [ rr:column \"product_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimMktCampaign_target_region ; rr:objectMap [ rr:column \"target_region\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimMktCampaign_target_segment ; rr:objectMap [ rr:column \"target_segment\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimMktCampaign_budget_amount ; rr:objectMap [ rr:column \"budget_amount\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimMktCampaign_actual_spend ; rr:objectMap [ rr:column \"actual_spend\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimMktCampaign_campaign_cost_v1 ; rr:objectMap [ rr:column \"campaign_cost_v1\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimMktCampaign_reached_users ; rr:objectMap [ rr:column \"reached_users\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimMktCampaign_clicked_users ; rr:objectMap [ rr:column \"clicked_users\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimMktCampaign_attributed_credit_users ; rr:objectMap [ rr:column \"attributed_credit_users\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimMktCampaign_attributed_loan_users ; rr:objectMap [ rr:column \"attributed_loan_users\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimMktCampaign_campaign_status ; rr:objectMap [ rr:column \"campaign_status\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DimMktCampaign_etl_load_time ; rr:objectMap [ rr:column \"etl_load_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] .\n\nlend:DwdMktCouponGrantMap a rr:TriplesMap ;\n    rr:logicalTable [ rr:sqlQuery \"SELECT \\\"coupon_id\\\", \\\"campaign_id\\\", \\\"user_id\\\", \\\"loan_apply_id\\\", \\\"coupon_type\\\", \\\"grant_time\\\", \\\"claim_time\\\", \\\"redeem_time\\\", \\\"expire_time\\\", \\\"coupon_status\\\", \\\"face_value\\\", \\\"min_loan_amount\\\", \\\"actual_subsidy_amt\\\", \\\"subsidy_amt_est\\\", \\\"subsidy_bearer\\\", \\\"issue_channel\\\", \\\"etl_load_time\\\" FROM \\\"dwd_mkt_coupon_grant\\\"\" ] ;\n    rr:subjectMap [ rr:template \"https://example.org/lending/v2#DwdMktCouponGrant/{coupon_id}\" ; rr:class lend:DwdMktCouponGrant ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdMktCouponGrant_coupon_id ; rr:objectMap [ rr:column \"coupon_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdMktCouponGrant_campaign_id ; rr:objectMap [ rr:column \"campaign_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdMktCouponGrant_user_id ; rr:objectMap [ rr:column \"user_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdMktCouponGrant_loan_apply_id ; rr:objectMap [ rr:column \"loan_apply_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdMktCouponGrant_coupon_type ; rr:objectMap [ rr:column \"coupon_type\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdMktCouponGrant_grant_time ; rr:objectMap [ rr:column \"grant_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdMktCouponGrant_claim_time ; rr:objectMap [ rr:column \"claim_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdMktCouponGrant_redeem_time ; rr:objectMap [ rr:column \"redeem_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdMktCouponGrant_expire_time ; rr:objectMap [ rr:column \"expire_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdMktCouponGrant_coupon_status ; rr:objectMap [ rr:column \"coupon_status\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdMktCouponGrant_face_value ; rr:objectMap [ rr:column \"face_value\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdMktCouponGrant_min_loan_amount ; rr:objectMap [ rr:column \"min_loan_amount\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdMktCouponGrant_actual_subsidy_amt ; rr:objectMap [ rr:column \"actual_subsidy_amt\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdMktCouponGrant_subsidy_amt_est ; rr:objectMap [ rr:column \"subsidy_amt_est\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdMktCouponGrant_subsidy_bearer ; rr:objectMap [ rr:column \"subsidy_bearer\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdMktCouponGrant_issue_channel ; rr:objectMap [ rr:column \"issue_channel\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdMktCouponGrant_etl_load_time ; rr:objectMap [ rr:column \"etl_load_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] .\n\nlend:DwsMktChannelCostDailyMap a rr:TriplesMap ;\n    rr:logicalTable [ rr:sqlQuery \"SELECT \\\"stat_date\\\", \\\"channel\\\", \\\"impressions\\\", \\\"clicks\\\", \\\"installs\\\", \\\"registered_users\\\", \\\"first_credit_users\\\", \\\"first_loan_users\\\", \\\"ad_spend\\\", \\\"channel_fee\\\", \\\"total_cost\\\", \\\"est_cost_legacy\\\", \\\"attributed_campaigns\\\", \\\"currency\\\", \\\"etl_load_time\\\" FROM \\\"dws_mkt_channel_cost_daily\\\"\" ] ;\n    rr:subjectMap [ rr:template \"https://example.org/lending/v2#DwsMktChannelCostDaily/{stat_date}/{channel}\" ; rr:class lend:DwsMktChannelCostDaily ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsMktChannelCostDaily_stat_date ; rr:objectMap [ rr:column \"stat_date\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsMktChannelCostDaily_channel ; rr:objectMap [ rr:column \"channel\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsMktChannelCostDaily_impressions ; rr:objectMap [ rr:column \"impressions\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsMktChannelCostDaily_clicks ; rr:objectMap [ rr:column \"clicks\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsMktChannelCostDaily_installs ; rr:objectMap [ rr:column \"installs\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsMktChannelCostDaily_registered_users ; rr:objectMap [ rr:column \"registered_users\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsMktChannelCostDaily_first_credit_users ; rr:objectMap [ rr:column \"first_credit_users\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsMktChannelCostDaily_first_loan_users ; rr:objectMap [ rr:column \"first_loan_users\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsMktChannelCostDaily_ad_spend ; rr:objectMap [ rr:column \"ad_spend\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsMktChannelCostDaily_channel_fee ; rr:objectMap [ rr:column \"channel_fee\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsMktChannelCostDaily_total_cost ; rr:objectMap [ rr:column \"total_cost\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsMktChannelCostDaily_est_cost_legacy ; rr:objectMap [ rr:column \"est_cost_legacy\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsMktChannelCostDaily_attributed_campaigns ; rr:objectMap [ rr:column \"attributed_campaigns\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsMktChannelCostDaily_currency ; rr:objectMap [ rr:column \"currency\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsMktChannelCostDaily_etl_load_time ; rr:objectMap [ rr:column \"etl_load_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] .\n\nlend:DwdCreditBureauSnapshotMap a rr:TriplesMap ;\n    rr:logicalTable [ rr:sqlQuery \"SELECT \\\"bureau_snapshot_id\\\", \\\"user_id\\\", \\\"snapshot_time\\\", \\\"bureau_score\\\", \\\"score_v1_legacy\\\", \\\"bureau_risk_tier\\\", \\\"hard_inquiry_cnt_3m\\\", \\\"hard_inquiry_cnt_6m\\\", \\\"external_debt_balance\\\", \\\"max_overdue_days_24m\\\", \\\"blacklist_hit_flag\\\", \\\"fraud_hit_flag\\\", \\\"open_loan_count\\\", \\\"credit_card_utilization\\\", \\\"total_credit_limit\\\", \\\"report_vendor\\\", \\\"report_version\\\", \\\"resume_flag\\\", \\\"etl_load_time\\\" FROM \\\"dwd_credit_bureau_snapshot\\\"\" ] ;\n    rr:subjectMap [ rr:template \"https://example.org/lending/v2#DwdCreditBureauSnapshot/{bureau_snapshot_id}\" ; rr:class lend:DwdCreditBureauSnapshot ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCreditBureauSnapshot_bureau_snapshot_id ; rr:objectMap [ rr:column \"bureau_snapshot_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCreditBureauSnapshot_user_id ; rr:objectMap [ rr:column \"user_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCreditBureauSnapshot_snapshot_time ; rr:objectMap [ rr:column \"snapshot_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCreditBureauSnapshot_bureau_score ; rr:objectMap [ rr:column \"bureau_score\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCreditBureauSnapshot_score_v1_legacy ; rr:objectMap [ rr:column \"score_v1_legacy\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCreditBureauSnapshot_bureau_risk_tier ; rr:objectMap [ rr:column \"bureau_risk_tier\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCreditBureauSnapshot_hard_inquiry_cnt_3m ; rr:objectMap [ rr:column \"hard_inquiry_cnt_3m\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCreditBureauSnapshot_hard_inquiry_cnt_6m ; rr:objectMap [ rr:column \"hard_inquiry_cnt_6m\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCreditBureauSnapshot_external_debt_balance ; rr:objectMap [ rr:column \"external_debt_balance\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCreditBureauSnapshot_max_overdue_days_24m ; rr:objectMap [ rr:column \"max_overdue_days_24m\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCreditBureauSnapshot_blacklist_hit_flag ; rr:objectMap [ rr:column \"blacklist_hit_flag\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCreditBureauSnapshot_fraud_hit_flag ; rr:objectMap [ rr:column \"fraud_hit_flag\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCreditBureauSnapshot_open_loan_count ; rr:objectMap [ rr:column \"open_loan_count\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCreditBureauSnapshot_credit_card_utilization ; rr:objectMap [ rr:column \"credit_card_utilization\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCreditBureauSnapshot_total_credit_limit ; rr:objectMap [ rr:column \"total_credit_limit\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCreditBureauSnapshot_report_vendor ; rr:objectMap [ rr:column \"report_vendor\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCreditBureauSnapshot_report_version ; rr:objectMap [ rr:column \"report_version\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCreditBureauSnapshot_resume_flag ; rr:objectMap [ rr:column \"resume_flag\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCreditBureauSnapshot_etl_load_time ; rr:objectMap [ rr:column \"etl_load_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] .\n\nlend:DwdCreditApplicationMap a rr:TriplesMap ;\n    rr:logicalTable [ rr:sqlQuery \"SELECT \\\"credit_apply_id\\\", \\\"user_id\\\", \\\"channel\\\", \\\"product_type\\\", \\\"product_id\\\", \\\"campaign_id\\\", \\\"bureau_snapshot_id\\\", \\\"apply_time\\\", \\\"apply_amount\\\", \\\"approved_amount\\\", \\\"credit_status\\\", \\\"risk_grade\\\", \\\"reject_reason\\\", \\\"decision_time\\\", \\\"region\\\", \\\"source_channel_old\\\", \\\"submit_ts\\\", \\\"credit_amt_legacy\\\", \\\"credit_limit_v1\\\", \\\"approve_time_legacy\\\", \\\"etl_load_time\\\", \\\"decision_mode\\\", \\\"limit_valid_to\\\" FROM \\\"dwd_credit_application\\\"\" ] ;\n    rr:subjectMap [ rr:template \"https://example.org/lending/v2#DwdCreditApplication/{credit_apply_id}\" ; rr:class lend:DwdCreditApplication ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCreditApplication_credit_apply_id ; rr:objectMap [ rr:column \"credit_apply_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCreditApplication_user_id ; rr:objectMap [ rr:column \"user_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCreditApplication_channel ; rr:objectMap [ rr:column \"channel\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCreditApplication_product_type ; rr:objectMap [ rr:column \"product_type\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCreditApplication_product_id ; rr:objectMap [ rr:column \"product_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCreditApplication_campaign_id ; rr:objectMap [ rr:column \"campaign_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCreditApplication_bureau_snapshot_id ; rr:objectMap [ rr:column \"bureau_snapshot_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCreditApplication_apply_time ; rr:objectMap [ rr:column \"apply_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCreditApplication_apply_amount ; rr:objectMap [ rr:column \"apply_amount\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCreditApplication_approved_amount ; rr:objectMap [ rr:column \"approved_amount\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCreditApplication_credit_status ; rr:objectMap [ rr:column \"credit_status\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCreditApplication_risk_grade ; rr:objectMap [ rr:column \"risk_grade\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCreditApplication_reject_reason ; rr:objectMap [ rr:column \"reject_reason\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCreditApplication_decision_time ; rr:objectMap [ rr:column \"decision_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCreditApplication_region ; rr:objectMap [ rr:column \"region\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCreditApplication_source_channel_old ; rr:objectMap [ rr:column \"source_channel_old\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCreditApplication_submit_ts ; rr:objectMap [ rr:column \"submit_ts\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCreditApplication_credit_amt_legacy ; rr:objectMap [ rr:column \"credit_amt_legacy\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCreditApplication_credit_limit_v1 ; rr:objectMap [ rr:column \"credit_limit_v1\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCreditApplication_approve_time_legacy ; rr:objectMap [ rr:column \"approve_time_legacy\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCreditApplication_etl_load_time ; rr:objectMap [ rr:column \"etl_load_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCreditApplication_decision_mode ; rr:objectMap [ rr:column \"decision_mode\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCreditApplication_limit_valid_to ; rr:objectMap [ rr:column \"limit_valid_to\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] .\n\nlend:DwdLoanApplicationMap a rr:TriplesMap ;\n    rr:logicalTable [ rr:sqlQuery \"SELECT \\\"loan_apply_id\\\", \\\"user_id\\\", \\\"credit_apply_id\\\", \\\"channel\\\", \\\"product_type\\\", \\\"product_id\\\", \\\"campaign_id\\\", \\\"pricing_id\\\", \\\"apply_time\\\", \\\"loan_amount\\\", \\\"term_months\\\", \\\"annual_interest_rate\\\", \\\"loan_status\\\", \\\"decision_status\\\", \\\"decision_time\\\", \\\"disbursement_time\\\", \\\"disbursed_amount\\\", \\\"service_fee\\\", \\\"upfront_fee\\\", \\\"principal_amt_v2\\\", \\\"actual_transfer_amt\\\", \\\"fund_arrival_time\\\", \\\"loan_amt\\\", \\\"source_channel_old\\\", \\\"apr_pct_legacy\\\", \\\"risk_grade\\\", \\\"orig_risk_grade_old\\\", \\\"region\\\", \\\"etl_load_time\\\", \\\"is_first_loan\\\", \\\"booking_time\\\", \\\"booking_load_time\\\", \\\"booked_amount\\\", \\\"cancel_time\\\" FROM \\\"dwd_loan_application\\\"\" ] ;\n    rr:subjectMap [ rr:template \"https://example.org/lending/v2#DwdLoanApplication/{loan_apply_id}\" ; rr:class lend:DwdLoanApplication ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdLoanApplication_loan_apply_id ; rr:objectMap [ rr:column \"loan_apply_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdLoanApplication_user_id ; rr:objectMap [ rr:column \"user_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdLoanApplication_credit_apply_id ; rr:objectMap [ rr:column \"credit_apply_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdLoanApplication_channel ; rr:objectMap [ rr:column \"channel\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdLoanApplication_product_type ; rr:objectMap [ rr:column \"product_type\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdLoanApplication_product_id ; rr:objectMap [ rr:column \"product_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdLoanApplication_campaign_id ; rr:objectMap [ rr:column \"campaign_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdLoanApplication_pricing_id ; rr:objectMap [ rr:column \"pricing_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdLoanApplication_apply_time ; rr:objectMap [ rr:column \"apply_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdLoanApplication_loan_amount ; rr:objectMap [ rr:column \"loan_amount\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdLoanApplication_term_months ; rr:objectMap [ rr:column \"term_months\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdLoanApplication_annual_interest_rate ; rr:objectMap [ rr:column \"annual_interest_rate\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdLoanApplication_loan_status ; rr:objectMap [ rr:column \"loan_status\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdLoanApplication_decision_status ; rr:objectMap [ rr:column \"decision_status\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdLoanApplication_decision_time ; rr:objectMap [ rr:column \"decision_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdLoanApplication_disbursement_time ; rr:objectMap [ rr:column \"disbursement_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdLoanApplication_disbursed_amount ; rr:objectMap [ rr:column \"disbursed_amount\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdLoanApplication_service_fee ; rr:objectMap [ rr:column \"service_fee\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdLoanApplication_upfront_fee ; rr:objectMap [ rr:column \"upfront_fee\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdLoanApplication_principal_amt_v2 ; rr:objectMap [ rr:column \"principal_amt_v2\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdLoanApplication_actual_transfer_amt ; rr:objectMap [ rr:column \"actual_transfer_amt\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdLoanApplication_fund_arrival_time ; rr:objectMap [ rr:column \"fund_arrival_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdLoanApplication_loan_amt ; rr:objectMap [ rr:column \"loan_amt\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdLoanApplication_source_channel_old ; rr:objectMap [ rr:column \"source_channel_old\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdLoanApplication_apr_pct_legacy ; rr:objectMap [ rr:column \"apr_pct_legacy\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdLoanApplication_risk_grade ; rr:objectMap [ rr:column \"risk_grade\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdLoanApplication_orig_risk_grade_old ; rr:objectMap [ rr:column \"orig_risk_grade_old\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdLoanApplication_region ; rr:objectMap [ rr:column \"region\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdLoanApplication_etl_load_time ; rr:objectMap [ rr:column \"etl_load_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdLoanApplication_is_first_loan ; rr:objectMap [ rr:column \"is_first_loan\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdLoanApplication_booking_time ; rr:objectMap [ rr:column \"booking_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdLoanApplication_booking_load_time ; rr:objectMap [ rr:column \"booking_load_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdLoanApplication_booked_amount ; rr:objectMap [ rr:column \"booked_amount\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdLoanApplication_cancel_time ; rr:objectMap [ rr:column \"cancel_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] .\n\nlend:DwdRepayScheduleMap a rr:TriplesMap ;\n    rr:logicalTable [ rr:sqlQuery \"SELECT \\\"repayment_id\\\", \\\"loan_apply_id\\\", \\\"installment_no\\\", \\\"original_due_date\\\", \\\"due_date\\\", \\\"principal_due\\\", \\\"principal_amt\\\", \\\"interest_due\\\", \\\"fee_due\\\", \\\"penalty_due\\\", \\\"total_due\\\", \\\"paid_date\\\", \\\"paid_principal\\\", \\\"paid_interest\\\", \\\"paid_fee\\\", \\\"paid_penalty\\\", \\\"repayment_status\\\", \\\"pay_status_v1\\\", \\\"overdue_days\\\", \\\"delinquency_bucket\\\", \\\"etl_load_time\\\", \\\"partial_paid_date\\\", \\\"partial_paid_principal\\\", \\\"extension_date\\\" FROM \\\"dwd_repay_schedule\\\"\" ] ;\n    rr:subjectMap [ rr:template \"https://example.org/lending/v2#DwdRepaySchedule/{repayment_id}\" ; rr:class lend:DwdRepaySchedule ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepaySchedule_repayment_id ; rr:objectMap [ rr:column \"repayment_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepaySchedule_loan_apply_id ; rr:objectMap [ rr:column \"loan_apply_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepaySchedule_installment_no ; rr:objectMap [ rr:column \"installment_no\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepaySchedule_original_due_date ; rr:objectMap [ rr:column \"original_due_date\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepaySchedule_due_date ; rr:objectMap [ rr:column \"due_date\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepaySchedule_principal_due ; rr:objectMap [ rr:column \"principal_due\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepaySchedule_principal_amt ; rr:objectMap [ rr:column \"principal_amt\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepaySchedule_interest_due ; rr:objectMap [ rr:column \"interest_due\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepaySchedule_fee_due ; rr:objectMap [ rr:column \"fee_due\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepaySchedule_penalty_due ; rr:objectMap [ rr:column \"penalty_due\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepaySchedule_total_due ; rr:objectMap [ rr:column \"total_due\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepaySchedule_paid_date ; rr:objectMap [ rr:column \"paid_date\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepaySchedule_paid_principal ; rr:objectMap [ rr:column \"paid_principal\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepaySchedule_paid_interest ; rr:objectMap [ rr:column \"paid_interest\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepaySchedule_paid_fee ; rr:objectMap [ rr:column \"paid_fee\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepaySchedule_paid_penalty ; rr:objectMap [ rr:column \"paid_penalty\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepaySchedule_repayment_status ; rr:objectMap [ rr:column \"repayment_status\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepaySchedule_pay_status_v1 ; rr:objectMap [ rr:column \"pay_status_v1\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepaySchedule_overdue_days ; rr:objectMap [ rr:column \"overdue_days\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepaySchedule_delinquency_bucket ; rr:objectMap [ rr:column \"delinquency_bucket\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepaySchedule_etl_load_time ; rr:objectMap [ rr:column \"etl_load_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepaySchedule_partial_paid_date ; rr:objectMap [ rr:column \"partial_paid_date\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepaySchedule_partial_paid_principal ; rr:objectMap [ rr:column \"partial_paid_principal\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepaySchedule_extension_date ; rr:objectMap [ rr:column \"extension_date\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] .\n\nlend:DwdRepayEarlySettlementMap a rr:TriplesMap ;\n    rr:logicalTable [ rr:sqlQuery \"SELECT \\\"settlement_id\\\", \\\"loan_apply_id\\\", \\\"user_id\\\", \\\"request_time\\\", \\\"settlement_time\\\", \\\"remaining_principal\\\", \\\"early_settle_penalty\\\", \\\"waived_interest\\\", \\\"waived_fee\\\", \\\"total_settled_amt\\\", \\\"settle_amt_raw\\\", \\\"settle_channel\\\", \\\"settlement_status\\\", \\\"remaining_installments\\\", \\\"etl_load_time\\\" FROM \\\"dwd_repay_early_settlement\\\"\" ] ;\n    rr:subjectMap [ rr:template \"https://example.org/lending/v2#DwdRepayEarlySettlement/{settlement_id}\" ; rr:class lend:DwdRepayEarlySettlement ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepayEarlySettlement_settlement_id ; rr:objectMap [ rr:column \"settlement_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepayEarlySettlement_loan_apply_id ; rr:objectMap [ rr:column \"loan_apply_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepayEarlySettlement_user_id ; rr:objectMap [ rr:column \"user_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepayEarlySettlement_request_time ; rr:objectMap [ rr:column \"request_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepayEarlySettlement_settlement_time ; rr:objectMap [ rr:column \"settlement_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepayEarlySettlement_remaining_principal ; rr:objectMap [ rr:column \"remaining_principal\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepayEarlySettlement_early_settle_penalty ; rr:objectMap [ rr:column \"early_settle_penalty\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepayEarlySettlement_waived_interest ; rr:objectMap [ rr:column \"waived_interest\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepayEarlySettlement_waived_fee ; rr:objectMap [ rr:column \"waived_fee\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepayEarlySettlement_total_settled_amt ; rr:objectMap [ rr:column \"total_settled_amt\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepayEarlySettlement_settle_amt_raw ; rr:objectMap [ rr:column \"settle_amt_raw\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepayEarlySettlement_settle_channel ; rr:objectMap [ rr:column \"settle_channel\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepayEarlySettlement_settlement_status ; rr:objectMap [ rr:column \"settlement_status\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepayEarlySettlement_remaining_installments ; rr:objectMap [ rr:column \"remaining_installments\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepayEarlySettlement_etl_load_time ; rr:objectMap [ rr:column \"etl_load_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] .\n\nlend:DwdRepayLoanExtensionMap a rr:TriplesMap ;\n    rr:logicalTable [ rr:sqlQuery \"SELECT \\\"extension_id\\\", \\\"loan_apply_id\\\", \\\"user_id\\\", \\\"request_time\\\", \\\"effective_time\\\", \\\"orig_maturity_date\\\", \\\"new_maturity_date\\\", \\\"extended_months\\\", \\\"extended_principal\\\", \\\"extension_fee\\\", \\\"extension_status\\\", \\\"first_extended_installment\\\", \\\"extension_channel\\\", \\\"etl_load_time\\\" FROM \\\"dwd_repay_loan_extension\\\"\" ] ;\n    rr:subjectMap [ rr:template \"https://example.org/lending/v2#DwdRepayLoanExtension/{extension_id}\" ; rr:class lend:DwdRepayLoanExtension ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepayLoanExtension_extension_id ; rr:objectMap [ rr:column \"extension_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepayLoanExtension_loan_apply_id ; rr:objectMap [ rr:column \"loan_apply_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepayLoanExtension_user_id ; rr:objectMap [ rr:column \"user_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepayLoanExtension_request_time ; rr:objectMap [ rr:column \"request_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepayLoanExtension_effective_time ; rr:objectMap [ rr:column \"effective_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepayLoanExtension_orig_maturity_date ; rr:objectMap [ rr:column \"orig_maturity_date\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepayLoanExtension_new_maturity_date ; rr:objectMap [ rr:column \"new_maturity_date\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepayLoanExtension_extended_months ; rr:objectMap [ rr:column \"extended_months\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepayLoanExtension_extended_principal ; rr:objectMap [ rr:column \"extended_principal\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepayLoanExtension_extension_fee ; rr:objectMap [ rr:column \"extension_fee\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepayLoanExtension_extension_status ; rr:objectMap [ rr:column \"extension_status\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepayLoanExtension_first_extended_installment ; rr:objectMap [ rr:column \"first_extended_installment\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepayLoanExtension_extension_channel ; rr:objectMap [ rr:column \"extension_channel\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdRepayLoanExtension_etl_load_time ; rr:objectMap [ rr:column \"etl_load_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] .\n\nlend:DwdCollCaseMap a rr:TriplesMap ;\n    rr:logicalTable [ rr:sqlQuery \"SELECT \\\"case_id\\\", \\\"loan_apply_id\\\", \\\"repayment_id\\\", \\\"user_id\\\", \\\"entry_date\\\", \\\"entry_dpd\\\", \\\"entry_bucket\\\", \\\"entry_principal\\\", \\\"entry_total_amt\\\", \\\"overdue_amt_legacy\\\", \\\"queue_type\\\", \\\"agency_code\\\", \\\"region\\\", \\\"case_status\\\", \\\"close_flag\\\", \\\"close_date\\\", \\\"recovered_principal\\\", \\\"recovered_total_amt\\\", \\\"recovered_date\\\", \\\"etl_load_time\\\" FROM \\\"dwd_coll_case\\\"\" ] ;\n    rr:subjectMap [ rr:template \"https://example.org/lending/v2#DwdCollCase/{case_id}\" ; rr:class lend:DwdCollCase ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollCase_case_id ; rr:objectMap [ rr:column \"case_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollCase_loan_apply_id ; rr:objectMap [ rr:column \"loan_apply_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollCase_repayment_id ; rr:objectMap [ rr:column \"repayment_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollCase_user_id ; rr:objectMap [ rr:column \"user_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollCase_entry_date ; rr:objectMap [ rr:column \"entry_date\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollCase_entry_dpd ; rr:objectMap [ rr:column \"entry_dpd\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollCase_entry_bucket ; rr:objectMap [ rr:column \"entry_bucket\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollCase_entry_principal ; rr:objectMap [ rr:column \"entry_principal\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollCase_entry_total_amt ; rr:objectMap [ rr:column \"entry_total_amt\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollCase_overdue_amt_legacy ; rr:objectMap [ rr:column \"overdue_amt_legacy\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollCase_queue_type ; rr:objectMap [ rr:column \"queue_type\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollCase_agency_code ; rr:objectMap [ rr:column \"agency_code\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollCase_region ; rr:objectMap [ rr:column \"region\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollCase_case_status ; rr:objectMap [ rr:column \"case_status\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollCase_close_flag ; rr:objectMap [ rr:column \"close_flag\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollCase_close_date ; rr:objectMap [ rr:column \"close_date\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollCase_recovered_principal ; rr:objectMap [ rr:column \"recovered_principal\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollCase_recovered_total_amt ; rr:objectMap [ rr:column \"recovered_total_amt\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollCase_recovered_date ; rr:objectMap [ rr:column \"recovered_date\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollCase_etl_load_time ; rr:objectMap [ rr:column \"etl_load_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] .\n\nlend:DwdCollActionMap a rr:TriplesMap ;\n    rr:logicalTable [ rr:sqlQuery \"SELECT \\\"action_id\\\", \\\"case_id\\\", \\\"action_time\\\", CASE lower(trim(\\\"action_type\\\")) WHEN 'phone' THEN 'phone' WHEN 'phone' THEN 'phone' WHEN 'sms' THEN 'sms' WHEN '短信' THEN 'sms' WHEN 'in_app' THEN 'in_app' WHEN 'in_app' THEN 'in_app' ELSE lower(trim(\\\"action_type\\\")) END AS \\\"action_type\\\", \\\"connected_flag\\\", \\\"call_duration_sec\\\", \\\"action_result\\\", \\\"contact_role\\\", \\\"action_sequence\\\", \\\"action_status\\\", \\\"contact_channel\\\", \\\"worker_code\\\", \\\"follow_up_date\\\", \\\"etl_load_time\\\" FROM \\\"dwd_coll_action\\\"\" ] ;\n    rr:subjectMap [ rr:template \"https://example.org/lending/v2#DwdCollAction/{action_id}\" ; rr:class lend:DwdCollAction ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollAction_action_id ; rr:objectMap [ rr:column \"action_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollAction_case_id ; rr:objectMap [ rr:column \"case_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollAction_action_time ; rr:objectMap [ rr:column \"action_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollAction_action_type ; rr:objectMap [ rr:column \"action_type\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollAction_connected_flag ; rr:objectMap [ rr:column \"connected_flag\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollAction_call_duration_sec ; rr:objectMap [ rr:column \"call_duration_sec\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollAction_action_result ; rr:objectMap [ rr:column \"action_result\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollAction_contact_role ; rr:objectMap [ rr:column \"contact_role\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollAction_action_sequence ; rr:objectMap [ rr:column \"action_sequence\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollAction_action_status ; rr:objectMap [ rr:column \"action_status\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollAction_contact_channel ; rr:objectMap [ rr:column \"contact_channel\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollAction_worker_code ; rr:objectMap [ rr:column \"worker_code\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollAction_follow_up_date ; rr:objectMap [ rr:column \"follow_up_date\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollAction_etl_load_time ; rr:objectMap [ rr:column \"etl_load_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] .\n\nlend:DwdCollPtpMap a rr:TriplesMap ;\n    rr:logicalTable [ rr:sqlQuery \"SELECT \\\"ptp_id\\\", \\\"case_id\\\", \\\"action_id\\\", \\\"user_id\\\", \\\"promise_date\\\", \\\"promise_due_date\\\", \\\"promised_amount\\\", \\\"actual_paid_date\\\", \\\"actual_paid_amount\\\", \\\"ptp_status\\\", \\\"ptp_channel\\\", \\\"currency\\\", \\\"promised_principal\\\", \\\"promise_source\\\", \\\"etl_load_time\\\" FROM \\\"dwd_coll_ptp\\\"\" ] ;\n    rr:subjectMap [ rr:template \"https://example.org/lending/v2#DwdCollPtp/{ptp_id}\" ; rr:class lend:DwdCollPtp ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollPtp_ptp_id ; rr:objectMap [ rr:column \"ptp_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollPtp_case_id ; rr:objectMap [ rr:column \"case_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollPtp_action_id ; rr:objectMap [ rr:column \"action_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollPtp_user_id ; rr:objectMap [ rr:column \"user_id\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollPtp_promise_date ; rr:objectMap [ rr:column \"promise_date\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollPtp_promise_due_date ; rr:objectMap [ rr:column \"promise_due_date\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollPtp_promised_amount ; rr:objectMap [ rr:column \"promised_amount\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollPtp_actual_paid_date ; rr:objectMap [ rr:column \"actual_paid_date\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollPtp_actual_paid_amount ; rr:objectMap [ rr:column \"actual_paid_amount\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollPtp_ptp_status ; rr:objectMap [ rr:column \"ptp_status\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollPtp_ptp_channel ; rr:objectMap [ rr:column \"ptp_channel\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollPtp_currency ; rr:objectMap [ rr:column \"currency\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollPtp_promised_principal ; rr:objectMap [ rr:column \"promised_principal\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollPtp_promise_source ; rr:objectMap [ rr:column \"promise_source\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwdCollPtp_etl_load_time ; rr:objectMap [ rr:column \"etl_load_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] .\n\nlend:DwsLoanSummaryDailyMap a rr:TriplesMap ;\n    rr:logicalTable [ rr:sqlQuery \"SELECT \\\"stat_date\\\", \\\"biz_channel\\\", \\\"product_type\\\", \\\"region\\\", \\\"credit_application_cnt\\\", \\\"credit_approved_cnt\\\", \\\"credit_apply_amt\\\", \\\"credit_approved_amt\\\", \\\"loan_application_cnt\\\", \\\"loan_approved_cnt\\\", \\\"loan_cancelled_cnt\\\", \\\"disbursed_cnt\\\", \\\"disbursed_amt\\\", \\\"net_arrival_amt\\\", \\\"service_fee_amt\\\", \\\"new_borrower_cnt\\\", \\\"run_cutoff_time\\\", \\\"etl_load_time\\\" FROM \\\"dws_loan_summary_daily\\\"\" ] ;\n    rr:subjectMap [ rr:template \"https://example.org/lending/v2#DwsLoanSummaryDaily/{stat_date}/{biz_channel}/{product_type}/{region}\" ; rr:class lend:DwsLoanSummaryDaily ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsLoanSummaryDaily_stat_date ; rr:objectMap [ rr:column \"stat_date\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsLoanSummaryDaily_biz_channel ; rr:objectMap [ rr:column \"biz_channel\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsLoanSummaryDaily_product_type ; rr:objectMap [ rr:column \"product_type\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsLoanSummaryDaily_region ; rr:objectMap [ rr:column \"region\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsLoanSummaryDaily_credit_application_cnt ; rr:objectMap [ rr:column \"credit_application_cnt\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsLoanSummaryDaily_credit_approved_cnt ; rr:objectMap [ rr:column \"credit_approved_cnt\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsLoanSummaryDaily_credit_apply_amt ; rr:objectMap [ rr:column \"credit_apply_amt\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsLoanSummaryDaily_credit_approved_amt ; rr:objectMap [ rr:column \"credit_approved_amt\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsLoanSummaryDaily_loan_application_cnt ; rr:objectMap [ rr:column \"loan_application_cnt\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsLoanSummaryDaily_loan_approved_cnt ; rr:objectMap [ rr:column \"loan_approved_cnt\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsLoanSummaryDaily_loan_cancelled_cnt ; rr:objectMap [ rr:column \"loan_cancelled_cnt\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsLoanSummaryDaily_disbursed_cnt ; rr:objectMap [ rr:column \"disbursed_cnt\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsLoanSummaryDaily_disbursed_amt ; rr:objectMap [ rr:column \"disbursed_amt\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsLoanSummaryDaily_net_arrival_amt ; rr:objectMap [ rr:column \"net_arrival_amt\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsLoanSummaryDaily_service_fee_amt ; rr:objectMap [ rr:column \"service_fee_amt\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsLoanSummaryDaily_new_borrower_cnt ; rr:objectMap [ rr:column \"new_borrower_cnt\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsLoanSummaryDaily_run_cutoff_time ; rr:objectMap [ rr:column \"run_cutoff_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsLoanSummaryDaily_etl_load_time ; rr:objectMap [ rr:column \"etl_load_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] .\n\nlend:DwsRiskVintageMonthlyMap a rr:TriplesMap ;\n    rr:logicalTable [ rr:sqlQuery \"SELECT \\\"cohort_month\\\", \\\"mob\\\", \\\"product_type\\\", \\\"risk_grade\\\", \\\"observed_date\\\", \\\"loan_cnt\\\", \\\"disbursed_amt\\\", \\\"outstanding_principal\\\", \\\"fpd7_eligible_cnt\\\", \\\"fpd7_cnt\\\", \\\"fpd30_eligible_amt\\\", \\\"fpd30_amt\\\", \\\"m1_plus_cnt\\\", \\\"m1_plus_principal\\\", \\\"m3_plus_cnt\\\", \\\"m3_plus_principal\\\", \\\"ever_overdue_cnt\\\", \\\"etl_load_time\\\" FROM \\\"dws_risk_vintage_monthly\\\"\" ] ;\n    rr:subjectMap [ rr:template \"https://example.org/lending/v2#DwsRiskVintageMonthly/{cohort_month}/{mob}/{product_type}/{risk_grade}\" ; rr:class lend:DwsRiskVintageMonthly ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsRiskVintageMonthly_cohort_month ; rr:objectMap [ rr:column \"cohort_month\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsRiskVintageMonthly_mob ; rr:objectMap [ rr:column \"mob\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsRiskVintageMonthly_product_type ; rr:objectMap [ rr:column \"product_type\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsRiskVintageMonthly_risk_grade ; rr:objectMap [ rr:column \"risk_grade\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsRiskVintageMonthly_observed_date ; rr:objectMap [ rr:column \"observed_date\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsRiskVintageMonthly_loan_cnt ; rr:objectMap [ rr:column \"loan_cnt\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsRiskVintageMonthly_disbursed_amt ; rr:objectMap [ rr:column \"disbursed_amt\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsRiskVintageMonthly_outstanding_principal ; rr:objectMap [ rr:column \"outstanding_principal\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsRiskVintageMonthly_fpd7_eligible_cnt ; rr:objectMap [ rr:column \"fpd7_eligible_cnt\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsRiskVintageMonthly_fpd7_cnt ; rr:objectMap [ rr:column \"fpd7_cnt\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsRiskVintageMonthly_fpd30_eligible_amt ; rr:objectMap [ rr:column \"fpd30_eligible_amt\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsRiskVintageMonthly_fpd30_amt ; rr:objectMap [ rr:column \"fpd30_amt\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsRiskVintageMonthly_m1_plus_cnt ; rr:objectMap [ rr:column \"m1_plus_cnt\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsRiskVintageMonthly_m1_plus_principal ; rr:objectMap [ rr:column \"m1_plus_principal\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsRiskVintageMonthly_m3_plus_cnt ; rr:objectMap [ rr:column \"m3_plus_cnt\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsRiskVintageMonthly_m3_plus_principal ; rr:objectMap [ rr:column \"m3_plus_principal\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#double> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsRiskVintageMonthly_ever_overdue_cnt ; rr:objectMap [ rr:column \"ever_overdue_cnt\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#integer> ] ] ;\n    rr:predicateObjectMap [ rr:predicate lend:DwsRiskVintageMonthly_etl_load_time ; rr:objectMap [ rr:column \"etl_load_time\" ; rr:datatype <http://www.w3.org/2001/XMLSchema#string> ] ] .\n"
+  "r2rml_example": "@prefix lend: <https://example.org/lending/v2#> .\n@prefix rr: <http://www.w3.org/ns/r2rml#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n\nlend:DimLoanPricingTierMap a rr:TriplesMap ;\n    rr:logicalTable [ rr:sqlQuery \"SELECT \\\"pricing_id\\\", \\\"product_id\\\", \\\"risk_level\\\", \\\"effective_from\\\", \\\"effective_to\\\", \\\"annual_interest_rate\\\", \\\"apr_pct_legacy\\\", \\\"service_fee_rate\\\", \\\"penalty_daily_rate\\\", \\\"early_settle_fee_rate\\\", \\\"extension_fee_rate\\\", \\\"min_amount\\\", \\\"max_amount\\\", \\\"fee_rounding_rule\\\", \\\"config_version\\\", \\\"approval_date\\\", \\\"etl_load_time\\\" FROM \\\"dim_loan_pricing_tier\\\"\" ] ;\n    rr:predicateObjectMap [ rr:objectMap [ rr:column \"config_version\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DimLoanPricingTier_config_version ],\n        [ rr:objectMap [ rr:column \"effective_from\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DimLoanPricingTier_effective_from ],\n        [ rr:objectMap [ rr:column \"service_fee_rate\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DimLoanPricingTier_service_fee_rate ],\n        [ rr:objectMap [ rr:column \"risk_level\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DimLoanPricingTier_risk_level ],\n        [ rr:objectMap [ rr:column \"fee_rounding_rule\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DimLoanPricingTier_fee_rounding_rule ],\n        [ rr:objectMap [ rr:column \"apr_pct_legacy\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DimLoanPricingTier_apr_pct_legacy ],\n        [ rr:objectMap [ rr:column \"min_amount\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DimLoanPricingTier_min_amount ],\n        [ rr:objectMap [ rr:column \"product_id\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DimLoanPricingTier_product_id ],\n        [ rr:objectMap [ rr:column \"annual_interest_rate\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DimLoanPricingTier_annual_interest_rate ],\n        [ rr:objectMap [ rr:column \"extension_fee_rate\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DimLoanPricingTier_extension_fee_rate ],\n        [ rr:objectMap [ rr:column \"approval_date\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DimLoanPricingTier_approval_date ],\n        [ rr:objectMap [ rr:column \"penalty_daily_rate\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DimLoanPricingTier_penalty_daily_rate ],\n        [ rr:objectMap [ rr:column \"etl_load_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DimLoanPricingTier_etl_load_time ],\n        [ rr:objectMap [ rr:column \"pricing_id\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DimLoanPricingTier_pricing_id ],\n        [ rr:objectMap [ rr:column \"early_settle_fee_rate\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DimLoanPricingTier_early_settle_fee_rate ],\n        [ rr:objectMap [ rr:column \"max_amount\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DimLoanPricingTier_max_amount ],\n        [ rr:objectMap [ rr:column \"effective_to\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DimLoanPricingTier_effective_to ] ;\n    rr:subjectMap [ rr:class lend:DimLoanPricingTier ;\n            rr:template \"https://example.org/lending/v2#DimLoanPricingTier/{pricing_id}\" ] .\n\nlend:DimLoanProductMap a rr:TriplesMap ;\n    rr:logicalTable [ rr:sqlQuery \"SELECT \\\"product_id\\\", \\\"product_name\\\", \\\"product_type\\\", \\\"interest_method\\\", \\\"repayment_method\\\", \\\"min_term_months\\\", \\\"max_term_months\\\", \\\"min_amount\\\", \\\"max_amount\\\", \\\"base_annual_interest_rate\\\", \\\"allow_early_settle\\\", \\\"allow_extension\\\", \\\"legacy_prod_flag\\\", \\\"effective_from\\\", \\\"effective_to\\\", \\\"currency\\\", \\\"product_status\\\", \\\"upfront_fee_share\\\" FROM \\\"dim_loan_product\\\"\" ] ;\n    rr:predicateObjectMap [ rr:objectMap [ rr:column \"allow_early_settle\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DimLoanProduct_allow_early_settle ],\n        [ rr:objectMap [ rr:column \"max_amount\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DimLoanProduct_max_amount ],\n        [ rr:objectMap [ rr:column \"product_status\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DimLoanProduct_product_status ],\n        [ rr:objectMap [ rr:column \"effective_from\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DimLoanProduct_effective_from ],\n        [ rr:objectMap [ rr:column \"repayment_method\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DimLoanProduct_repayment_method ],\n        [ rr:objectMap [ rr:column \"max_term_months\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DimLoanProduct_max_term_months ],\n        [ rr:objectMap [ rr:column \"product_type\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DimLoanProduct_product_type ],\n        [ rr:objectMap [ rr:column \"min_amount\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DimLoanProduct_min_amount ],\n        [ rr:objectMap [ rr:column \"allow_extension\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DimLoanProduct_allow_extension ],\n        [ rr:objectMap [ rr:column \"upfront_fee_share\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DimLoanProduct_upfront_fee_share ],\n        [ rr:objectMap [ rr:column \"min_term_months\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DimLoanProduct_min_term_months ],\n        [ rr:objectMap [ rr:column \"product_id\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DimLoanProduct_product_id ],\n        [ rr:objectMap [ rr:column \"currency\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DimLoanProduct_currency ],\n        [ rr:objectMap [ rr:column \"product_name\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DimLoanProduct_product_name ],\n        [ rr:objectMap [ rr:column \"effective_to\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DimLoanProduct_effective_to ],\n        [ rr:objectMap [ rr:column \"base_annual_interest_rate\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DimLoanProduct_base_annual_interest_rate ],\n        [ rr:objectMap [ rr:column \"interest_method\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DimLoanProduct_interest_method ],\n        [ rr:objectMap [ rr:column \"legacy_prod_flag\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DimLoanProduct_legacy_prod_flag ] ;\n    rr:subjectMap [ rr:class lend:DimLoanProduct ;\n            rr:template \"https://example.org/lending/v2#DimLoanProduct/{product_id}\" ] .\n\nlend:DimMktCampaignMap a rr:TriplesMap ;\n    rr:logicalTable [ rr:sqlQuery \"SELECT \\\"campaign_id\\\", \\\"campaign_name\\\", CASE lower(trim(\\\"channel_code\\\")) WHEN 'app' THEN 'app' WHEN '应用端' THEN 'app' WHEN 'app' THEN 'app' WHEN 'app端' THEN 'app' WHEN 'h5' THEN 'h5' WHEN '网页端' THEN 'h5' WHEN 'h5' THEN 'h5' WHEN 'h5端' THEN 'h5' WHEN 'mini_program' THEN 'mini_program' WHEN '小程序' THEN 'mini_program' WHEN 'mini_program' THEN 'mini_program' WHEN 'partner_api' THEN 'partner_api' WHEN '合作方接口' THEN 'partner_api' WHEN 'partner_api' THEN 'partner_api' WHEN 'api渠道' THEN 'partner_api' ELSE lower(trim(\\\"channel_code\\\")) END AS \\\"channel_code\\\", \\\"campaign_type\\\", \\\"start_date\\\", \\\"end_date\\\", \\\"product_id\\\", \\\"target_region\\\", \\\"target_segment\\\", \\\"budget_amount\\\", \\\"actual_spend\\\", \\\"campaign_cost_v1\\\", \\\"reached_users\\\", \\\"clicked_users\\\", \\\"attributed_credit_users\\\", \\\"attributed_loan_users\\\", \\\"campaign_status\\\", \\\"etl_load_time\\\" FROM \\\"dim_mkt_campaign\\\"\" ] ;\n    rr:predicateObjectMap [ rr:objectMap [ rr:column \"budget_amount\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DimMktCampaign_budget_amount ],\n        [ rr:objectMap [ rr:column \"target_segment\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DimMktCampaign_target_segment ],\n        [ rr:objectMap [ rr:column \"campaign_cost_v1\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DimMktCampaign_campaign_cost_v1 ],\n        [ rr:objectMap [ rr:column \"clicked_users\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DimMktCampaign_clicked_users ],\n        [ rr:objectMap [ rr:column \"campaign_id\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DimMktCampaign_campaign_id ],\n        [ rr:objectMap [ rr:column \"etl_load_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DimMktCampaign_etl_load_time ],\n        [ rr:objectMap [ rr:column \"attributed_loan_users\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DimMktCampaign_attributed_loan_users ],\n        [ rr:objectMap [ rr:column \"target_region\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DimMktCampaign_target_region ],\n        [ rr:objectMap [ rr:column \"start_date\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DimMktCampaign_start_date ],\n        [ rr:objectMap [ rr:column \"campaign_name\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DimMktCampaign_campaign_name ],\n        [ rr:objectMap [ rr:column \"campaign_type\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DimMktCampaign_campaign_type ],\n        [ rr:objectMap [ rr:column \"end_date\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DimMktCampaign_end_date ],\n        [ rr:objectMap [ rr:column \"reached_users\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DimMktCampaign_reached_users ],\n        [ rr:objectMap [ rr:column \"attributed_credit_users\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DimMktCampaign_attributed_credit_users ],\n        [ rr:objectMap [ rr:column \"actual_spend\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DimMktCampaign_actual_spend ],\n        [ rr:objectMap [ rr:column \"channel_code\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DimMktCampaign_channel_code ],\n        [ rr:objectMap [ rr:column \"campaign_status\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DimMktCampaign_campaign_status ],\n        [ rr:objectMap [ rr:column \"product_id\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DimMktCampaign_product_id ] ;\n    rr:subjectMap [ rr:class lend:DimMktCampaign ;\n            rr:template \"https://example.org/lending/v2#DimMktCampaign/{campaign_id}\" ] .\n\nlend:DwdCollActionMap a rr:TriplesMap ;\n    rr:logicalTable [ rr:sqlQuery \"SELECT \\\"action_id\\\", \\\"case_id\\\", \\\"action_time\\\", CASE lower(trim(\\\"action_type\\\")) WHEN 'phone' THEN 'phone' WHEN 'phone' THEN 'phone' WHEN 'sms' THEN 'sms' WHEN '短信' THEN 'sms' WHEN 'in_app' THEN 'in_app' WHEN 'in_app' THEN 'in_app' ELSE lower(trim(\\\"action_type\\\")) END AS \\\"action_type\\\", \\\"connected_flag\\\", \\\"call_duration_sec\\\", \\\"action_result\\\", \\\"contact_role\\\", \\\"action_sequence\\\", \\\"action_status\\\", \\\"contact_channel\\\", \\\"worker_code\\\", \\\"follow_up_date\\\", \\\"etl_load_time\\\" FROM \\\"dwd_coll_action\\\"\" ] ;\n    rr:predicateObjectMap [ rr:objectMap [ rr:column \"action_sequence\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdCollAction_action_sequence ],\n        [ rr:objectMap [ rr:column \"case_id\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdCollAction_case_id ],\n        [ rr:objectMap [ rr:column \"action_id\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdCollAction_action_id ],\n        [ rr:objectMap [ rr:column \"worker_code\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCollAction_worker_code ],\n        [ rr:objectMap [ rr:column \"contact_channel\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCollAction_contact_channel ],\n        [ rr:objectMap [ rr:column \"connected_flag\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdCollAction_connected_flag ],\n        [ rr:objectMap [ rr:column \"action_result\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCollAction_action_result ],\n        [ rr:objectMap [ rr:column \"etl_load_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCollAction_etl_load_time ],\n        [ rr:objectMap [ rr:column \"call_duration_sec\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdCollAction_call_duration_sec ],\n        [ rr:objectMap [ rr:column \"follow_up_date\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCollAction_follow_up_date ],\n        [ rr:objectMap [ rr:column \"contact_role\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCollAction_contact_role ],\n        [ rr:objectMap [ rr:column \"action_type\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCollAction_action_type ],\n        [ rr:objectMap [ rr:column \"action_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCollAction_action_time ],\n        [ rr:objectMap [ rr:column \"action_status\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCollAction_action_status ] ;\n    rr:subjectMap [ rr:class lend:DwdCollAction ;\n            rr:template \"https://example.org/lending/v2#DwdCollAction/{action_id}\" ] .\n\nlend:DwdCollCaseMap a rr:TriplesMap ;\n    rr:logicalTable [ rr:sqlQuery \"SELECT \\\"case_id\\\", \\\"loan_apply_id\\\", \\\"repayment_id\\\", \\\"user_id\\\", \\\"entry_date\\\", \\\"entry_dpd\\\", \\\"entry_bucket\\\", \\\"entry_principal\\\", \\\"entry_total_amt\\\", \\\"overdue_amt_legacy\\\", \\\"queue_type\\\", \\\"agency_code\\\", \\\"region\\\", \\\"case_status\\\", \\\"close_flag\\\", \\\"close_date\\\", \\\"recovered_principal\\\", \\\"recovered_total_amt\\\", \\\"recovered_date\\\", \\\"etl_load_time\\\" FROM \\\"dwd_coll_case\\\"\" ] ;\n    rr:predicateObjectMap [ rr:objectMap [ rr:column \"queue_type\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCollCase_queue_type ],\n        [ rr:objectMap [ rr:column \"close_date\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCollCase_close_date ],\n        [ rr:objectMap [ rr:column \"entry_bucket\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCollCase_entry_bucket ],\n        [ rr:objectMap [ rr:column \"entry_principal\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdCollCase_entry_principal ],\n        [ rr:objectMap [ rr:column \"recovered_date\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCollCase_recovered_date ],\n        [ rr:objectMap [ rr:column \"entry_total_amt\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdCollCase_entry_total_amt ],\n        [ rr:objectMap [ rr:column \"agency_code\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCollCase_agency_code ],\n        [ rr:objectMap [ rr:column \"case_id\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdCollCase_case_id ],\n        [ rr:objectMap [ rr:column \"etl_load_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCollCase_etl_load_time ],\n        [ rr:objectMap [ rr:column \"loan_apply_id\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdCollCase_loan_apply_id ],\n        [ rr:objectMap [ rr:column \"entry_dpd\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdCollCase_entry_dpd ],\n        [ rr:objectMap [ rr:column \"recovered_total_amt\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdCollCase_recovered_total_amt ],\n        [ rr:objectMap [ rr:column \"entry_date\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCollCase_entry_date ],\n        [ rr:objectMap [ rr:column \"repayment_id\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdCollCase_repayment_id ],\n        [ rr:objectMap [ rr:column \"user_id\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdCollCase_user_id ],\n        [ rr:objectMap [ rr:column \"region\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCollCase_region ],\n        [ rr:objectMap [ rr:column \"recovered_principal\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdCollCase_recovered_principal ],\n        [ rr:objectMap [ rr:column \"overdue_amt_legacy\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdCollCase_overdue_amt_legacy ],\n        [ rr:objectMap [ rr:column \"close_flag\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdCollCase_close_flag ],\n        [ rr:objectMap [ rr:column \"case_status\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCollCase_case_status ] ;\n    rr:subjectMap [ rr:class lend:DwdCollCase ;\n            rr:template \"https://example.org/lending/v2#DwdCollCase/{case_id}\" ] .\n\nlend:DwdCollPtpMap a rr:TriplesMap ;\n    rr:logicalTable [ rr:sqlQuery \"SELECT \\\"ptp_id\\\", \\\"case_id\\\", \\\"action_id\\\", \\\"user_id\\\", \\\"promise_date\\\", \\\"promise_due_date\\\", \\\"promised_amount\\\", \\\"actual_paid_date\\\", \\\"actual_paid_amount\\\", \\\"ptp_status\\\", \\\"ptp_channel\\\", \\\"currency\\\", \\\"promised_principal\\\", \\\"promise_source\\\", \\\"etl_load_time\\\" FROM \\\"dwd_coll_ptp\\\"\" ] ;\n    rr:predicateObjectMap [ rr:objectMap [ rr:column \"ptp_status\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCollPtp_ptp_status ],\n        [ rr:objectMap [ rr:column \"currency\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCollPtp_currency ],\n        [ rr:objectMap [ rr:column \"action_id\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdCollPtp_action_id ],\n        [ rr:objectMap [ rr:column \"promise_date\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCollPtp_promise_date ],\n        [ rr:objectMap [ rr:column \"etl_load_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCollPtp_etl_load_time ],\n        [ rr:objectMap [ rr:column \"promise_due_date\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCollPtp_promise_due_date ],\n        [ rr:objectMap [ rr:column \"promised_principal\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdCollPtp_promised_principal ],\n        [ rr:objectMap [ rr:column \"case_id\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdCollPtp_case_id ],\n        [ rr:objectMap [ rr:column \"ptp_id\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdCollPtp_ptp_id ],\n        [ rr:objectMap [ rr:column \"actual_paid_amount\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdCollPtp_actual_paid_amount ],\n        [ rr:objectMap [ rr:column \"promise_source\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCollPtp_promise_source ],\n        [ rr:objectMap [ rr:column \"promised_amount\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdCollPtp_promised_amount ],\n        [ rr:objectMap [ rr:column \"actual_paid_date\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCollPtp_actual_paid_date ],\n        [ rr:objectMap [ rr:column \"user_id\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdCollPtp_user_id ],\n        [ rr:objectMap [ rr:column \"ptp_channel\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCollPtp_ptp_channel ] ;\n    rr:subjectMap [ rr:class lend:DwdCollPtp ;\n            rr:template \"https://example.org/lending/v2#DwdCollPtp/{ptp_id}\" ] .\n\nlend:DwdCreditApplicationMap a rr:TriplesMap ;\n    rr:logicalTable [ rr:sqlQuery \"SELECT \\\"credit_apply_id\\\", \\\"user_id\\\", \\\"channel\\\", \\\"product_type\\\", \\\"product_id\\\", \\\"campaign_id\\\", \\\"bureau_snapshot_id\\\", \\\"apply_time\\\", \\\"apply_amount\\\", \\\"approved_amount\\\", \\\"credit_status\\\", \\\"risk_grade\\\", \\\"reject_reason\\\", \\\"decision_time\\\", \\\"region\\\", \\\"source_channel_old\\\", \\\"submit_ts\\\", \\\"credit_amt_legacy\\\", \\\"credit_limit_v1\\\", \\\"approve_time_legacy\\\", \\\"etl_load_time\\\", \\\"decision_mode\\\", \\\"limit_valid_to\\\" FROM \\\"dwd_credit_application\\\"\" ] ;\n    rr:predicateObjectMap [ rr:objectMap [ rr:column \"region\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCreditApplication_region ],\n        [ rr:objectMap [ rr:column \"reject_reason\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCreditApplication_reject_reason ],\n        [ rr:objectMap [ rr:column \"channel\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCreditApplication_channel ],\n        [ rr:objectMap [ rr:column \"apply_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCreditApplication_apply_time ],\n        [ rr:objectMap [ rr:column \"product_type\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCreditApplication_product_type ],\n        [ rr:objectMap [ rr:column \"etl_load_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCreditApplication_etl_load_time ],\n        [ rr:objectMap [ rr:column \"decision_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCreditApplication_decision_time ],\n        [ rr:objectMap [ rr:column \"bureau_snapshot_id\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdCreditApplication_bureau_snapshot_id ],\n        [ rr:objectMap [ rr:column \"campaign_id\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCreditApplication_campaign_id ],\n        [ rr:objectMap [ rr:column \"source_channel_old\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCreditApplication_source_channel_old ],\n        [ rr:objectMap [ rr:column \"credit_apply_id\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdCreditApplication_credit_apply_id ],\n        [ rr:objectMap [ rr:column \"risk_grade\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCreditApplication_risk_grade ],\n        [ rr:objectMap [ rr:column \"product_id\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCreditApplication_product_id ],\n        [ rr:objectMap [ rr:column \"approved_amount\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdCreditApplication_approved_amount ],\n        [ rr:objectMap [ rr:column \"credit_amt_legacy\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdCreditApplication_credit_amt_legacy ],\n        [ rr:objectMap [ rr:column \"apply_amount\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdCreditApplication_apply_amount ],\n        [ rr:objectMap [ rr:column \"limit_valid_to\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCreditApplication_limit_valid_to ],\n        [ rr:objectMap [ rr:column \"user_id\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdCreditApplication_user_id ],\n        [ rr:objectMap [ rr:column \"submit_ts\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCreditApplication_submit_ts ],\n        [ rr:objectMap [ rr:column \"decision_mode\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCreditApplication_decision_mode ],\n        [ rr:objectMap [ rr:column \"approve_time_legacy\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCreditApplication_approve_time_legacy ],\n        [ rr:objectMap [ rr:column \"credit_status\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCreditApplication_credit_status ],\n        [ rr:objectMap [ rr:column \"credit_limit_v1\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdCreditApplication_credit_limit_v1 ] ;\n    rr:subjectMap [ rr:class lend:DwdCreditApplication ;\n            rr:template \"https://example.org/lending/v2#DwdCreditApplication/{credit_apply_id}\" ] .\n\nlend:DwdCreditBureauSnapshotMap a rr:TriplesMap ;\n    rr:logicalTable [ rr:sqlQuery \"SELECT \\\"bureau_snapshot_id\\\", \\\"user_id\\\", \\\"snapshot_time\\\", \\\"bureau_score\\\", \\\"score_v1_legacy\\\", \\\"bureau_risk_tier\\\", \\\"hard_inquiry_cnt_3m\\\", \\\"hard_inquiry_cnt_6m\\\", \\\"external_debt_balance\\\", \\\"max_overdue_days_24m\\\", \\\"blacklist_hit_flag\\\", \\\"fraud_hit_flag\\\", \\\"open_loan_count\\\", \\\"credit_card_utilization\\\", \\\"total_credit_limit\\\", \\\"report_vendor\\\", \\\"report_version\\\", \\\"resume_flag\\\", \\\"etl_load_time\\\" FROM \\\"dwd_credit_bureau_snapshot\\\"\" ] ;\n    rr:predicateObjectMap [ rr:objectMap [ rr:column \"user_id\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdCreditBureauSnapshot_user_id ],\n        [ rr:objectMap [ rr:column \"report_vendor\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCreditBureauSnapshot_report_vendor ],\n        [ rr:objectMap [ rr:column \"score_v1_legacy\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdCreditBureauSnapshot_score_v1_legacy ],\n        [ rr:objectMap [ rr:column \"resume_flag\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdCreditBureauSnapshot_resume_flag ],\n        [ rr:objectMap [ rr:column \"hard_inquiry_cnt_3m\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdCreditBureauSnapshot_hard_inquiry_cnt_3m ],\n        [ rr:objectMap [ rr:column \"bureau_snapshot_id\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdCreditBureauSnapshot_bureau_snapshot_id ],\n        [ rr:objectMap [ rr:column \"etl_load_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCreditBureauSnapshot_etl_load_time ],\n        [ rr:objectMap [ rr:column \"bureau_score\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdCreditBureauSnapshot_bureau_score ],\n        [ rr:objectMap [ rr:column \"report_version\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCreditBureauSnapshot_report_version ],\n        [ rr:objectMap [ rr:column \"bureau_risk_tier\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCreditBureauSnapshot_bureau_risk_tier ],\n        [ rr:objectMap [ rr:column \"max_overdue_days_24m\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdCreditBureauSnapshot_max_overdue_days_24m ],\n        [ rr:objectMap [ rr:column \"blacklist_hit_flag\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdCreditBureauSnapshot_blacklist_hit_flag ],\n        [ rr:objectMap [ rr:column \"external_debt_balance\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdCreditBureauSnapshot_external_debt_balance ],\n        [ rr:objectMap [ rr:column \"total_credit_limit\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdCreditBureauSnapshot_total_credit_limit ],\n        [ rr:objectMap [ rr:column \"snapshot_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdCreditBureauSnapshot_snapshot_time ],\n        [ rr:objectMap [ rr:column \"credit_card_utilization\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdCreditBureauSnapshot_credit_card_utilization ],\n        [ rr:objectMap [ rr:column \"fraud_hit_flag\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdCreditBureauSnapshot_fraud_hit_flag ],\n        [ rr:objectMap [ rr:column \"hard_inquiry_cnt_6m\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdCreditBureauSnapshot_hard_inquiry_cnt_6m ],\n        [ rr:objectMap [ rr:column \"open_loan_count\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdCreditBureauSnapshot_open_loan_count ] ;\n    rr:subjectMap [ rr:class lend:DwdCreditBureauSnapshot ;\n            rr:template \"https://example.org/lending/v2#DwdCreditBureauSnapshot/{bureau_snapshot_id}\" ] .\n\nlend:DwdLoanApplicationMap a rr:TriplesMap ;\n    rr:logicalTable [ rr:sqlQuery \"SELECT \\\"loan_apply_id\\\", \\\"user_id\\\", \\\"credit_apply_id\\\", \\\"channel\\\", \\\"product_type\\\", \\\"product_id\\\", \\\"campaign_id\\\", \\\"pricing_id\\\", \\\"apply_time\\\", \\\"loan_amount\\\", \\\"term_months\\\", \\\"annual_interest_rate\\\", \\\"loan_status\\\", \\\"decision_status\\\", \\\"decision_time\\\", \\\"disbursement_time\\\", \\\"disbursed_amount\\\", \\\"service_fee\\\", \\\"upfront_fee\\\", \\\"principal_amt_v2\\\", \\\"actual_transfer_amt\\\", \\\"fund_arrival_time\\\", \\\"loan_amt\\\", \\\"source_channel_old\\\", \\\"apr_pct_legacy\\\", \\\"risk_grade\\\", \\\"orig_risk_grade_old\\\", \\\"region\\\", \\\"etl_load_time\\\", \\\"is_first_loan\\\", \\\"booking_time\\\", \\\"booking_load_time\\\", \\\"booked_amount\\\", \\\"cancel_time\\\" FROM \\\"dwd_loan_application\\\"\" ] ;\n    rr:predicateObjectMap [ rr:objectMap [ rr:column \"disbursement_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdLoanApplication_disbursement_time ],\n        [ rr:objectMap [ rr:column \"booking_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdLoanApplication_booking_time ],\n        [ rr:objectMap [ rr:column \"region\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdLoanApplication_region ],\n        [ rr:objectMap [ rr:column \"is_first_loan\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdLoanApplication_is_first_loan ],\n        [ rr:objectMap [ rr:column \"loan_apply_id\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdLoanApplication_loan_apply_id ],\n        [ rr:objectMap [ rr:column \"cancel_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdLoanApplication_cancel_time ],\n        [ rr:objectMap [ rr:column \"orig_risk_grade_old\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdLoanApplication_orig_risk_grade_old ],\n        [ rr:objectMap [ rr:column \"booked_amount\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdLoanApplication_booked_amount ],\n        [ rr:objectMap [ rr:column \"product_type\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdLoanApplication_product_type ],\n        [ rr:objectMap [ rr:column \"service_fee\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdLoanApplication_service_fee ],\n        [ rr:objectMap [ rr:column \"channel\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdLoanApplication_channel ],\n        [ rr:objectMap [ rr:column \"loan_amt\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdLoanApplication_loan_amt ],\n        [ rr:objectMap [ rr:column \"campaign_id\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdLoanApplication_campaign_id ],\n        [ rr:objectMap [ rr:column \"upfront_fee\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdLoanApplication_upfront_fee ],\n        [ rr:objectMap [ rr:column \"source_channel_old\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdLoanApplication_source_channel_old ],\n        [ rr:objectMap [ rr:column \"decision_status\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdLoanApplication_decision_status ],\n        [ rr:objectMap [ rr:column \"user_id\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdLoanApplication_user_id ],\n        [ rr:objectMap [ rr:column \"apply_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdLoanApplication_apply_time ],\n        [ rr:objectMap [ rr:column \"disbursed_amount\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdLoanApplication_disbursed_amount ],\n        [ rr:objectMap [ rr:column \"principal_amt_v2\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdLoanApplication_principal_amt_v2 ],\n        [ rr:objectMap [ rr:column \"loan_amount\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdLoanApplication_loan_amount ],\n        [ rr:objectMap [ rr:column \"etl_load_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdLoanApplication_etl_load_time ],\n        [ rr:objectMap [ rr:column \"pricing_id\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdLoanApplication_pricing_id ],\n        [ rr:objectMap [ rr:column \"risk_grade\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdLoanApplication_risk_grade ],\n        [ rr:objectMap [ rr:column \"fund_arrival_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdLoanApplication_fund_arrival_time ],\n        [ rr:objectMap [ rr:column \"loan_status\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdLoanApplication_loan_status ],\n        [ rr:objectMap [ rr:column \"actual_transfer_amt\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdLoanApplication_actual_transfer_amt ],\n        [ rr:objectMap [ rr:column \"product_id\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdLoanApplication_product_id ],\n        [ rr:objectMap [ rr:column \"decision_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdLoanApplication_decision_time ],\n        [ rr:objectMap [ rr:column \"credit_apply_id\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdLoanApplication_credit_apply_id ],\n        [ rr:objectMap [ rr:column \"annual_interest_rate\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdLoanApplication_annual_interest_rate ],\n        [ rr:objectMap [ rr:column \"booking_load_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdLoanApplication_booking_load_time ],\n        [ rr:objectMap [ rr:column \"term_months\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdLoanApplication_term_months ],\n        [ rr:objectMap [ rr:column \"apr_pct_legacy\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdLoanApplication_apr_pct_legacy ] ;\n    rr:subjectMap [ rr:class lend:DwdLoanApplication ;\n            rr:template \"https://example.org/lending/v2#DwdLoanApplication/{loan_apply_id}\" ] .\n\nlend:DwdMktCouponGrantMap a rr:TriplesMap ;\n    rr:logicalTable [ rr:sqlQuery \"SELECT \\\"coupon_id\\\", \\\"campaign_id\\\", \\\"user_id\\\", \\\"loan_apply_id\\\", \\\"coupon_type\\\", \\\"grant_time\\\", \\\"claim_time\\\", \\\"redeem_time\\\", \\\"expire_time\\\", \\\"coupon_status\\\", \\\"face_value\\\", \\\"min_loan_amount\\\", \\\"actual_subsidy_amt\\\", \\\"subsidy_amt_est\\\", \\\"subsidy_bearer\\\", \\\"issue_channel\\\", \\\"etl_load_time\\\" FROM \\\"dwd_mkt_coupon_grant\\\"\" ] ;\n    rr:predicateObjectMap [ rr:objectMap [ rr:column \"campaign_id\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdMktCouponGrant_campaign_id ],\n        [ rr:objectMap [ rr:column \"grant_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdMktCouponGrant_grant_time ],\n        [ rr:objectMap [ rr:column \"loan_apply_id\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdMktCouponGrant_loan_apply_id ],\n        [ rr:objectMap [ rr:column \"subsidy_bearer\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdMktCouponGrant_subsidy_bearer ],\n        [ rr:objectMap [ rr:column \"actual_subsidy_amt\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdMktCouponGrant_actual_subsidy_amt ],\n        [ rr:objectMap [ rr:column \"coupon_type\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdMktCouponGrant_coupon_type ],\n        [ rr:objectMap [ rr:column \"coupon_status\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdMktCouponGrant_coupon_status ],\n        [ rr:objectMap [ rr:column \"expire_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdMktCouponGrant_expire_time ],\n        [ rr:objectMap [ rr:column \"coupon_id\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdMktCouponGrant_coupon_id ],\n        [ rr:objectMap [ rr:column \"face_value\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdMktCouponGrant_face_value ],\n        [ rr:objectMap [ rr:column \"etl_load_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdMktCouponGrant_etl_load_time ],\n        [ rr:objectMap [ rr:column \"issue_channel\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdMktCouponGrant_issue_channel ],\n        [ rr:objectMap [ rr:column \"subsidy_amt_est\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdMktCouponGrant_subsidy_amt_est ],\n        [ rr:objectMap [ rr:column \"min_loan_amount\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdMktCouponGrant_min_loan_amount ],\n        [ rr:objectMap [ rr:column \"user_id\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdMktCouponGrant_user_id ],\n        [ rr:objectMap [ rr:column \"redeem_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdMktCouponGrant_redeem_time ],\n        [ rr:objectMap [ rr:column \"claim_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdMktCouponGrant_claim_time ] ;\n    rr:subjectMap [ rr:class lend:DwdMktCouponGrant ;\n            rr:template \"https://example.org/lending/v2#DwdMktCouponGrant/{coupon_id}\" ] .\n\nlend:DwdRepayEarlySettlementMap a rr:TriplesMap ;\n    rr:logicalTable [ rr:sqlQuery \"SELECT \\\"settlement_id\\\", \\\"loan_apply_id\\\", \\\"user_id\\\", \\\"request_time\\\", \\\"settlement_time\\\", \\\"remaining_principal\\\", \\\"early_settle_penalty\\\", \\\"waived_interest\\\", \\\"waived_fee\\\", \\\"total_settled_amt\\\", \\\"settle_amt_raw\\\", \\\"settle_channel\\\", \\\"settlement_status\\\", \\\"remaining_installments\\\", \\\"etl_load_time\\\" FROM \\\"dwd_repay_early_settlement\\\"\" ] ;\n    rr:predicateObjectMap [ rr:objectMap [ rr:column \"settlement_status\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdRepayEarlySettlement_settlement_status ],\n        [ rr:objectMap [ rr:column \"waived_fee\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdRepayEarlySettlement_waived_fee ],\n        [ rr:objectMap [ rr:column \"settle_channel\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdRepayEarlySettlement_settle_channel ],\n        [ rr:objectMap [ rr:column \"waived_interest\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdRepayEarlySettlement_waived_interest ],\n        [ rr:objectMap [ rr:column \"remaining_principal\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdRepayEarlySettlement_remaining_principal ],\n        [ rr:objectMap [ rr:column \"settlement_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdRepayEarlySettlement_settlement_time ],\n        [ rr:objectMap [ rr:column \"user_id\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdRepayEarlySettlement_user_id ],\n        [ rr:objectMap [ rr:column \"total_settled_amt\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdRepayEarlySettlement_total_settled_amt ],\n        [ rr:objectMap [ rr:column \"request_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdRepayEarlySettlement_request_time ],\n        [ rr:objectMap [ rr:column \"settle_amt_raw\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdRepayEarlySettlement_settle_amt_raw ],\n        [ rr:objectMap [ rr:column \"loan_apply_id\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdRepayEarlySettlement_loan_apply_id ],\n        [ rr:objectMap [ rr:column \"early_settle_penalty\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdRepayEarlySettlement_early_settle_penalty ],\n        [ rr:objectMap [ rr:column \"remaining_installments\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdRepayEarlySettlement_remaining_installments ],\n        [ rr:objectMap [ rr:column \"settlement_id\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdRepayEarlySettlement_settlement_id ],\n        [ rr:objectMap [ rr:column \"etl_load_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdRepayEarlySettlement_etl_load_time ] ;\n    rr:subjectMap [ rr:class lend:DwdRepayEarlySettlement ;\n            rr:template \"https://example.org/lending/v2#DwdRepayEarlySettlement/{settlement_id}\" ] .\n\nlend:DwdRepayLoanExtensionMap a rr:TriplesMap ;\n    rr:logicalTable [ rr:sqlQuery \"SELECT \\\"extension_id\\\", \\\"loan_apply_id\\\", \\\"user_id\\\", \\\"request_time\\\", \\\"effective_time\\\", \\\"orig_maturity_date\\\", \\\"new_maturity_date\\\", \\\"extended_months\\\", \\\"extended_principal\\\", \\\"extension_fee\\\", \\\"extension_status\\\", \\\"first_extended_installment\\\", \\\"extension_channel\\\", \\\"etl_load_time\\\" FROM \\\"dwd_repay_loan_extension\\\"\" ] ;\n    rr:predicateObjectMap [ rr:objectMap [ rr:column \"extended_months\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdRepayLoanExtension_extended_months ],\n        [ rr:objectMap [ rr:column \"extension_id\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdRepayLoanExtension_extension_id ],\n        [ rr:objectMap [ rr:column \"effective_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdRepayLoanExtension_effective_time ],\n        [ rr:objectMap [ rr:column \"request_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdRepayLoanExtension_request_time ],\n        [ rr:objectMap [ rr:column \"loan_apply_id\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdRepayLoanExtension_loan_apply_id ],\n        [ rr:objectMap [ rr:column \"extended_principal\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdRepayLoanExtension_extended_principal ],\n        [ rr:objectMap [ rr:column \"extension_status\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdRepayLoanExtension_extension_status ],\n        [ rr:objectMap [ rr:column \"user_id\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdRepayLoanExtension_user_id ],\n        [ rr:objectMap [ rr:column \"extension_channel\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdRepayLoanExtension_extension_channel ],\n        [ rr:objectMap [ rr:column \"etl_load_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdRepayLoanExtension_etl_load_time ],\n        [ rr:objectMap [ rr:column \"extension_fee\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdRepayLoanExtension_extension_fee ],\n        [ rr:objectMap [ rr:column \"new_maturity_date\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdRepayLoanExtension_new_maturity_date ],\n        [ rr:objectMap [ rr:column \"first_extended_installment\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdRepayLoanExtension_first_extended_installment ],\n        [ rr:objectMap [ rr:column \"orig_maturity_date\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdRepayLoanExtension_orig_maturity_date ] ;\n    rr:subjectMap [ rr:class lend:DwdRepayLoanExtension ;\n            rr:template \"https://example.org/lending/v2#DwdRepayLoanExtension/{extension_id}\" ] .\n\nlend:DwdRepayScheduleMap a rr:TriplesMap ;\n    rr:logicalTable [ rr:sqlQuery \"SELECT \\\"repayment_id\\\", \\\"loan_apply_id\\\", \\\"installment_no\\\", \\\"original_due_date\\\", \\\"due_date\\\", \\\"principal_due\\\", \\\"principal_amt\\\", \\\"interest_due\\\", \\\"fee_due\\\", \\\"penalty_due\\\", \\\"total_due\\\", \\\"paid_date\\\", \\\"paid_principal\\\", \\\"paid_interest\\\", \\\"paid_fee\\\", \\\"paid_penalty\\\", \\\"repayment_status\\\", \\\"pay_status_v1\\\", \\\"overdue_days\\\", \\\"delinquency_bucket\\\", \\\"etl_load_time\\\", \\\"partial_paid_date\\\", \\\"partial_paid_principal\\\", \\\"extension_date\\\" FROM \\\"dwd_repay_schedule\\\"\" ] ;\n    rr:predicateObjectMap [ rr:objectMap [ rr:column \"repayment_id\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdRepaySchedule_repayment_id ],\n        [ rr:objectMap [ rr:column \"paid_interest\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdRepaySchedule_paid_interest ],\n        [ rr:objectMap [ rr:column \"overdue_days\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdRepaySchedule_overdue_days ],\n        [ rr:objectMap [ rr:column \"paid_fee\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdRepaySchedule_paid_fee ],\n        [ rr:objectMap [ rr:column \"fee_due\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdRepaySchedule_fee_due ],\n        [ rr:objectMap [ rr:column \"original_due_date\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdRepaySchedule_original_due_date ],\n        [ rr:objectMap [ rr:column \"principal_due\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdRepaySchedule_principal_due ],\n        [ rr:objectMap [ rr:column \"paid_date\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdRepaySchedule_paid_date ],\n        [ rr:objectMap [ rr:column \"delinquency_bucket\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdRepaySchedule_delinquency_bucket ],\n        [ rr:objectMap [ rr:column \"pay_status_v1\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdRepaySchedule_pay_status_v1 ],\n        [ rr:objectMap [ rr:column \"extension_date\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdRepaySchedule_extension_date ],\n        [ rr:objectMap [ rr:column \"etl_load_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdRepaySchedule_etl_load_time ],\n        [ rr:objectMap [ rr:column \"paid_penalty\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdRepaySchedule_paid_penalty ],\n        [ rr:objectMap [ rr:column \"installment_no\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdRepaySchedule_installment_no ],\n        [ rr:objectMap [ rr:column \"interest_due\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdRepaySchedule_interest_due ],\n        [ rr:objectMap [ rr:column \"paid_principal\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdRepaySchedule_paid_principal ],\n        [ rr:objectMap [ rr:column \"penalty_due\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdRepaySchedule_penalty_due ],\n        [ rr:objectMap [ rr:column \"principal_amt\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdRepaySchedule_principal_amt ],\n        [ rr:objectMap [ rr:column \"repayment_status\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdRepaySchedule_repayment_status ],\n        [ rr:objectMap [ rr:column \"due_date\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdRepaySchedule_due_date ],\n        [ rr:objectMap [ rr:column \"partial_paid_date\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdRepaySchedule_partial_paid_date ],\n        [ rr:objectMap [ rr:column \"total_due\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdRepaySchedule_total_due ],\n        [ rr:objectMap [ rr:column \"partial_paid_principal\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwdRepaySchedule_partial_paid_principal ],\n        [ rr:objectMap [ rr:column \"loan_apply_id\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdRepaySchedule_loan_apply_id ] ;\n    rr:subjectMap [ rr:class lend:DwdRepaySchedule ;\n            rr:template \"https://example.org/lending/v2#DwdRepaySchedule/{repayment_id}\" ] .\n\nlend:DwdUserCityLevelHistMap a rr:TriplesMap ;\n    rr:logicalTable [ rr:sqlQuery \"SELECT \\\"user_id\\\", \\\"valid_from\\\", \\\"valid_to\\\", \\\"is_current\\\", \\\"city_level\\\", \\\"city_tier_old\\\", \\\"city_code\\\", \\\"city_name\\\", \\\"province_name\\\", \\\"region\\\", \\\"location_source\\\", \\\"change_reason\\\", \\\"geo_version\\\", \\\"etl_load_time\\\" FROM \\\"dwd_user_city_level_hist\\\"\" ] ;\n    rr:predicateObjectMap [ rr:objectMap [ rr:column \"change_reason\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserCityLevelHist_change_reason ],\n        [ rr:objectMap [ rr:column \"is_current\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdUserCityLevelHist_is_current ],\n        [ rr:objectMap [ rr:column \"user_id\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdUserCityLevelHist_user_id ],\n        [ rr:objectMap [ rr:column \"city_code\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserCityLevelHist_city_code ],\n        [ rr:objectMap [ rr:column \"valid_from\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserCityLevelHist_valid_from ],\n        [ rr:objectMap [ rr:column \"location_source\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserCityLevelHist_location_source ],\n        [ rr:objectMap [ rr:column \"region\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserCityLevelHist_region ],\n        [ rr:objectMap [ rr:column \"geo_version\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserCityLevelHist_geo_version ],\n        [ rr:objectMap [ rr:column \"etl_load_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserCityLevelHist_etl_load_time ],\n        [ rr:objectMap [ rr:column \"city_name\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserCityLevelHist_city_name ],\n        [ rr:objectMap [ rr:column \"province_name\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserCityLevelHist_province_name ],\n        [ rr:objectMap [ rr:column \"valid_to\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserCityLevelHist_valid_to ],\n        [ rr:objectMap [ rr:column \"city_tier_old\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdUserCityLevelHist_city_tier_old ],\n        [ rr:objectMap [ rr:column \"city_level\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserCityLevelHist_city_level ] ;\n    rr:subjectMap [ rr:class lend:DwdUserCityLevelHist ;\n            rr:template \"https://example.org/lending/v2#DwdUserCityLevelHist/{user_id}/{valid_from}\" ] .\n\nlend:DwdUserInfoMap a rr:TriplesMap ;\n    rr:logicalTable [ rr:sqlQuery \"SELECT \\\"user_id\\\", \\\"register_time\\\", CASE lower(trim(\\\"gender\\\")) WHEN 'male' THEN 'male' WHEN '男' THEN 'male' WHEN 'male' THEN 'male' WHEN 'female' THEN 'female' WHEN '女' THEN 'female' WHEN 'unknown' THEN 'unknown' WHEN '未知' THEN 'unknown' ELSE lower(trim(\\\"gender\\\")) END AS \\\"gender\\\", \\\"age\\\", \\\"city_level\\\", \\\"region\\\", \\\"channel\\\", \\\"risk_level\\\", \\\"reg_dt_legacy\\\", \\\"reg_source_old\\\", \\\"init_risk_tier_v1\\\", \\\"user_status\\\", \\\"register_device\\\", \\\"register_city_code\\\", \\\"first_credit_time\\\", \\\"first_loan_time\\\", \\\"etl_load_time\\\" FROM \\\"dwd_user_info\\\"\" ] ;\n    rr:predicateObjectMap [ rr:objectMap [ rr:column \"user_status\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserInfo_user_status ],\n        [ rr:objectMap [ rr:column \"age\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdUserInfo_age ],\n        [ rr:objectMap [ rr:column \"init_risk_tier_v1\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdUserInfo_init_risk_tier_v1 ],\n        [ rr:objectMap [ rr:column \"reg_source_old\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserInfo_reg_source_old ],\n        [ rr:objectMap [ rr:column \"gender\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserInfo_gender ],\n        [ rr:objectMap [ rr:column \"user_id\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdUserInfo_user_id ],\n        [ rr:objectMap [ rr:column \"register_city_code\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserInfo_register_city_code ],\n        [ rr:objectMap [ rr:column \"etl_load_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserInfo_etl_load_time ],\n        [ rr:objectMap [ rr:column \"first_loan_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserInfo_first_loan_time ],\n        [ rr:objectMap [ rr:column \"channel\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserInfo_channel ],\n        [ rr:objectMap [ rr:column \"register_device\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserInfo_register_device ],\n        [ rr:objectMap [ rr:column \"register_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserInfo_register_time ],\n        [ rr:objectMap [ rr:column \"region\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserInfo_region ],\n        [ rr:objectMap [ rr:column \"city_level\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserInfo_city_level ],\n        [ rr:objectMap [ rr:column \"risk_level\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserInfo_risk_level ],\n        [ rr:objectMap [ rr:column \"first_credit_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserInfo_first_credit_time ],\n        [ rr:objectMap [ rr:column \"reg_dt_legacy\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserInfo_reg_dt_legacy ] ;\n    rr:subjectMap [ rr:class lend:DwdUserInfo ;\n            rr:template \"https://example.org/lending/v2#DwdUserInfo/{user_id}\" ] .\n\nlend:DwdUserRiskLevelHistMap a rr:TriplesMap ;\n    rr:logicalTable [ rr:sqlQuery \"SELECT \\\"user_id\\\", \\\"valid_from\\\", \\\"valid_to\\\", \\\"is_current\\\", \\\"risk_level\\\", \\\"risk_tier_code\\\", \\\"risk_score\\\", \\\"model_score_v1\\\", \\\"eval_source\\\", \\\"change_reason\\\", \\\"model_version\\\", \\\"decision_version\\\", \\\"review_channel\\\", \\\"review_date\\\", \\\"etl_load_time\\\" FROM \\\"dwd_user_risk_level_hist\\\"\" ] ;\n    rr:predicateObjectMap [ rr:objectMap [ rr:column \"user_id\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdUserRiskLevelHist_user_id ],\n        [ rr:objectMap [ rr:column \"risk_score\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdUserRiskLevelHist_risk_score ],\n        [ rr:objectMap [ rr:column \"review_date\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserRiskLevelHist_review_date ],\n        [ rr:objectMap [ rr:column \"eval_source\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserRiskLevelHist_eval_source ],\n        [ rr:objectMap [ rr:column \"risk_level\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserRiskLevelHist_risk_level ],\n        [ rr:objectMap [ rr:column \"is_current\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdUserRiskLevelHist_is_current ],\n        [ rr:objectMap [ rr:column \"review_channel\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserRiskLevelHist_review_channel ],\n        [ rr:objectMap [ rr:column \"decision_version\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdUserRiskLevelHist_decision_version ],\n        [ rr:objectMap [ rr:column \"risk_tier_code\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdUserRiskLevelHist_risk_tier_code ],\n        [ rr:objectMap [ rr:column \"change_reason\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserRiskLevelHist_change_reason ],\n        [ rr:objectMap [ rr:column \"model_version\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserRiskLevelHist_model_version ],\n        [ rr:objectMap [ rr:column \"valid_from\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserRiskLevelHist_valid_from ],\n        [ rr:objectMap [ rr:column \"etl_load_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserRiskLevelHist_etl_load_time ],\n        [ rr:objectMap [ rr:column \"valid_to\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserRiskLevelHist_valid_to ],\n        [ rr:objectMap [ rr:column \"model_score_v1\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdUserRiskLevelHist_model_score_v1 ] ;\n    rr:subjectMap [ rr:class lend:DwdUserRiskLevelHist ;\n            rr:template \"https://example.org/lending/v2#DwdUserRiskLevelHist/{user_id}/{valid_from}\" ] .\n\nlend:DwdUserTagMap a rr:TriplesMap ;\n    rr:logicalTable [ rr:sqlQuery \"SELECT \\\"user_id\\\", \\\"lifecycle_stage\\\", \\\"credit_intent_tag\\\", CASE lower(trim(\\\"preferred_channel\\\")) WHEN 'app' THEN 'app' WHEN '应用端' THEN 'app' WHEN 'app' THEN 'app' WHEN 'app端' THEN 'app' WHEN 'h5' THEN 'h5' WHEN '网页端' THEN 'h5' WHEN 'h5端' THEN 'h5' WHEN 'mini_program' THEN 'mini_program' WHEN '小程序' THEN 'mini_program' WHEN 'partner_api' THEN 'partner_api' WHEN '合作方接口' THEN 'partner_api' WHEN 'api渠道' THEN 'partner_api' ELSE lower(trim(\\\"preferred_channel\\\")) END AS \\\"preferred_channel\\\", \\\"is_repeat_borrower\\\", \\\"repeat_loan_cnt\\\", \\\"high_value_flag\\\", \\\"price_sensitive_flag\\\", \\\"coupon_responder_flag\\\", \\\"risk_warning_flag\\\", \\\"marketing_opt_in\\\", \\\"app_active_days_30d\\\", \\\"last_login_time\\\", \\\"rfm_segment\\\", \\\"tag_version\\\", \\\"legacy_segment_code\\\", \\\"snapshot_date\\\", \\\"etl_load_time\\\" FROM \\\"dwd_user_tag\\\"\" ] ;\n    rr:predicateObjectMap [ rr:objectMap [ rr:column \"app_active_days_30d\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdUserTag_app_active_days_30d ],\n        [ rr:objectMap [ rr:column \"is_repeat_borrower\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdUserTag_is_repeat_borrower ],\n        [ rr:objectMap [ rr:column \"credit_intent_tag\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserTag_credit_intent_tag ],\n        [ rr:objectMap [ rr:column \"price_sensitive_flag\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdUserTag_price_sensitive_flag ],\n        [ rr:objectMap [ rr:column \"etl_load_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserTag_etl_load_time ],\n        [ rr:objectMap [ rr:column \"lifecycle_stage\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserTag_lifecycle_stage ],\n        [ rr:objectMap [ rr:column \"rfm_segment\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserTag_rfm_segment ],\n        [ rr:objectMap [ rr:column \"marketing_opt_in\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdUserTag_marketing_opt_in ],\n        [ rr:objectMap [ rr:column \"last_login_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserTag_last_login_time ],\n        [ rr:objectMap [ rr:column \"risk_warning_flag\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdUserTag_risk_warning_flag ],\n        [ rr:objectMap [ rr:column \"repeat_loan_cnt\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdUserTag_repeat_loan_cnt ],\n        [ rr:objectMap [ rr:column \"preferred_channel\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserTag_preferred_channel ],\n        [ rr:objectMap [ rr:column \"snapshot_date\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserTag_snapshot_date ],\n        [ rr:objectMap [ rr:column \"user_id\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdUserTag_user_id ],\n        [ rr:objectMap [ rr:column \"tag_version\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserTag_tag_version ],\n        [ rr:objectMap [ rr:column \"high_value_flag\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdUserTag_high_value_flag ],\n        [ rr:objectMap [ rr:column \"coupon_responder_flag\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwdUserTag_coupon_responder_flag ],\n        [ rr:objectMap [ rr:column \"legacy_segment_code\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwdUserTag_legacy_segment_code ] ;\n    rr:subjectMap [ rr:class lend:DwdUserTag ;\n            rr:template \"https://example.org/lending/v2#DwdUserTag/{user_id}\" ] .\n\nlend:DwsLoanSummaryDailyMap a rr:TriplesMap ;\n    rr:logicalTable [ rr:sqlQuery \"SELECT \\\"stat_date\\\", \\\"biz_channel\\\", \\\"product_type\\\", \\\"region\\\", \\\"credit_application_cnt\\\", \\\"credit_approved_cnt\\\", \\\"credit_apply_amt\\\", \\\"credit_approved_amt\\\", \\\"loan_application_cnt\\\", \\\"loan_approved_cnt\\\", \\\"loan_cancelled_cnt\\\", \\\"disbursed_cnt\\\", \\\"disbursed_amt\\\", \\\"net_arrival_amt\\\", \\\"service_fee_amt\\\", \\\"new_borrower_cnt\\\", \\\"run_cutoff_time\\\", \\\"etl_load_time\\\" FROM \\\"dws_loan_summary_daily\\\"\" ] ;\n    rr:predicateObjectMap [ rr:objectMap [ rr:column \"loan_approved_cnt\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwsLoanSummaryDaily_loan_approved_cnt ],\n        [ rr:objectMap [ rr:column \"etl_load_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwsLoanSummaryDaily_etl_load_time ],\n        [ rr:objectMap [ rr:column \"credit_apply_amt\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwsLoanSummaryDaily_credit_apply_amt ],\n        [ rr:objectMap [ rr:column \"run_cutoff_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwsLoanSummaryDaily_run_cutoff_time ],\n        [ rr:objectMap [ rr:column \"loan_application_cnt\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwsLoanSummaryDaily_loan_application_cnt ],\n        [ rr:objectMap [ rr:column \"disbursed_cnt\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwsLoanSummaryDaily_disbursed_cnt ],\n        [ rr:objectMap [ rr:column \"product_type\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwsLoanSummaryDaily_product_type ],\n        [ rr:objectMap [ rr:column \"stat_date\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwsLoanSummaryDaily_stat_date ],\n        [ rr:objectMap [ rr:column \"region\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwsLoanSummaryDaily_region ],\n        [ rr:objectMap [ rr:column \"loan_cancelled_cnt\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwsLoanSummaryDaily_loan_cancelled_cnt ],\n        [ rr:objectMap [ rr:column \"credit_approved_cnt\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwsLoanSummaryDaily_credit_approved_cnt ],\n        [ rr:objectMap [ rr:column \"service_fee_amt\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwsLoanSummaryDaily_service_fee_amt ],\n        [ rr:objectMap [ rr:column \"disbursed_amt\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwsLoanSummaryDaily_disbursed_amt ],\n        [ rr:objectMap [ rr:column \"net_arrival_amt\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwsLoanSummaryDaily_net_arrival_amt ],\n        [ rr:objectMap [ rr:column \"biz_channel\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwsLoanSummaryDaily_biz_channel ],\n        [ rr:objectMap [ rr:column \"new_borrower_cnt\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwsLoanSummaryDaily_new_borrower_cnt ],\n        [ rr:objectMap [ rr:column \"credit_approved_amt\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwsLoanSummaryDaily_credit_approved_amt ],\n        [ rr:objectMap [ rr:column \"credit_application_cnt\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwsLoanSummaryDaily_credit_application_cnt ] ;\n    rr:subjectMap [ rr:class lend:DwsLoanSummaryDaily ;\n            rr:template \"https://example.org/lending/v2#DwsLoanSummaryDaily/{stat_date}/{biz_channel}/{product_type}/{region}\" ] .\n\nlend:DwsMktChannelCostDailyMap a rr:TriplesMap ;\n    rr:logicalTable [ rr:sqlQuery \"SELECT \\\"stat_date\\\", \\\"channel\\\", \\\"impressions\\\", \\\"clicks\\\", \\\"installs\\\", \\\"registered_users\\\", \\\"first_credit_users\\\", \\\"first_loan_users\\\", \\\"ad_spend\\\", \\\"channel_fee\\\", \\\"total_cost\\\", \\\"est_cost_legacy\\\", \\\"attributed_campaigns\\\", \\\"currency\\\", \\\"etl_load_time\\\" FROM \\\"dws_mkt_channel_cost_daily\\\"\" ] ;\n    rr:predicateObjectMap [ rr:objectMap [ rr:column \"registered_users\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwsMktChannelCostDaily_registered_users ],\n        [ rr:objectMap [ rr:column \"installs\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwsMktChannelCostDaily_installs ],\n        [ rr:objectMap [ rr:column \"stat_date\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwsMktChannelCostDaily_stat_date ],\n        [ rr:objectMap [ rr:column \"attributed_campaigns\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwsMktChannelCostDaily_attributed_campaigns ],\n        [ rr:objectMap [ rr:column \"total_cost\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwsMktChannelCostDaily_total_cost ],\n        [ rr:objectMap [ rr:column \"impressions\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwsMktChannelCostDaily_impressions ],\n        [ rr:objectMap [ rr:column \"channel_fee\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwsMktChannelCostDaily_channel_fee ],\n        [ rr:objectMap [ rr:column \"first_credit_users\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwsMktChannelCostDaily_first_credit_users ],\n        [ rr:objectMap [ rr:column \"channel\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwsMktChannelCostDaily_channel ],\n        [ rr:objectMap [ rr:column \"est_cost_legacy\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwsMktChannelCostDaily_est_cost_legacy ],\n        [ rr:objectMap [ rr:column \"currency\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwsMktChannelCostDaily_currency ],\n        [ rr:objectMap [ rr:column \"first_loan_users\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwsMktChannelCostDaily_first_loan_users ],\n        [ rr:objectMap [ rr:column \"clicks\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwsMktChannelCostDaily_clicks ],\n        [ rr:objectMap [ rr:column \"etl_load_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwsMktChannelCostDaily_etl_load_time ],\n        [ rr:objectMap [ rr:column \"ad_spend\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwsMktChannelCostDaily_ad_spend ] ;\n    rr:subjectMap [ rr:class lend:DwsMktChannelCostDaily ;\n            rr:template \"https://example.org/lending/v2#DwsMktChannelCostDaily/{stat_date}/{channel}\" ] .\n\nlend:DwsRiskVintageMonthlyMap a rr:TriplesMap ;\n    rr:logicalTable [ rr:sqlQuery \"SELECT \\\"cohort_month\\\", \\\"mob\\\", \\\"product_type\\\", \\\"risk_grade\\\", \\\"observed_date\\\", \\\"loan_cnt\\\", \\\"disbursed_amt\\\", \\\"outstanding_principal\\\", \\\"fpd7_eligible_cnt\\\", \\\"fpd7_cnt\\\", \\\"fpd30_eligible_amt\\\", \\\"fpd30_amt\\\", \\\"m1_plus_cnt\\\", \\\"m1_plus_principal\\\", \\\"m3_plus_cnt\\\", \\\"m3_plus_principal\\\", \\\"ever_overdue_cnt\\\", \\\"etl_load_time\\\" FROM \\\"dws_risk_vintage_monthly\\\"\" ] ;\n    rr:predicateObjectMap [ rr:objectMap [ rr:column \"fpd30_eligible_amt\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwsRiskVintageMonthly_fpd30_eligible_amt ],\n        [ rr:objectMap [ rr:column \"cohort_month\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwsRiskVintageMonthly_cohort_month ],\n        [ rr:objectMap [ rr:column \"loan_cnt\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwsRiskVintageMonthly_loan_cnt ],\n        [ rr:objectMap [ rr:column \"ever_overdue_cnt\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwsRiskVintageMonthly_ever_overdue_cnt ],\n        [ rr:objectMap [ rr:column \"m3_plus_principal\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwsRiskVintageMonthly_m3_plus_principal ],\n        [ rr:objectMap [ rr:column \"risk_grade\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwsRiskVintageMonthly_risk_grade ],\n        [ rr:objectMap [ rr:column \"m1_plus_principal\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwsRiskVintageMonthly_m1_plus_principal ],\n        [ rr:objectMap [ rr:column \"fpd7_cnt\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwsRiskVintageMonthly_fpd7_cnt ],\n        [ rr:objectMap [ rr:column \"product_type\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwsRiskVintageMonthly_product_type ],\n        [ rr:objectMap [ rr:column \"m3_plus_cnt\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwsRiskVintageMonthly_m3_plus_cnt ],\n        [ rr:objectMap [ rr:column \"fpd7_eligible_cnt\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwsRiskVintageMonthly_fpd7_eligible_cnt ],\n        [ rr:objectMap [ rr:column \"fpd30_amt\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwsRiskVintageMonthly_fpd30_amt ],\n        [ rr:objectMap [ rr:column \"mob\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwsRiskVintageMonthly_mob ],\n        [ rr:objectMap [ rr:column \"disbursed_amt\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwsRiskVintageMonthly_disbursed_amt ],\n        [ rr:objectMap [ rr:column \"observed_date\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwsRiskVintageMonthly_observed_date ],\n        [ rr:objectMap [ rr:column \"outstanding_principal\" ;\n                    rr:datatype xsd:double ] ;\n            rr:predicate lend:DwsRiskVintageMonthly_outstanding_principal ],\n        [ rr:objectMap [ rr:column \"m1_plus_cnt\" ;\n                    rr:datatype xsd:integer ] ;\n            rr:predicate lend:DwsRiskVintageMonthly_m1_plus_cnt ],\n        [ rr:objectMap [ rr:column \"etl_load_time\" ;\n                    rr:datatype xsd:string ] ;\n            rr:predicate lend:DwsRiskVintageMonthly_etl_load_time ] ;\n    rr:subjectMap [ rr:class lend:DwsRiskVintageMonthly ;\n            rr:template \"https://example.org/lending/v2#DwsRiskVintageMonthly/{cohort_month}/{mob}/{product_type}/{risk_grade}\" ] .\n\n"
 }

@@ -71,8 +71,8 @@
     </div>
   </div>
   <div class="eval-switch" role="group" aria-label="评测类型" hidden>
-    <button type="button" data-eval-view="dev" aria-pressed="true" aria-controls="eval-content">开发集评测（48 题）</button>
-    <button type="button" data-eval-view="probes" aria-pressed="false" aria-controls="probe-content">归因探针评测（D49–D50）</button>
+    <button type="button" data-eval-view="dev" aria-pressed="true" aria-controls="eval-content">开发集评测</button>
+    <button type="button" data-eval-view="probes" aria-pressed="false" aria-controls="probe-content">归因探针评测</button>
     <button type="button" data-eval-view="test" aria-pressed="false" aria-controls="blind-content">外部测试集盲测</button>
   </div>
   <div id="eval-content" class="loading">正在读取评测报告…</div>
@@ -414,12 +414,27 @@ function selectEvalView(view) {
   }
 }
 
+function attributionTitle() {
+  const probes = attributionEval?.probes ?? [];
+  const fallback = [...new Set([probes[0]?.id, probes.at(-1)?.id].filter(Boolean))].join('–');
+  const label = attributionEval?.probe_label || fallback;
+  return label ? `归因探针评测（${label}）` : '归因探针评测';
+}
+
 function selectEvalVersion(version, view = 'dev') {
   evalVersion = version === 'v2.0' ? 'v2.0' : 'v1.0';
   evalVersionControl.value = evalVersion;
   const entry = evalVersions[evalVersion];
   devEval = normalizeDevelopment(entry?.dev_eval ?? {}, evalVersion);
   attributionEval = evalVersion === 'v2.0' ? entry?.attribution_eval : null;
+  const devCount = devEval.benchmark?.questions?.length;
+  for (const button of evalSwitch.querySelectorAll('[data-eval-view]')) {
+    if (button.dataset.evalView === 'dev') {
+      button.textContent = devCount == null ? '开发集评测' : `开发集评测（${devCount} 题）`;
+    } else if (button.dataset.evalView === 'probes') {
+      button.textContent = attributionTitle();
+    }
+  }
   $('probe-content').innerHTML = '';
   blindEval = evalVersion === 'v2.0' ? entry?.test_eval : null;
   renderEvaluation();
@@ -456,8 +471,8 @@ function renderAttributionProbes() {
   const checklist = items => items?.length ?
     `<ul>${items.map(item => `<li>${esc(item)}</li>`).join('')}</ul>` : '<p class="muted">暂无记录。</p>';
   container.innerHTML = `<div class="card">
-    <h3>归因探针评测（D49–D50）</h3>
-    <p>独立于常规 48 题开发集，考察确认现象 → 多维交叉下钻 → 漏斗核因 → 纯数据中文结论。对照期望发现要点与禁踩红线，逐题定性验收。</p>
+    <h3>${esc(attributionTitle())}</h3>
+    <p>考察确认现象、多维交叉下钻、漏斗核因与中文数据结论。对照期望发现要点与禁踩红线，逐题定性验收。</p>
     ${hasRuns ? '' : '<p class="muted" role="status">暂无归因探针跑测记录。完成跑测后刷新页面即可查看。</p>'}
   </div>
   ${probes.map((probe, index) => {

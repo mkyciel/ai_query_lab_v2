@@ -16,6 +16,7 @@ from urllib.parse import parse_qs, urlparse
 
 from rdflib.exceptions import ParserError
 
+from eval_isolation import BLIND_NAME_PREFIXES, SCORING_NOTES, is_blind_benchmark
 from llm_audit import L0, LAYERS, LOG_STATUSES, load_recent_llm_logs
 from metric_governance_v2 import DependencyError, GovernanceError, METRIC_ID, MetricGovernance, compute_lineage
 from model_intent_adapter import config_status
@@ -59,6 +60,7 @@ _BLIND_AGGREGATES = (
     "run_count", "pass_rate_mean", "pass_rate_min", "pass_rate_max", "pass_rate_std", "consistent_pass_count",
     "stability", "multi_run_stability", "coverage", "coverage_rate", "over_clarification_rate",
     "error_attribution", "error_attribution_distribution", "error_distribution",
+    "business_error_attribution", "execution_symptom_attribution", "scoring_mode",
     "tokens", "total_tokens", "token_usage", "llm_call_count", "latency_ms", "avg_latency_ms", "p50_latency_ms",
     "p95_latency_ms", "total_latency_ms", "total_duration_sec",
 )
@@ -69,12 +71,7 @@ _DEV_ROUTE_METRICS = ("l1_hit_rate", "l2_hit_rate", "l3_hit_rate", "l4_clarify_c
 
 
 def _v2_report_kind(path: Path, report: dict) -> str | None:
-    if (report.get("blind_mode") is True or report.get("dataset") in ("test", "external_test")
-            or path.name.startswith(("v2_test_", "test_"))):
-        return "test"
-    if isinstance(report.get("runs"), list) and any(
-        _v2_report_kind(path, run) == "test" for run in report["runs"] if isinstance(run, dict)
-    ):
+    if is_blind_benchmark(report=report) or path.name.lower().startswith(BLIND_NAME_PREFIXES):
         return "test"
     if str(report.get("benchmark_version", "")).lower().startswith(("2", "v2")) or path.name.startswith(("v2_dev_", "dev_v2_")):
         return "dev"
@@ -103,7 +100,11 @@ def _aggregate_numbers(value):
 
 
 def _blind_aggregates(report: dict) -> dict:
-    return {field: _aggregate_numbers(report[field]) for field in _BLIND_AGGREGATES if field in report}
+    aggregate = {field: _aggregate_numbers(report[field])
+                 for field in _BLIND_AGGREGATES if field in report and field != "scoring_mode"}
+    if report.get("scoring_mode") in tuple(SCORING_NOTES):
+        aggregate["scoring_mode"] = report["scoring_mode"]
+    return aggregate
 
 
 def _blind_run(report: dict) -> dict:
@@ -187,8 +188,7 @@ def _attribution_eval_overview() -> dict:
     if isinstance(registered_probes, list):
         for item in registered_probes:
             merge_probe(item)
-        if probes:
-            allowed_ids = set(probes)
+        allowed_ids = set(probes)
     for path in sorted(EVAL_RUNS_DIR.glob(_ATTRIBUTION_RUNS_GLOB)):
         report = _read_eval_report(path)
         if (report is None or not isinstance(report.get("results"), list)
@@ -206,11 +206,13 @@ def _attribution_eval_overview() -> dict:
             if probe is None or not isinstance(item.get("runs"), dict):
                 continue
             for label, run in item["runs"].items():
-                if (isinstance(run, dict) and run.get("blind_mode") is not True
-                        and run.get("dataset") not in ("test", "external_test")):
+                if isinstance(run, dict) and not is_blind_benchmark(report=run):
                     labels[label] = None
                     probe["runs"][label] = run
+    probe_ids = list(probes)
+    probe_label = f"{probe_ids[0]}–{probe_ids[-1]}" if len(probe_ids) > 1 else next(iter(probes), "")
     return {**metadata, "probes": list(probes.values()), "run_labels": list(labels),
+            "probe_ids": probe_ids, "probe_count": len(probe_ids), "probe_label": probe_label,
             "note": "按期望发现要点与禁踩红线逐题定性验收。"}
 
 

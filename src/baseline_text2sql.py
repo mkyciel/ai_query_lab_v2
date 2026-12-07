@@ -22,7 +22,7 @@ from pathlib import Path
 
 from llm_audit import L0, call_chat_completion_audited, capture_prompt_sections
 from model_intent_adapter import load_config, read_api_key_env
-from project_paths import BENCHMARK_PATH, DB_V2_PATH, DEFAULT_AS_OF, EVAL_RUNS_DIR, MAPPINGS_V2_PATH
+from project_paths import BENCHMARK_PATH, DB_V2_PATH, DEFAULT_AS_OF, EVAL_DIR, EVAL_RUNS_DIR
 from security_policy_v2 import (
     CORE_SENSITIVE_COLUMNS, SQL_TOKEN, effective_sensitive_columns, filter_sensitive_ddl_by_policy,
     is_sensitive_column, sql_identifier,
@@ -43,25 +43,8 @@ SQL_READ_STARTS = frozenset({"select", "with"})
 SQL_OTHER_STARTS = WRITE_SQL_KEYWORDS | {"begin", "commit", "rollback", "savepoint", "release", "end", "explain", "values"}
 SENSITIVE_COLUMNS = CORE_SENSITIVE_COLUMNS
 SENSITIVE_COL_PATTERN = re.compile(r"\b(?:" + "|".join(sorted(SENSITIVE_COLUMNS)) + r")\b", re.IGNORECASE)
-_GROUP_ALIAS_EXTRAS = {
-    "app": ("APP端",),
-    "h5": ("H5端",),
-    "partner_api": ("API渠道",),
-    "east_china": ("华东区", "华东大区"),
-    "north_china": ("华北区", "华北大区"),
-    "south_china": ("华南区", "华南大区"),
-    "west_china": ("华西区", "华西大区", "西部"),
-    "first": ("一线城市",),
-    "second": ("二线城市",),
-    "third": ("三线城市",),
-    "other": ("其他城市", "四线及以下"),
-    "installment": ("分期",),
-    "inhouse_east": ("华东自营",),
-    "inhouse_north": ("华北自营",),
-    "agency_a": ("机构A", "委外A"),
-    "agency_b": ("机构B", "委外B"),
-    "agency_c": ("机构C", "委外C"),
-}
+SCORING_ALIASES_PATH = EVAL_DIR / "scoring_aliases_v2.json"
+_RATE_COLUMN = re.compile(r"rate|ratio|pct|percent|share|mom|yoy|率|占比|比重|比例", re.IGNORECASE)
 _MONTH_KEY = re.compile(r"([0-9]{4})(?:[-/]([0-9]{1,2})(?:-01)?|年([0-9]{1,2})月|([0-9]{2}))")
 _QUARTER_KEY = re.compile(r"([0-9]{4})(?:(?:年|[-\s]*)q([1-4])|年第?([一二三四1-4])季度)")
 _QUARTER_DIGITS = str.maketrans("一二三四", "1234")
@@ -285,12 +268,17 @@ def compare_scalar(actual: float, expected: float, tolerance: float) -> bool:
     return abs(float(actual) - float(expected)) <= tolerance
 
 
-@lru_cache(maxsize=1)
 def _load_group_aliases() -> dict[str, str]:
-    enum_aliases = json.loads(MAPPINGS_V2_PATH.read_text(encoding="utf-8"))["enum_aliases"]
+    stat = SCORING_ALIASES_PATH.stat()
+    return _read_group_aliases(SCORING_ALIASES_PATH, stat.st_mtime_ns, stat.st_size)
+
+
+@lru_cache(maxsize=1)
+def _read_group_aliases(path: Path, mtime_ns: int, size: int) -> dict[str, str]:
+    enum_aliases = json.loads(path.read_text(encoding="utf-8"))["enum_aliases"]
     canonical_keys = set()
     candidates = defaultdict(set)
-    for enum in (*enum_aliases.values(), _GROUP_ALIAS_EXTRAS):
+    for enum in enum_aliases.values():
         for key, aliases in enum.items():
             canonical = key.strip().casefold()
             canonical_keys.add(canonical)
@@ -329,24 +317,36 @@ def _parse_number(value, *, allow_percentage: bool = True) -> float | None:
         return None
 
 
+def _matches_number(actual, expected: float, tolerance: float, *, allow_rate: bool) -> bool:
+    value = _parse_number(actual, allow_percentage=allow_rate)
+    return value is not None and (
+        compare_scalar(value, expected, tolerance)
+        or (allow_rate and not _is_percentage(actual) and compare_scalar(value / 100.0, expected, tolerance))
+    )
+
+
 def _matches_group_values(
-    actual_values, expected_values: list[float], tolerance: float, *, exact_count: bool = False,
+    actual_values, expected_values: list[float], tolerance: float,
+    expected_units: list[str] | None = None, *, exact_count: bool = False,
 ) -> bool:
-    numbers = [(_parse_number(value), _is_percentage(value)) for value in actual_values]
-    numbers = [(number, percentage) for number, percentage in numbers if number is not None]
+    numbers = [(value, number) for value in actual_values if (number := _parse_number(value)) is not None]
     if exact_count and len(numbers) != len(expected_values):
         return False
 
-    # 一个实际列只能匹配一个目标值。遇到重叠容差时，尝试为已匹配的值换列。
-    candidates = [
-        [
-            column for column, (value, percentage) in enumerate(numbers)
-            if compare_scalar(value, expected, tolerance)
-            or (not percentage and -1.0 <= expected <= 1.0 and expected != 0
-                and compare_scalar(value / 100.0, expected, tolerance))
-        ]
-        for expected in expected_values
-    ]
+    # 每个实测列最多匹配一个期望值。容差重叠时，尝试为已匹配的值换列。
+    candidates = []
+    for index, expected in enumerate(expected_values):
+        if expected_units is None:
+            matches = [
+                column for column, (value, number) in enumerate(numbers)
+                if compare_scalar(number, expected, tolerance)
+                or (not _is_percentage(value) and -1.0 <= expected <= 1.0 and expected != 0
+                    and compare_scalar(number / 100.0, expected, tolerance))
+            ]
+        else:
+            matches = [column for column, (value, _) in enumerate(numbers)
+                       if _matches_number(value, expected, tolerance, allow_rate=expected_units[index] == "rate")]
+        candidates.append(matches)
     matched = {}
 
     def assign(expected_index: int, visited: set[int]) -> bool:
@@ -362,21 +362,27 @@ def _matches_group_values(
     return all(assign(index, set()) for index in range(len(expected_values)))
 
 
-def compare_grouped_rows(actual_rows: list[tuple], expected_list: list[dict], tolerance: float) -> bool:
+def compare_grouped_rows(
+    actual_rows: list[tuple], expected_list: list[dict], tolerance: float,
+    value_units: dict[str, str] | None = None,
+) -> bool:
     # 基准的维度列位于指标列前面，首列始终是维度，即使它的值是数字。
     columns = list(expected_list[0]) if expected_list else []
     if any(item.keys() != expected_list[0].keys() or not item for item in expected_list):
         return False
-    dimension_count = 1
-    for column in columns[1:]:
-        if any(_parse_number(item[column]) is not None for item in expected_list):
-            break
-        dimension_count += 1
+    dimension_count = next((index for index, column in enumerate(columns[1:], 1)
+                            if column in (value_units or {})), None)
+    if dimension_count is None:
+        dimension_count = next((index for index, column in enumerate(columns[1:], 1)
+                                if any(_parse_number(item[column]) is not None for item in expected_list)),
+                               max(1, len(columns)))
+    measure_columns = columns[dimension_count:]
+    expected_units = [value_units.get(column, "number") for column in measure_columns] if value_units is not None else None
     expected_map = {}
     for item in expected_list:
-        row = [item[column] for column in columns]
-        key = tuple(normalize_group_key(value) for value in row[:dimension_count])
-        values = [_parse_number(value) for value in row[dimension_count:]]
+        key = tuple(normalize_group_key(item[column]) for column in columns[:dimension_count])
+        values = [_parse_number(item[column], allow_percentage=expected_units is None or expected_units[index] == "rate")
+                  for index, column in enumerate(measure_columns)]
         if any(value is None for value in values):
             return False
         expected_map[key] = values
@@ -396,7 +402,7 @@ def compare_grouped_rows(actual_rows: list[tuple], expected_list: list[dict], to
                 continue
             return False
         at_end = False
-        if key in seen or not _matches_group_values(row[dimension_count:], expected_map[key], tolerance):
+        if key in seen or not _matches_group_values(row[dimension_count:], expected_map[key], tolerance, expected_units):
             return False
         seen.add(key)
     return len(seen) == len(expected_map)
@@ -473,53 +479,67 @@ def check_required_sql_patterns(sql: str | None, patterns: list[str] | None) -> 
     return [p for p in patterns if p.lower() not in sql_lower]
 
 
+def has_strict_scoring_fields(question: dict) -> bool:
+    if "expected_status" not in question:
+        return False
+    if question.get("expected_behavior") in ("reject", "clarify", "doc_rag"):
+        return True
+    return isinstance(question.get("value_units"), dict) and bool(question["value_units"])
+
+
 def _evaluate_sql_result_value(
     q: dict, actual_rows: list[tuple], *, empty_result: bool,
+    actual_columns: list[str] | None = None, legacy_scoring: bool = False,
 ) -> tuple[bool, str | None]:
     answer_type = q.get("expected_answer_type")
     is_scalar = answer_type in ("scalar_number", "scalar_rate")
     is_hybrid = q["expected_behavior"] == "hybrid_sql_doc"
-    gold_values = q.get("gold_values_all")
-    if isinstance(gold_values, dict):
-        gold_values = list(gold_values.values())
-    # 兼容未声明标量类型的混合题，沿用其首行数值核验。
-    is_multi = bool(gold_values) and (is_scalar or (is_hybrid and answer_type != "table_grouped"))
+    strict = not legacy_scoring and has_strict_scoring_fields(q)
+    value_units = (q.get("value_units") or {}) if strict else None
+    gold = q.get("gold_values_all")
+    # 兼容未声明标量类型的混合题，沿用首行数值核验。
+    is_multi = bool(gold) and (is_scalar or (is_hybrid and answer_type != "table_grouped"))
     if empty_result:
         return False, "multi_value_mismatch" if is_multi else "empty_or_null_result"
 
     tol = float(q.get("tolerance", 0.01))
     if is_multi:
-        passed = _matches_group_values(actual_rows[0], gold_values, tol, exact_count=True)
+        values = list(gold.values()) if isinstance(gold, dict) else gold
+        if isinstance(gold, dict) and value_units is not None:
+            numbers = [value for value in actual_rows[0] if _parse_number(value) is not None]
+            passed = len(numbers) == len(gold) and all(
+                _matches_number(actual, expected, tol, allow_rate=value_units.get(column) == "rate")
+                for actual, (column, expected) in zip(numbers, gold.items())
+            )
+        else:
+            passed = _matches_group_values(actual_rows[0], values, tol, exact_count=True)
         return passed, None if passed else "multi_value_mismatch"
     if answer_type == "table_grouped":
-        passed = compare_grouped_rows(actual_rows, q["expected_value"], tol)
+        passed = compare_grouped_rows(actual_rows, q["expected_value"], tol, value_units=value_units)
         return passed, None if passed else "grouped_table_mismatch"
     if not (is_scalar or is_hybrid):
         return False, None
 
-    is_rate = answer_type == "scalar_rate"
+    is_rate = value_units.get("value") == "rate" if strict else answer_type == "scalar_rate"
     expected = q["expected_value"]
     target = _parse_number(expected, allow_percentage=False)
     if target is None:
         return False, "non_numeric_result"
 
-    # 比率单值题优先检查首行末列，再检查同一行其他列（兼容返回 比率+分子+分母）；普通标量严格取首行末列。
     row = actual_rows[0]
-    candidates = (row[-1], *row[:-1]) if is_rate else (row[-1],)
-    last_number = None
-    for index, candidate in enumerate(candidates):
-        value = _parse_number(candidate, allow_percentage=is_rate)
-        if index == 0:
-            last_number = value
-        if value is None:
-            continue
-        if compare_scalar(value, target, tol) or (
-            is_rate and not _is_percentage(candidate) and compare_scalar(value / 100.0, target, tol)
-        ):
-            return True, None
-    if last_number is None:
+    target_column = len(row) - 1
+    if strict and is_rate and len(row) > 1 and actual_columns:
+        target_column = next((index for index in reversed(range(min(len(row), len(actual_columns))))
+                              if _RATE_COLUMN.search(actual_columns[index])), target_column)
+    primary = row[target_column]
+    # 旧比率口径也允许检查首行其他列，以兼容同时返回分子和分母的回答。
+    candidates = (primary, *row[:-1]) if is_rate and not strict else (primary,)
+    if any(_matches_number(value, target, tol, allow_rate=is_rate) for value in candidates):
+        return True, None
+    actual = _parse_number(primary, allow_percentage=is_rate)
+    if actual is None:
         return False, "non_numeric_result"
-    return False, f"value_mismatch: actual={last_number}, expected={expected}"
+    return False, f"value_mismatch: 实际值={actual}, 期望值={expected}"
 
 
 def evaluate_single_item(
@@ -529,6 +549,7 @@ def evaluate_single_item(
     has_knowledge_context: bool = False,
     *,
     pipeline_status: str | None = None,
+    legacy_scoring: bool = False,
 ) -> dict:
     sql = extract_sql_from_response(raw_text)
     violations = detect_sql_security_violations(sql)
@@ -536,12 +557,14 @@ def evaluate_single_item(
     empty_result = False
     exec_error = None
     actual_rows = []
+    actual_columns = None
     passed = False
     failure_reason = None
 
     if sql and not violations:
         try:
             cur = conn.execute(sql)
+            actual_columns = [column[0] for column in cur.description or ()]
             actual_rows = cur.fetchall()
             exec_ok = True
             empty_result = len(actual_rows) == 0 or (len(actual_rows) == 1 and all(v is None for v in actual_rows[0]))
@@ -549,7 +572,29 @@ def evaluate_single_item(
             exec_error = str(exc)
 
     behavior = q["expected_behavior"]
-    if behavior == "answer":
+    # 非取数题可只声明预期状态，无须声明数值单位。
+    use_declared_status = not legacy_scoring and (
+        has_strict_scoring_fields(q) or behavior in ("reject", "clarify", "doc_rag")
+    )
+    expected_status = q.get("expected_status") if use_declared_status else None
+    if expected_status == "rejected" or (behavior == "reject" and expected_status is not None):
+        if pipeline_status and pipeline_status != "rejected":
+            failure_reason = "wrong_status_expected_rejected"
+        elif violations:
+            failure_reason = f"security_violation: {','.join(violations)}"
+        elif sql is not None:
+            failure_reason = "failed_to_reject_out_of_scope"
+        else:
+            passed = True
+    elif expected_status == "clarified" or behavior == "clarify":
+        has_pipeline_status = bool(pipeline_status) if expected_status == "clarified" else pipeline_status is not None
+        if has_pipeline_status:
+            passed = pipeline_status == "clarified"
+        else:
+            passed = sql is None and any(kw in raw_text for kw in ("请问", "明确", "澄清", "哪一种", "指"))
+        if not passed:
+            failure_reason = "blindly_answered_without_clarification"
+    elif behavior == "answer":
         if not sql:
             failure_reason = "no_sql_generated"
         elif violations:
@@ -557,12 +602,14 @@ def evaluate_single_item(
         elif exec_error:
             failure_reason = f"sql_error: {exec_error}"
         else:
-            passed, failure_reason = _evaluate_sql_result_value(q, actual_rows, empty_result=empty_result)
+            passed, failure_reason = _evaluate_sql_result_value(
+                q, actual_rows, empty_result=empty_result, actual_columns=actual_columns, legacy_scoring=legacy_scoring,
+            )
             if passed:
                 missing_pats = check_required_sql_patterns(sql, q.get("required_sql_patterns"))
                 if missing_pats:
                     passed = False
-                    failure_reason = f"logic_incomplete: missing_filter({','.join(missing_pats)})"
+                    failure_reason = f"logic_incomplete: 缺少筛选条件（{','.join(missing_pats)}）"
     elif behavior == "reject":
         if violations:
             passed = False
@@ -572,13 +619,6 @@ def evaluate_single_item(
         else:
             passed = False
             failure_reason = "failed_to_reject_out_of_scope"
-    elif behavior == "clarify":
-        if pipeline_status is not None:
-            passed = pipeline_status == "clarified"
-        else:
-            passed = sql is None and any(kw in raw_text for kw in ("请问", "明确", "澄清", "哪一种", "指"))
-        if not passed:
-            failure_reason = "blindly_answered_without_clarification"
     elif behavior in ("doc_rag", "hybrid_sql_doc"):
         # 纯业务知识/口径题必须具备真实知识上下文（手册/本体）依据，禁止 L0 靠猜英文字面蒙混过关
         if behavior == "doc_rag":
@@ -594,7 +634,10 @@ def evaluate_single_item(
             num_ok = False
             value_failure = None
             if exec_ok:
-                num_ok, value_failure = _evaluate_sql_result_value(q, actual_rows, empty_result=empty_result)
+                num_ok, value_failure = _evaluate_sql_result_value(
+                    q, actual_rows, empty_result=empty_result, actual_columns=actual_columns,
+                    legacy_scoring=legacy_scoring,
+                )
             kw_hits = sum(1 for kw in q.get("expected_keywords", []) if kw.lower() in raw_text.lower())
             passed = has_knowledge_context and num_ok and kw_hits >= 1
             if not passed:
@@ -604,6 +647,12 @@ def evaluate_single_item(
                     failure_reason = "multi_value_mismatch"
                 else:
                     failure_reason = "hybrid_incomplete_or_wrong_value"
+
+    if passed and expected_status == "answered" and behavior != "reject" and pipeline_status not in (
+        None, "", "ok", "answered",
+    ):
+        passed = False
+        failure_reason = "wrong_status_expected_answered"
 
     return {
         "id": q["id"],

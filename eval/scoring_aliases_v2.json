@@ -1,0 +1,1510 @@
+{
+  "enum_aliases": {
+    "dwd_user_info.gender": {
+      "male": [
+        "male",
+        "男",
+        "Male"
+      ],
+      "female": [
+        "female",
+        "女"
+      ],
+      "unknown": [
+        "unknown",
+        "未知"
+      ]
+    },
+    "dwd_user_info.city_level": {
+      "first": [
+        "first",
+        "一线",
+        "一线城市"
+      ],
+      "second": [
+        "second",
+        "二线",
+        "二线城市"
+      ],
+      "third": [
+        "third",
+        "三线",
+        "三线城市"
+      ],
+      "other": [
+        "other",
+        "其他",
+        "其他城市",
+        "四线及以下"
+      ]
+    },
+    "dwd_user_info.region": {
+      "east_china": [
+        "east_china",
+        "华东",
+        "华东区",
+        "华东大区"
+      ],
+      "north_china": [
+        "north_china",
+        "华北",
+        "华北区",
+        "华北大区"
+      ],
+      "south_china": [
+        "south_china",
+        "华南",
+        "华南区",
+        "华南大区"
+      ],
+      "west_china": [
+        "west_china",
+        "华西",
+        "华西区",
+        "华西大区",
+        "西部"
+      ]
+    },
+    "dwd_user_info.channel": {
+      "app": [
+        "app",
+        "应用端",
+        "APP端"
+      ],
+      "h5": [
+        "h5",
+        "网页端",
+        "H5端"
+      ],
+      "mini_program": [
+        "mini_program",
+        "小程序"
+      ],
+      "partner_api": [
+        "partner_api",
+        "合作方接口",
+        "API渠道"
+      ]
+    },
+    "dwd_user_info.risk_level": {
+      "A": [
+        "A"
+      ],
+      "B": [
+        "B"
+      ],
+      "C": [
+        "C"
+      ],
+      "D": [
+        "D"
+      ]
+    },
+    "dwd_user_info.init_risk_tier_v1": {
+      "1": [
+        "1",
+        "A"
+      ],
+      "2": [
+        "2",
+        "B"
+      ],
+      "3": [
+        "3",
+        "C"
+      ],
+      "4": [
+        "4",
+        "D"
+      ]
+    },
+    "dwd_user_info.user_status": {
+      "active": [
+        "active",
+        "正常"
+      ],
+      "closed": [
+        "closed",
+        "已关闭"
+      ]
+    },
+    "dwd_user_info.register_device": {
+      "ios": [
+        "ios"
+      ],
+      "android": [
+        "android"
+      ],
+      "web": [
+        "web"
+      ]
+    },
+    "dwd_user_risk_level_hist.is_current": {
+      "0": [
+        "0",
+        "否"
+      ],
+      "1": [
+        "1",
+        "是"
+      ]
+    },
+    "dwd_user_risk_level_hist.risk_level": {
+      "A": [
+        "A"
+      ],
+      "B": [
+        "B"
+      ],
+      "C": [
+        "C"
+      ],
+      "D": [
+        "D"
+      ]
+    },
+    "dwd_user_risk_level_hist.risk_tier_code": {
+      "1": [
+        "1",
+        "A"
+      ],
+      "2": [
+        "2",
+        "B"
+      ],
+      "3": [
+        "3",
+        "C"
+      ],
+      "4": [
+        "4",
+        "D"
+      ]
+    },
+    "dwd_user_risk_level_hist.eval_source": {
+      "onboarding": [
+        "onboarding",
+        "准入"
+      ],
+      "periodic": [
+        "periodic",
+        "定期评估"
+      ],
+      "behavioral": [
+        "behavioral",
+        "行为评估"
+      ]
+    },
+    "dwd_user_risk_level_hist.change_reason": {
+      "initial": [
+        "initial",
+        "初始"
+      ],
+      "usage_update": [
+        "usage_update",
+        "使用情况更新"
+      ],
+      "payment_history": [
+        "payment_history",
+        "还款历史"
+      ],
+      "bureau_refresh": [
+        "bureau_refresh",
+        "征信更新"
+      ]
+    },
+    "dwd_user_risk_level_hist.review_channel": {
+      "app": [
+        "app",
+        "应用端",
+        "APP端"
+      ],
+      "h5": [
+        "h5",
+        "网页端",
+        "H5端"
+      ],
+      "mini_program": [
+        "mini_program",
+        "小程序"
+      ],
+      "partner_api": [
+        "partner_api",
+        "合作方接口",
+        "API渠道"
+      ]
+    },
+    "dwd_user_city_level_hist.is_current": {
+      "0": [
+        "0",
+        "否"
+      ],
+      "1": [
+        "1",
+        "是"
+      ]
+    },
+    "dwd_user_city_level_hist.city_level": {
+      "first": [
+        "first",
+        "一线",
+        "一线城市"
+      ],
+      "second": [
+        "second",
+        "二线",
+        "二线城市"
+      ],
+      "third": [
+        "third",
+        "三线",
+        "三线城市"
+      ],
+      "other": [
+        "other",
+        "其他",
+        "其他城市",
+        "四线及以下"
+      ]
+    },
+    "dwd_user_city_level_hist.city_tier_old": {
+      "1": [
+        "1",
+        "first"
+      ],
+      "2": [
+        "2",
+        "second"
+      ],
+      "3": [
+        "3",
+        "third"
+      ],
+      "4": [
+        "4",
+        "other"
+      ]
+    },
+    "dwd_user_city_level_hist.region": {
+      "east_china": [
+        "east_china",
+        "华东",
+        "华东区",
+        "华东大区"
+      ],
+      "north_china": [
+        "north_china",
+        "华北",
+        "华北区",
+        "华北大区"
+      ],
+      "south_china": [
+        "south_china",
+        "华南",
+        "华南区",
+        "华南大区"
+      ],
+      "west_china": [
+        "west_china",
+        "华西",
+        "华西区",
+        "华西大区",
+        "西部"
+      ]
+    },
+    "dwd_user_city_level_hist.location_source": {
+      "registration": [
+        "registration",
+        "注册"
+      ],
+      "address_review": [
+        "address_review",
+        "地址复核"
+      ]
+    },
+    "dwd_user_city_level_hist.change_reason": {
+      "initial": [
+        "initial",
+        "初始"
+      ],
+      "relocation": [
+        "relocation",
+        "迁居"
+      ],
+      "tier_review": [
+        "tier_review",
+        "分级调整"
+      ]
+    },
+    "dwd_user_tag.lifecycle_stage": {
+      "registered": [
+        "registered",
+        "注册用户"
+      ],
+      "borrower": [
+        "borrower",
+        "首借用户"
+      ],
+      "repeat": [
+        "repeat",
+        "复借用户"
+      ]
+    },
+    "dwd_user_tag.credit_intent_tag": {
+      "high": [
+        "high",
+        "高"
+      ],
+      "low": [
+        "low",
+        "低"
+      ]
+    },
+    "dwd_user_tag.preferred_channel": {
+      "app": [
+        "app",
+        "应用端",
+        "APP",
+        "APP端"
+      ],
+      "h5": [
+        "h5",
+        "网页端",
+        "H5端"
+      ],
+      "mini_program": [
+        "mini_program",
+        "小程序"
+      ],
+      "partner_api": [
+        "partner_api",
+        "合作方接口",
+        "API渠道"
+      ]
+    },
+    "dwd_user_tag.is_repeat_borrower": {
+      "0": [
+        "0",
+        "否"
+      ],
+      "1": [
+        "1",
+        "是"
+      ]
+    },
+    "dwd_user_tag.high_value_flag": {
+      "0": [
+        "0",
+        "否"
+      ],
+      "1": [
+        "1",
+        "是"
+      ]
+    },
+    "dwd_user_tag.price_sensitive_flag": {
+      "0": [
+        "0",
+        "否"
+      ],
+      "1": [
+        "1",
+        "是"
+      ]
+    },
+    "dwd_user_tag.coupon_responder_flag": {
+      "0": [
+        "0",
+        "否"
+      ],
+      "1": [
+        "1",
+        "是"
+      ]
+    },
+    "dwd_user_tag.risk_warning_flag": {
+      "0": [
+        "0",
+        "否"
+      ],
+      "1": [
+        "1",
+        "是"
+      ]
+    },
+    "dwd_user_tag.marketing_opt_in": {
+      "0": [
+        "0",
+        "否"
+      ],
+      "1": [
+        "1",
+        "是"
+      ]
+    },
+    "dwd_user_tag.rfm_segment": {
+      "high_value": [
+        "high_value",
+        "高价值"
+      ],
+      "engaged": [
+        "engaged",
+        "已借款普通用户"
+      ],
+      "developing": [
+        "developing",
+        "培育客群"
+      ]
+    },
+    "dwd_user_tag.legacy_segment_code": {
+      "HV": [
+        "HV"
+      ],
+      "STD": [
+        "STD"
+      ]
+    },
+    "dim_loan_product.product_type": {
+      "cash_loan": [
+        "cash_loan",
+        "现金贷"
+      ],
+      "installment": [
+        "installment",
+        "消费分期",
+        "分期"
+      ],
+      "credit_line": [
+        "credit_line",
+        "循环额度"
+      ],
+      "smb_loan": [
+        "smb_loan",
+        "小微周转贷"
+      ]
+    },
+    "dim_loan_product.interest_method": {
+      "simple_annual": [
+        "simple_annual",
+        "简单年利率"
+      ]
+    },
+    "dim_loan_product.repayment_method": {
+      "equal_principal": [
+        "equal_principal",
+        "等额本金"
+      ]
+    },
+    "dim_loan_product.allow_early_settle": {
+      "0": [
+        "0",
+        "否"
+      ],
+      "1": [
+        "1",
+        "是"
+      ]
+    },
+    "dim_loan_product.allow_extension": {
+      "0": [
+        "0",
+        "否"
+      ],
+      "1": [
+        "1",
+        "是"
+      ]
+    },
+    "dim_loan_product.legacy_prod_flag": {
+      "0": [
+        "0"
+      ],
+      "1": [
+        "1"
+      ]
+    },
+    "dim_loan_product.currency": {
+      "CNY": [
+        "CNY",
+        "人民币"
+      ]
+    },
+    "dim_loan_product.product_status": {
+      "active": [
+        "active",
+        "有效"
+      ]
+    },
+    "dim_loan_pricing_tier.risk_level": {
+      "A": [
+        "A"
+      ],
+      "B": [
+        "B"
+      ],
+      "C": [
+        "C"
+      ],
+      "D": [
+        "D"
+      ]
+    },
+    "dim_loan_pricing_tier.fee_rounding_rule": {
+      "cent_half_up": [
+        "cent_half_up",
+        "保留至分"
+      ]
+    },
+    "dim_mkt_campaign.channel_code": {
+      "app": [
+        "app",
+        "应用端",
+        "APP",
+        "APP端"
+      ],
+      "h5": [
+        "h5",
+        "网页端",
+        "H5",
+        "H5端"
+      ],
+      "mini_program": [
+        "mini_program",
+        "小程序",
+        "MINI_PROGRAM"
+      ],
+      "partner_api": [
+        "partner_api",
+        "合作方接口",
+        "PARTNER_API",
+        "API渠道"
+      ]
+    },
+    "dim_mkt_campaign.campaign_type": {
+      "acquisition": [
+        "acquisition",
+        "获客"
+      ],
+      "retention": [
+        "retention",
+        "留存"
+      ]
+    },
+    "dim_mkt_campaign.target_region": {
+      "east_china": [
+        "east_china",
+        "华东",
+        "华东区",
+        "华东大区"
+      ],
+      "north_china": [
+        "north_china",
+        "华北",
+        "华北区",
+        "华北大区"
+      ],
+      "south_china": [
+        "south_china",
+        "华南",
+        "华南区",
+        "华南大区"
+      ],
+      "west_china": [
+        "west_china",
+        "华西",
+        "华西区",
+        "华西大区",
+        "西部"
+      ]
+    },
+    "dim_mkt_campaign.target_segment": {
+      "eligible": [
+        "eligible",
+        "符合条件用户"
+      ],
+      "new_borrower": [
+        "new_borrower",
+        "新借款用户"
+      ]
+    },
+    "dim_mkt_campaign.campaign_status": {
+      "completed": [
+        "completed",
+        "已完成"
+      ]
+    },
+    "dwd_mkt_coupon_grant.coupon_type": {
+      "fee_discount": [
+        "fee_discount",
+        "服务费抵扣"
+      ]
+    },
+    "dwd_mkt_coupon_grant.coupon_status": {
+      "granted": [
+        "granted",
+        "已发放"
+      ],
+      "claimed": [
+        "claimed",
+        "已领取"
+      ],
+      "redeemed": [
+        "redeemed",
+        "已核销"
+      ],
+      "expired": [
+        "expired",
+        "已过期"
+      ]
+    },
+    "dwd_mkt_coupon_grant.subsidy_bearer": {
+      "platform": [
+        "platform",
+        "平台"
+      ],
+      "joint": [
+        "joint",
+        "共同承担"
+      ]
+    },
+    "dwd_mkt_coupon_grant.issue_channel": {
+      "app": [
+        "app",
+        "应用端",
+        "APP端"
+      ],
+      "h5": [
+        "h5",
+        "网页端",
+        "H5端"
+      ],
+      "mini_program": [
+        "mini_program",
+        "小程序"
+      ],
+      "partner_api": [
+        "partner_api",
+        "合作方接口",
+        "API渠道"
+      ]
+    },
+    "dws_mkt_channel_cost_daily.channel": {
+      "app": [
+        "app",
+        "应用端",
+        "APP端"
+      ],
+      "h5": [
+        "h5",
+        "网页端",
+        "H5端"
+      ],
+      "mini_program": [
+        "mini_program",
+        "小程序"
+      ],
+      "partner_api": [
+        "partner_api",
+        "合作方接口",
+        "API渠道"
+      ]
+    },
+    "dws_mkt_channel_cost_daily.currency": {
+      "CNY": [
+        "CNY",
+        "人民币"
+      ]
+    },
+    "dwd_credit_bureau_snapshot.bureau_risk_tier": {
+      "low": [
+        "low",
+        "低"
+      ],
+      "medium": [
+        "medium",
+        "中"
+      ],
+      "high": [
+        "high",
+        "高"
+      ]
+    },
+    "dwd_credit_bureau_snapshot.blacklist_hit_flag": {
+      "0": [
+        "0",
+        "否"
+      ],
+      "1": [
+        "1",
+        "是"
+      ]
+    },
+    "dwd_credit_bureau_snapshot.fraud_hit_flag": {
+      "0": [
+        "0",
+        "否"
+      ],
+      "1": [
+        "1",
+        "是"
+      ]
+    },
+    "dwd_credit_bureau_snapshot.report_vendor": {
+      "bureau_sim_a": [
+        "bureau_sim_a"
+      ],
+      "bureau_sim_b": [
+        "bureau_sim_b"
+      ]
+    },
+    "dwd_credit_bureau_snapshot.resume_flag": {
+      "0": [
+        "0",
+        "否"
+      ],
+      "1": [
+        "1",
+        "是"
+      ]
+    },
+    "dwd_credit_application.channel": {
+      "app": [
+        "app",
+        "应用端",
+        "APP端"
+      ],
+      "h5": [
+        "h5",
+        "网页端",
+        "H5端"
+      ],
+      "mini_program": [
+        "mini_program",
+        "小程序"
+      ],
+      "partner_api": [
+        "partner_api",
+        "合作方接口",
+        "API渠道"
+      ]
+    },
+    "dwd_credit_application.product_type": {
+      "cash_loan": [
+        "cash_loan",
+        "现金贷"
+      ],
+      "installment": [
+        "installment",
+        "消费分期",
+        "分期"
+      ],
+      "credit_line": [
+        "credit_line",
+        "循环额度"
+      ],
+      "smb_loan": [
+        "smb_loan",
+        "小微周转贷"
+      ]
+    },
+    "dwd_credit_application.credit_status": {
+      "approved": [
+        "approved",
+        "通过"
+      ],
+      "rejected": [
+        "rejected",
+        "拒绝"
+      ],
+      "pending": [
+        "pending",
+        "待审"
+      ]
+    },
+    "dwd_credit_application.risk_grade": {
+      "A": [
+        "A"
+      ],
+      "B": [
+        "B"
+      ],
+      "C": [
+        "C"
+      ],
+      "D": [
+        "D"
+      ]
+    },
+    "dwd_credit_application.reject_reason": {
+      "bureau_flag": [
+        "bureau_flag",
+        "征信标识"
+      ],
+      "score_policy": [
+        "score_policy",
+        "评分策略"
+      ],
+      "income_verification": [
+        "income_verification",
+        "收入验证"
+      ],
+      "exposure_limit": [
+        "exposure_limit",
+        "风险敞口限制"
+      ],
+      "incomplete_profile": [
+        "incomplete_profile",
+        "资料不完整"
+      ]
+    },
+    "dwd_credit_application.region": {
+      "east_china": [
+        "east_china",
+        "华东",
+        "华东区",
+        "华东大区"
+      ],
+      "north_china": [
+        "north_china",
+        "华北",
+        "华北区",
+        "华北大区"
+      ],
+      "south_china": [
+        "south_china",
+        "华南",
+        "华南区",
+        "华南大区"
+      ],
+      "west_china": [
+        "west_china",
+        "华西",
+        "华西区",
+        "华西大区",
+        "西部"
+      ]
+    },
+    "dwd_credit_application.decision_mode": {
+      "auto": [
+        "auto",
+        "自动"
+      ],
+      "manual": [
+        "manual",
+        "人工"
+      ]
+    },
+    "dwd_loan_application.channel": {
+      "app": [
+        "app",
+        "应用端",
+        "APP端"
+      ],
+      "h5": [
+        "h5",
+        "网页端",
+        "H5端"
+      ],
+      "mini_program": [
+        "mini_program",
+        "小程序"
+      ],
+      "partner_api": [
+        "partner_api",
+        "合作方接口",
+        "API渠道"
+      ]
+    },
+    "dwd_loan_application.product_type": {
+      "cash_loan": [
+        "cash_loan",
+        "现金贷"
+      ],
+      "installment": [
+        "installment",
+        "消费分期",
+        "分期"
+      ],
+      "credit_line": [
+        "credit_line",
+        "循环额度"
+      ],
+      "smb_loan": [
+        "smb_loan",
+        "小微周转贷"
+      ]
+    },
+    "dwd_loan_application.loan_status": {
+      "disbursed": [
+        "disbursed",
+        "已放款"
+      ],
+      "approved": [
+        "approved",
+        "已批待放"
+      ],
+      "rejected": [
+        "rejected",
+        "拒绝"
+      ],
+      "cancelled": [
+        "cancelled",
+        "取消"
+      ],
+      "pending": [
+        "pending",
+        "待审"
+      ]
+    },
+    "dwd_loan_application.decision_status": {
+      "approved": [
+        "approved",
+        "通过"
+      ],
+      "rejected": [
+        "rejected",
+        "拒绝"
+      ],
+      "pending": [
+        "pending",
+        "待审"
+      ]
+    },
+    "dwd_loan_application.risk_grade": {
+      "A": [
+        "A"
+      ],
+      "B": [
+        "B"
+      ],
+      "C": [
+        "C"
+      ],
+      "D": [
+        "D"
+      ]
+    },
+    "dwd_loan_application.orig_risk_grade_old": {
+      "A": [
+        "A"
+      ],
+      "B": [
+        "B"
+      ],
+      "C": [
+        "C"
+      ],
+      "D": [
+        "D"
+      ]
+    },
+    "dwd_loan_application.region": {
+      "east_china": [
+        "east_china",
+        "华东",
+        "华东区",
+        "华东大区"
+      ],
+      "north_china": [
+        "north_china",
+        "华北",
+        "华北区",
+        "华北大区"
+      ],
+      "south_china": [
+        "south_china",
+        "华南",
+        "华南区",
+        "华南大区"
+      ],
+      "west_china": [
+        "west_china",
+        "华西",
+        "华西区",
+        "华西大区",
+        "西部"
+      ]
+    },
+    "dwd_loan_application.is_first_loan": {
+      "0": [
+        "0",
+        "否"
+      ],
+      "1": [
+        "1",
+        "是"
+      ]
+    },
+    "dwd_repay_schedule.repayment_status": {
+      "paid": [
+        "paid",
+        "已还"
+      ],
+      "unpaid": [
+        "unpaid",
+        "未还"
+      ],
+      "overdue": [
+        "overdue",
+        "逾期"
+      ],
+      "settled_early": [
+        "settled_early",
+        "提前结清"
+      ],
+      "extended": [
+        "extended",
+        "已展期且未到新的应还日"
+      ]
+    },
+    "dwd_repay_schedule.pay_status_v1": {
+      "Y": [
+        "Y",
+        "已还"
+      ],
+      "S": [
+        "S",
+        "提前结清"
+      ],
+      "N": [
+        "N",
+        "其他未还"
+      ]
+    },
+    "dwd_repay_schedule.delinquency_bucket": {
+      "M0": [
+        "M0",
+        "0–30"
+      ],
+      "M1": [
+        "M1",
+        "31–60"
+      ],
+      "M2": [
+        "M2",
+        "61–90"
+      ],
+      "M3": [
+        "M3",
+        "91–120"
+      ],
+      "M4+": [
+        "M4+",
+        "≥121 天"
+      ]
+    },
+    "dwd_repay_early_settlement.settle_channel": {
+      "app": [
+        "app",
+        "应用端",
+        "APP端"
+      ],
+      "h5": [
+        "h5",
+        "网页端",
+        "H5端"
+      ],
+      "mini_program": [
+        "mini_program",
+        "小程序"
+      ],
+      "partner_api": [
+        "partner_api",
+        "合作方接口",
+        "API渠道"
+      ]
+    },
+    "dwd_repay_early_settlement.settlement_status": {
+      "completed": [
+        "completed",
+        "已完成"
+      ]
+    },
+    "dwd_repay_loan_extension.extension_status": {
+      "effective": [
+        "effective",
+        "已生效"
+      ]
+    },
+    "dwd_repay_loan_extension.extension_channel": {
+      "app": [
+        "app",
+        "应用端",
+        "APP端"
+      ],
+      "h5": [
+        "h5",
+        "网页端",
+        "H5端"
+      ],
+      "mini_program": [
+        "mini_program",
+        "小程序"
+      ],
+      "partner_api": [
+        "partner_api",
+        "合作方接口",
+        "API渠道"
+      ]
+    },
+    "dwd_coll_case.entry_bucket": {
+      "M1": [
+        "M1"
+      ],
+      "M2": [
+        "M2"
+      ],
+      "M3+": [
+        "M3+"
+      ]
+    },
+    "dwd_coll_case.queue_type": {
+      "in_house": [
+        "in_house",
+        "自营"
+      ],
+      "outsource": [
+        "outsource",
+        "委外"
+      ]
+    },
+    "dwd_coll_case.agency_code": {
+      "inhouse_east": [
+        "inhouse_east",
+        "华东自营"
+      ],
+      "inhouse_north": [
+        "inhouse_north",
+        "华北自营"
+      ],
+      "agency_a": [
+        "agency_a",
+        "机构A",
+        "委外A"
+      ],
+      "agency_b": [
+        "agency_b",
+        "机构B",
+        "委外B"
+      ],
+      "agency_c": [
+        "agency_c",
+        "机构C",
+        "委外C"
+      ]
+    },
+    "dwd_coll_case.region": {
+      "east_china": [
+        "east_china",
+        "华东",
+        "华东区",
+        "华东大区"
+      ],
+      "north_china": [
+        "north_china",
+        "华北",
+        "华北区",
+        "华北大区"
+      ],
+      "south_china": [
+        "south_china",
+        "华南",
+        "华南区",
+        "华南大区"
+      ],
+      "west_china": [
+        "west_china",
+        "华西",
+        "华西区",
+        "华西大区",
+        "西部"
+      ]
+    },
+    "dwd_coll_case.case_status": {
+      "open": [
+        "open",
+        "在办"
+      ],
+      "recovered": [
+        "recovered",
+        "全额催回"
+      ],
+      "partial_recovered": [
+        "partial_recovered",
+        "部分催回"
+      ],
+      "written_off": [
+        "written_off",
+        "核销"
+      ],
+      "recalled": [
+        "recalled",
+        "撤回"
+      ]
+    },
+    "dwd_coll_case.close_flag": {
+      "0": [
+        "0",
+        "否"
+      ],
+      "1": [
+        "1",
+        "是"
+      ]
+    },
+    "dwd_coll_action.action_type": {
+      "phone": [
+        "phone",
+        "PHONE"
+      ],
+      "sms": [
+        "sms",
+        "短信"
+      ],
+      "in_app": [
+        "in_app",
+        "IN_APP"
+      ]
+    },
+    "dwd_coll_action.connected_flag": {
+      "0": [
+        "0",
+        "否"
+      ],
+      "1": [
+        "1",
+        "是"
+      ]
+    },
+    "dwd_coll_action.action_result": {
+      "contacted": [
+        "contacted",
+        "已接通"
+      ],
+      "unreachable": [
+        "unreachable",
+        "未接通"
+      ],
+      "delivered": [
+        "delivered",
+        "已送达"
+      ]
+    },
+    "dwd_coll_action.contact_role": {
+      "borrower": [
+        "borrower",
+        "借款人"
+      ]
+    },
+    "dwd_coll_action.action_status": {
+      "completed": [
+        "completed",
+        "已执行"
+      ]
+    },
+    "dwd_coll_action.contact_channel": {
+      "phone": [
+        "phone",
+        "电话"
+      ],
+      "sms": [
+        "sms",
+        "短信"
+      ],
+      "in_app": [
+        "in_app",
+        "站内"
+      ]
+    },
+    "dwd_coll_ptp.ptp_status": {
+      "kept": [
+        "kept",
+        "履约"
+      ],
+      "partial": [
+        "partial",
+        "部分履约"
+      ],
+      "broken": [
+        "broken",
+        "爽约"
+      ],
+      "pending": [
+        "pending",
+        "尚待完成"
+      ]
+    },
+    "dwd_coll_ptp.ptp_channel": {
+      "phone": [
+        "phone",
+        "电话"
+      ],
+      "self_service": [
+        "self_service",
+        "自助"
+      ]
+    },
+    "dwd_coll_ptp.currency": {
+      "CNY": [
+        "CNY",
+        "人民币"
+      ]
+    },
+    "dwd_coll_ptp.promise_source": {
+      "collection": [
+        "collection",
+        "催收"
+      ]
+    },
+    "dws_loan_summary_daily.biz_channel": {
+      "app": [
+        "app",
+        "应用端",
+        "APP端"
+      ],
+      "h5": [
+        "h5",
+        "网页端",
+        "H5端"
+      ],
+      "mini_program": [
+        "mini_program",
+        "小程序"
+      ],
+      "partner_api": [
+        "partner_api",
+        "合作方接口",
+        "API渠道"
+      ]
+    },
+    "dws_loan_summary_daily.product_type": {
+      "cash_loan": [
+        "cash_loan",
+        "现金贷"
+      ],
+      "installment": [
+        "installment",
+        "消费分期",
+        "分期"
+      ],
+      "credit_line": [
+        "credit_line",
+        "循环额度"
+      ],
+      "smb_loan": [
+        "smb_loan",
+        "小微周转贷"
+      ]
+    },
+    "dws_loan_summary_daily.region": {
+      "east_china": [
+        "east_china",
+        "华东",
+        "华东区",
+        "华东大区"
+      ],
+      "north_china": [
+        "north_china",
+        "华北",
+        "华北区",
+        "华北大区"
+      ],
+      "south_china": [
+        "south_china",
+        "华南",
+        "华南区",
+        "华南大区"
+      ],
+      "west_china": [
+        "west_china",
+        "华西",
+        "华西区",
+        "华西大区",
+        "西部"
+      ]
+    },
+    "dws_risk_vintage_monthly.mob": {
+      "1": [
+        "1",
+        "第 1 月"
+      ],
+      "2": [
+        "2",
+        "第 2 月"
+      ],
+      "3": [
+        "3",
+        "第 3 月"
+      ],
+      "4": [
+        "4",
+        "第 4 月"
+      ],
+      "5": [
+        "5",
+        "第 5 月"
+      ],
+      "6": [
+        "6",
+        "第 6 月"
+      ],
+      "7": [
+        "7",
+        "第 7 月"
+      ],
+      "8": [
+        "8",
+        "第 8 月"
+      ],
+      "9": [
+        "9",
+        "第 9 月"
+      ],
+      "10": [
+        "10",
+        "第 10 月"
+      ],
+      "11": [
+        "11",
+        "第 11 月"
+      ],
+      "12": [
+        "12",
+        "第 12 月"
+      ]
+    },
+    "dws_risk_vintage_monthly.product_type": {
+      "cash_loan": [
+        "cash_loan",
+        "现金贷"
+      ],
+      "installment": [
+        "installment",
+        "消费分期",
+        "分期"
+      ],
+      "credit_line": [
+        "credit_line",
+        "循环额度"
+      ],
+      "smb_loan": [
+        "smb_loan",
+        "小微周转贷"
+      ]
+    },
+    "dws_risk_vintage_monthly.risk_grade": {
+      "A": [
+        "A"
+      ],
+      "B": [
+        "B"
+      ],
+      "C": [
+        "C"
+      ],
+      "D": [
+        "D"
+      ]
+    }
+  }
+}

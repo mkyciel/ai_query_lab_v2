@@ -560,7 +560,7 @@ async function mount(payload) {
   vm.runInContext(js, sandbox);
   await document.handlers.DOMContentLoaded();
   return {
-    get, tabs, bound,
+    get, tabs, bound, buttons,
     select(version) {
       get('eval-version-select').value = version;
       get('eval-version-select').handlers.change();
@@ -613,12 +613,13 @@ const versioned = {
   'v1.0': {has_test_eval: false, dev_eval: archive},
   'v2.0': {has_test_eval: true, dev_eval: {
     rounds: [{round_id: 'v2 首版', report_file: 'reports/dev_first.json'}],
+    benchmark: {questions: [{id: 'DEV-1'}]},
     reports: {dev_first: {overall_accuracy: 1, records: [{id: 'DEV-1', question: '开发集示例',
       answer_text: '本轮作答', passed: true, trace: [{layer: 'L4_guardrails', llm_calls: []}]}]}},
     questions: [{id: 'DEV-1', category: 'C1_standard_metric', expected_value: 15,
       gold_values_all: {申请数: 15, 通过数: 12}}],
   }, test_eval: {runs, blind_mode: true, note: privateText},
-    attribution_eval: {probes: [probe], run_labels: Object.keys(probe.runs)}},
+    attribution_eval: {probes: [probe], probe_label: '动态样例', run_labels: Object.keys(probe.runs)}},
 };
 
 (async () => {
@@ -643,6 +644,8 @@ const versioned = {
   assert.equal(ui.get('eval-version-select').value, 'v1.0');
   ui = await mount({versions: versioned, default_version: 'v2.0'});
   assert.equal(ui.get('eval-version-select').value, 'v2.0');
+  assert.equal(ui.buttons[0].textContent, '开发集评测（1 题）');
+  assert.equal(ui.buttons[1].textContent, '归因探针评测（动态样例）');
   assert.equal(ui.get('question-count').textContent, '展示 1 / 1 题');
   assert.match(ui.get('eval-content').innerHTML, /v2 首版/);
   assert.match(ui.get('eval-content').innerHTML, /100.0%/);
@@ -653,6 +656,7 @@ const versioned = {
   assert.match(detail, /<dt>标准答案<\/dt>[\s\S]*<dt>通过数<\/dt><dd>12<\/dd>/);
   ui.show('probes');
   const probeContent = ui.get('probe-content');
+  assert.match(probeContent.innerHTML, /<h3>归因探针评测（动态样例）<\/h3>/);
   assert.equal(probeContent.hidden, false);
   assert.equal(ui.get('eval-content').hidden, true);
   assert.equal(ui.get('blind-content').hidden, true);

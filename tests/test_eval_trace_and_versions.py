@@ -513,7 +513,7 @@ class EvalVersionTests(unittest.TestCase):
             return io.BytesIO(json.dumps(body).encode())
 
         plugins = PluginConfig(guardrails=True, agent_orchestrator=True)
-        with patch.object(evaluator, "V2_DEV_BENCHMARK_PATH", dev_path), \
+        with patch("eval_isolation.EVAL_DIR", self.root), \
                 patch.object(evaluator, "load_config", return_value=config), \
                 patch.object(evaluator, "read_api_key_env", return_value="synthetic-key"), \
                 patch.object(llm_audit, "load_config", return_value=config), \
@@ -545,7 +545,7 @@ class EvalVersionTests(unittest.TestCase):
         self.assertNotIn(question, output)
         self.assertNotIn("首逾率是多少？", output)
         self.assertNotIn(sql, output)
-        self.assertNotIn("trace", blind["records"][0])
+        self.assertEqual(blind["records"], [])
 
     def test_overview_classifies_runs_reconstructs_questions_and_projects_blind_metrics(self):
         def overview():

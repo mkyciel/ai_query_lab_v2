@@ -17,6 +17,7 @@ from openpyxl import load_workbook
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
+import eval_isolation
 import llm_audit
 import run_ablation_eval as evaluator
 from baseline_text2sql import (
@@ -626,7 +627,7 @@ class TestEvaluationScoring(unittest.TestCase):
         self.assertTrue(self.score("SELECT 0.4, 0.2", gold_values_all=[0.3, 0.42], tolerance=0.11)["passed"])
         self.assertEqual(
             self.score("SELECT 8, 0.413", gold_values_all=[8, 0.413], required_sql_patterns=["WHERE"])["failure_reason"],
-            "logic_incomplete: missing_filter(WHERE)",
+            "logic_incomplete: 缺少筛选条件（WHERE）",
         )
 
     def test_hybrid_scores_grouped_and_multiple_values_with_policy_context(self):
@@ -701,7 +702,8 @@ class TestAblationCli(unittest.TestCase):
         report.write_text(json.dumps({"records": [dict(q, passed=True) for q in questions]}), encoding="utf-8")
         excel = self.path / "report.xlsx"
         with patch.object(sys, "argv", ["export_phase0_excel", "--benchmark", str(self.benchmark),
-                                        "--report", str(report), "--out", str(excel)]), redirect_stdout(io.StringIO()):
+                                        "--report", str(report), "--out", str(excel)]), \
+                patch.object(eval_isolation, "BENCHMARK_PATH", self.benchmark), redirect_stdout(io.StringIO()):
             export_phase0_excel.main()
         workbook = load_workbook(excel)
         self.addCleanup(workbook.close)
@@ -714,6 +716,7 @@ class TestAblationCli(unittest.TestCase):
 
     def test_single_run_keeps_the_development_report_shape(self):
         with patch.object(evaluator, "BENCHMARK_PATH", self.benchmark), \
+                patch.object(eval_isolation, "BENCHMARK_PATH", self.benchmark), \
                 patch.object(evaluator, "run_query", return_value=self.fake_result(1)) as engine, \
                 redirect_stdout(io.StringIO()):
             report = evaluator.run_ablation(PluginConfig(), limit=1)
@@ -765,8 +768,8 @@ class TestAblationCli(unittest.TestCase):
             (report["clarification_precision"], report["clarification_recall"], report["clarification_f1"]),
             (0.3333, 0.5, 0.4),
         )
-        self.assertTrue(report["records"][3]["passed"])
-        self.assertEqual(report["records"][4]["failure_reason"], "blindly_answered_without_clarification")
+        self.assertEqual(report["records"], [])
+        self.assertEqual(report["execution_symptom_attribution"]["blindly_answered_without_clarification"], 1)
 
     def test_report_has_defined_rates_for_empty_answer_and_primary_subsets(self):
         benchmark = {"categories": ["H_analysis_probe", "E2_should_not_clarify"], "version": 2, "as_of": "2027-01-15"}
@@ -798,8 +801,9 @@ class TestAblationCli(unittest.TestCase):
         self.assertEqual([report[key] for key in (
             "pass_rate_mean", "pass_rate_min", "pass_rate_max", "pass_rate_std", "consistent_pass_count",
         )], [0.6667, 0.5, 1.0, 0.2357, 1])
-        self.assertEqual(len(report["runs"][0]["records"]), 2)
+        self.assertTrue(all(run["records"] == [] for run in report["runs"]))
         workbook = load_workbook(excel)
+        self.assertEqual(workbook.sheetnames, ["评测汇总"])
         cells = str([[list(row) for row in sheet.values] for sheet in workbook.worksheets])
         workbook.close()
         for item in self.questions:

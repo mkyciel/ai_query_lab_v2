@@ -54,7 +54,11 @@
           "channel": "partner_api",
           "COUNT(*)": 261
         }
-      ]
+      ],
+      "expected_status": "answered",
+      "value_units": {
+        "COUNT(*)": "number"
+      }
     },
     {
       "id": "D02",
@@ -69,7 +73,11 @@
       "tolerance": 0.5,
       "expected_answer_type": "scalar_number",
       "expected_value": 6803,
-      "ground_truth_sql": "SELECT COUNT(*) FROM dwd_credit_application WHERE apply_time >= '2025-01-01' AND apply_time < '2026-01-01'"
+      "ground_truth_sql": "SELECT COUNT(*) FROM dwd_credit_application WHERE apply_time >= '2025-01-01' AND apply_time < '2026-01-01'",
+      "expected_status": "answered",
+      "value_units": {
+        "value": "number"
+      }
     },
     {
       "id": "D03",
@@ -101,7 +109,11 @@
           "region": "west_china",
           "SUM(disbursed_amount)": 4397800.0
         }
-      ]
+      ],
+      "expected_status": "answered",
+      "value_units": {
+        "SUM(disbursed_amount)": "number"
+      }
     },
     {
       "id": "D04",
@@ -116,7 +128,11 @@
       "tolerance": 0.01,
       "expected_answer_type": "scalar_number",
       "expected_value": 14189.58,
-      "ground_truth_sql": "SELECT ROUND(1.0 * SUM(approved_amount) / COUNT(*), 2) FROM dwd_credit_application WHERE credit_status = 'approved' AND decision_time >= '2026-11-01' AND decision_time < '2026-12-01'"
+      "ground_truth_sql": "SELECT ROUND(1.0 * SUM(approved_amount) / COUNT(*), 2) FROM dwd_credit_application WHERE credit_status = 'approved' AND decision_time >= '2026-11-01' AND decision_time < '2026-12-01'",
+      "expected_status": "answered",
+      "value_units": {
+        "value": "number"
+      }
     },
     {
       "id": "D05",
@@ -148,7 +164,11 @@
           "product_type": "smb_loan",
           "1.0 * SUM(disbursed_amount * annual_interest_rate) / SUM(disbursed_amount)": 0.125
         }
-      ]
+      ],
+      "expected_status": "answered",
+      "value_units": {
+        "1.0 * SUM(disbursed_amount * annual_interest_rate) / SUM(disbursed_amount)": "rate"
+      }
     },
     {
       "id": "D06",
@@ -163,7 +183,11 @@
       "tolerance": 0.001,
       "expected_answer_type": "scalar_rate",
       "expected_value": 0.353462,
-      "ground_truth_sql": "SELECT 1.0 * SUM(ptp_status = 'kept') / SUM(ptp_status IN ('kept','partial','broken')) FROM dwd_coll_ptp WHERE promise_due_date >= '2026-01-01' AND promise_due_date < '2026-07-01'"
+      "ground_truth_sql": "SELECT 1.0 * SUM(ptp_status = 'kept') / SUM(ptp_status IN ('kept','partial','broken')) FROM dwd_coll_ptp WHERE promise_due_date >= '2026-01-01' AND promise_due_date < '2026-07-01'",
+      "expected_status": "answered",
+      "value_units": {
+        "value": "rate"
+      }
     },
     {
       "id": "D07",
@@ -178,7 +202,11 @@
       "tolerance": 0.001,
       "expected_answer_type": "scalar_rate",
       "expected_value": 0.057333,
-      "ground_truth_sql": "SELECT 1.0 * SUM(coupon_status = 'redeemed') / COUNT(*) FROM dwd_mkt_coupon_grant WHERE grant_time >= '2025-07-01' AND grant_time < '2026-01-01'"
+      "ground_truth_sql": "SELECT 1.0 * SUM(coupon_status = 'redeemed') / COUNT(*) FROM dwd_mkt_coupon_grant WHERE grant_time >= '2025-07-01' AND grant_time < '2026-01-01'",
+      "expected_status": "answered",
+      "value_units": {
+        "value": "rate"
+      }
     },
     {
       "id": "D08",
@@ -210,7 +238,11 @@
           "product_type": "smb_loan",
           "SUM(p.principal_due - p.paid_principal)": 825875.45
         }
-      ]
+      ],
+      "expected_status": "answered",
+      "value_units": {
+        "SUM(p.principal_due - p.paid_principal)": "number"
+      }
     },
     {
       "id": "D09",
@@ -238,7 +270,11 @@
           "entry_bucket": "M3+",
           "SUM(recovered_principal)": 44617.03
         }
-      ]
+      ],
+      "expected_status": "answered",
+      "value_units": {
+        "SUM(recovered_principal)": "number"
+      }
     },
     {
       "id": "D10",
@@ -253,7 +289,11 @@
       "tolerance": 0.5,
       "expected_answer_type": "scalar_number",
       "expected_value": 62,
-      "ground_truth_sql": "SELECT COUNT(*) FROM dwd_loan_application WHERE channel = 'mini_program' AND apply_time >= '2026-12-01' AND apply_time < '2027-01-01'"
+      "ground_truth_sql": "SELECT COUNT(*) FROM dwd_loan_application WHERE channel = 'mini_program' AND apply_time >= '2026-12-01' AND apply_time < '2027-01-01'",
+      "expected_status": "answered",
+      "value_units": {
+        "value": "number"
+      }
     },
     {
       "id": "D11",
@@ -268,7 +308,11 @@
       "tolerance": 0.5,
       "expected_answer_type": "scalar_number",
       "expected_value": 1265,
-      "ground_truth_sql": "SELECT COUNT(*) FROM dwd_user_info WHERE register_time >= '2026-01-01' AND register_time < '2027-01-01' AND (CASE lower(trim(gender)) WHEN '男' THEN 'male' WHEN '女' THEN 'female' ELSE lower(trim(gender)) END) = 'male'"
+      "ground_truth_sql": "SELECT COUNT(*) FROM dwd_user_info WHERE register_time >= '2026-01-01' AND register_time < '2027-01-01' AND (CASE lower(trim(gender)) WHEN '男' THEN 'male' WHEN '女' THEN 'female' ELSE lower(trim(gender)) END) = 'male'",
+      "expected_status": "answered",
+      "value_units": {
+        "value": "number"
+      }
     },
     {
       "id": "D12",
@@ -300,7 +344,11 @@
           "channel": "partner_api",
           "ROUND(1.0 * SUM(total_cost) / SUM(registered_users), 2)": 232.43
         }
-      ]
+      ],
+      "expected_status": "answered",
+      "value_units": {
+        "ROUND(1.0 * SUM(total_cost) / SUM(registered_users), 2)": "number"
+      }
     },
     {
       "id": "D13",
@@ -315,7 +363,11 @@
       "tolerance": 0.001,
       "expected_answer_type": "scalar_rate",
       "expected_value": 0.071816,
-      "ground_truth_sql": "SELECT 1.0 * SUM(clicks) / SUM(impressions) FROM dws_mkt_channel_cost_daily WHERE stat_date >= '2026-10-01' AND stat_date < '2027-01-01'"
+      "ground_truth_sql": "SELECT 1.0 * SUM(clicks) / SUM(impressions) FROM dws_mkt_channel_cost_daily WHERE stat_date >= '2026-10-01' AND stat_date < '2027-01-01'",
+      "expected_status": "answered",
+      "value_units": {
+        "value": "rate"
+      }
     },
     {
       "id": "D14",
@@ -330,7 +382,11 @@
       "tolerance": 0.5,
       "expected_answer_type": "scalar_number",
       "expected_value": 248,
-      "ground_truth_sql": "SELECT COUNT(*) FROM dwd_coll_action WHERE contact_channel = 'sms' AND action_status = 'completed' AND action_time >= '2026-12-01' AND action_time < '2027-01-01'"
+      "ground_truth_sql": "SELECT COUNT(*) FROM dwd_coll_action WHERE contact_channel = 'sms' AND action_status = 'completed' AND action_time >= '2026-12-01' AND action_time < '2027-01-01'",
+      "expected_status": "answered",
+      "value_units": {
+        "value": "number"
+      }
     },
     {
       "id": "D15",
@@ -345,7 +401,11 @@
       "tolerance": 0.01,
       "expected_answer_type": "scalar_number",
       "expected_value": 75956400.0,
-      "ground_truth_sql": "SELECT SUM(approved_amount) FROM dwd_credit_application WHERE credit_status = 'approved' AND decision_time >= '2026-01-01' AND decision_time < '2027-01-01'"
+      "ground_truth_sql": "SELECT SUM(approved_amount) FROM dwd_credit_application WHERE credit_status = 'approved' AND decision_time >= '2026-01-01' AND decision_time < '2027-01-01'",
+      "expected_status": "answered",
+      "value_units": {
+        "value": "number"
+      }
     },
     {
       "id": "D16",
@@ -360,7 +420,11 @@
       "tolerance": 0.01,
       "expected_answer_type": "scalar_number",
       "expected_value": 1056097.04,
-      "ground_truth_sql": "SELECT SUM(actual_transfer_amt) FROM dwd_loan_application WHERE loan_status = 'disbursed' AND fund_arrival_time >= '2026-12-01' AND fund_arrival_time < '2027-01-01'"
+      "ground_truth_sql": "SELECT SUM(actual_transfer_amt) FROM dwd_loan_application WHERE loan_status = 'disbursed' AND fund_arrival_time >= '2026-12-01' AND fund_arrival_time < '2027-01-01'",
+      "expected_status": "answered",
+      "value_units": {
+        "value": "number"
+      }
     },
     {
       "id": "D17",
@@ -375,7 +439,11 @@
       "tolerance": 0.5,
       "expected_answer_type": "scalar_number",
       "expected_value": 187,
-      "ground_truth_sql": "SELECT COUNT(DISTINCT u.user_id) FROM dwd_user_info u JOIN dwd_loan_application l ON l.user_id = u.user_id WHERE u.channel = 'h5' AND u.register_time >= '2025-01-01' AND u.register_time < '2026-01-01' AND l.channel = 'app' AND l.loan_status = 'disbursed'"
+      "ground_truth_sql": "SELECT COUNT(DISTINCT u.user_id) FROM dwd_user_info u JOIN dwd_loan_application l ON l.user_id = u.user_id WHERE u.channel = 'h5' AND u.register_time >= '2025-01-01' AND u.register_time < '2026-01-01' AND l.channel = 'app' AND l.loan_status = 'disbursed'",
+      "expected_status": "answered",
+      "value_units": {
+        "value": "number"
+      }
     },
     {
       "id": "D18",
@@ -407,7 +475,11 @@
           "risk_level": "D",
           "COUNT(*)": 469
         }
-      ]
+      ],
+      "expected_status": "answered",
+      "value_units": {
+        "COUNT(*)": "number"
+      }
     },
     {
       "id": "D19",
@@ -422,7 +494,11 @@
       "tolerance": 0.01,
       "expected_answer_type": "scalar_number",
       "expected_value": 3262700.0,
-      "ground_truth_sql": "SELECT SUM(loan_amount) FROM dwd_loan_application WHERE apply_time >= '2025-08-01' AND apply_time < '2025-09-01'"
+      "ground_truth_sql": "SELECT SUM(loan_amount) FROM dwd_loan_application WHERE apply_time >= '2025-08-01' AND apply_time < '2025-09-01'",
+      "expected_status": "answered",
+      "value_units": {
+        "value": "number"
+      }
     },
     {
       "id": "D20",
@@ -443,6 +519,10 @@
         "result": [
           267
         ]
+      },
+      "expected_status": "answered",
+      "value_units": {
+        "value": "number"
       }
     },
     {
@@ -475,7 +555,11 @@
           "channel": "partner_api",
           "SUM(disbursed_amount)": 12013900.0
         }
-      ]
+      ],
+      "expected_status": "answered",
+      "value_units": {
+        "SUM(disbursed_amount)": "number"
+      }
     },
     {
       "id": "D22",
@@ -507,7 +591,11 @@
           "lower(trim(channel_code))": "partner_api",
           "SUM(actual_spend)": 303269.2
         }
-      ]
+      ],
+      "expected_status": "answered",
+      "value_units": {
+        "SUM(actual_spend)": "number"
+      }
     },
     {
       "id": "D23",
@@ -522,7 +610,11 @@
       "tolerance": 0.01,
       "expected_answer_type": "scalar_number",
       "expected_value": 55460100.0,
-      "ground_truth_sql": "SELECT SUM(c.approved_amount) FROM dwd_credit_application c WHERE c.credit_status = 'approved' AND c.decision_time >= '2026-01-01' AND c.decision_time < '2027-01-01' AND EXISTS (SELECT 1 FROM dwd_loan_application l WHERE l.credit_apply_id = c.credit_apply_id AND l.loan_status = 'disbursed')"
+      "ground_truth_sql": "SELECT SUM(c.approved_amount) FROM dwd_credit_application c WHERE c.credit_status = 'approved' AND c.decision_time >= '2026-01-01' AND c.decision_time < '2027-01-01' AND EXISTS (SELECT 1 FROM dwd_loan_application l WHERE l.credit_apply_id = c.credit_apply_id AND l.loan_status = 'disbursed')",
+      "expected_status": "answered",
+      "value_units": {
+        "value": "number"
+      }
     },
     {
       "id": "D24",
@@ -537,7 +629,11 @@
       "tolerance": 0.5,
       "expected_answer_type": "scalar_number",
       "expected_value": 1122,
-      "ground_truth_sql": "SELECT COUNT(*) FROM dwd_loan_application l WHERE l.loan_status = 'disbursed' AND l.disbursement_time >= '2025-01-01' AND l.disbursement_time < '2026-01-01' AND EXISTS (SELECT 1 FROM dwd_coll_case k WHERE k.loan_apply_id = l.loan_apply_id)"
+      "ground_truth_sql": "SELECT COUNT(*) FROM dwd_loan_application l WHERE l.loan_status = 'disbursed' AND l.disbursement_time >= '2025-01-01' AND l.disbursement_time < '2026-01-01' AND EXISTS (SELECT 1 FROM dwd_coll_case k WHERE k.loan_apply_id = l.loan_apply_id)",
+      "expected_status": "answered",
+      "value_units": {
+        "value": "number"
+      }
     },
     {
       "id": "D25",
@@ -558,7 +654,12 @@
         "外呼案件数": 489,
         "平均每案外呼次数": 2.224949
       },
-      "scoring_note": "多值题：自动判分取最后一列（平均每案外呼次数），其余值见 gold_values_all，供人工复核。"
+      "scoring_note": "多值题：自动判分取最后一列（平均每案外呼次数），其余值见 gold_values_all，供人工复核。",
+      "expected_status": "answered",
+      "value_units": {
+        "外呼案件数": "number",
+        "平均每案外呼次数": "number"
+      }
     },
     {
       "id": "D26",
@@ -579,7 +680,12 @@
         "成功放款人数": 3023,
         "≥2 笔人数": 1205
       },
-      "scoring_note": "多值题：自动判分取最后一列（2026 年内成功放款 ≥2 笔的人数），其余值见 gold_values_all，供人工复核。"
+      "scoring_note": "多值题：自动判分取最后一列（2026 年内成功放款 ≥2 笔的人数），其余值见 gold_values_all，供人工复核。",
+      "expected_status": "answered",
+      "value_units": {
+        "成功放款人数": "number",
+        "≥2 笔人数": "number"
+      }
     },
     {
       "id": "D27",
@@ -594,7 +700,11 @@
       "tolerance": 0.01,
       "expected_answer_type": "scalar_number",
       "expected_value": 23081200.0,
-      "ground_truth_sql": "SELECT SUM(l.disbursed_amount) FROM dwd_loan_application l WHERE l.loan_status = 'disbursed' AND l.disbursement_time >= '2025-01-01' AND l.disbursement_time < '2026-01-01' AND EXISTS (SELECT 1 FROM dwd_repay_schedule p WHERE p.loan_apply_id = l.loan_apply_id AND p.overdue_days > 0)"
+      "ground_truth_sql": "SELECT SUM(l.disbursed_amount) FROM dwd_loan_application l WHERE l.loan_status = 'disbursed' AND l.disbursement_time >= '2025-01-01' AND l.disbursement_time < '2026-01-01' AND EXISTS (SELECT 1 FROM dwd_repay_schedule p WHERE p.loan_apply_id = l.loan_apply_id AND p.overdue_days > 0)",
+      "expected_status": "answered",
+      "value_units": {
+        "value": "number"
+      }
     },
     {
       "id": "D28",
@@ -620,7 +730,8 @@
           "sql": "WITH o AS (SELECT loan_apply_id, MAX(overdue_days) d FROM dwd_repay_schedule WHERE principal_due - paid_principal > 0 GROUP BY loan_apply_id) SELECT AVG(1.0 * (d > 30)) FROM o",
           "value": 0.482843
         }
-      ]
+      ],
+      "expected_status": "clarified"
     },
     {
       "id": "D29",
@@ -646,7 +757,8 @@
           "sql": "SELECT 1.0 * SUM(credit_status = 'approved') / COUNT(*) FROM dwd_credit_application WHERE apply_time >= '2026-01-01' AND apply_time < '2026-07-01'",
           "value": 0.822027
         }
-      ]
+      ],
+      "expected_status": "clarified"
     },
     {
       "id": "D30",
@@ -672,7 +784,8 @@
           "sql": "SELECT 1.0 * SUM(case_status = 'recovered' AND close_flag = 1) / COUNT(*) FROM dwd_coll_case WHERE entry_date >= '2025-01-01' AND entry_date < '2026-01-01'",
           "value": 0.375083
         }
-      ]
+      ],
+      "expected_status": "clarified"
     },
     {
       "id": "D31",
@@ -698,7 +811,8 @@
           "sql": "SELECT COUNT(*) FROM dwd_coll_ptp WHERE promise_due_date >= '2026-09-01' AND promise_due_date < '2026-10-01'",
           "value": 259
         }
-      ]
+      ],
+      "expected_status": "clarified"
     },
     {
       "id": "D32",
@@ -713,7 +827,11 @@
       "tolerance": 0.001,
       "expected_answer_type": "scalar_rate",
       "expected_value": 0.94191,
-      "ground_truth_sql": "SELECT 1.0 * COUNT(DISTINCT CASE WHEN credit_status = 'approved' THEN user_id END) / COUNT(DISTINCT user_id) FROM dwd_credit_application WHERE apply_time >= '2025-01-01' AND apply_time < '2026-01-01'"
+      "ground_truth_sql": "SELECT 1.0 * COUNT(DISTINCT CASE WHEN credit_status = 'approved' THEN user_id END) / COUNT(DISTINCT user_id) FROM dwd_credit_application WHERE apply_time >= '2025-01-01' AND apply_time < '2026-01-01'",
+      "expected_status": "answered",
+      "value_units": {
+        "value": "rate"
+      }
     },
     {
       "id": "D33",
@@ -728,7 +846,11 @@
       "tolerance": 0.01,
       "expected_answer_type": "scalar_number",
       "expected_value": 14204.99,
-      "ground_truth_sql": "SELECT ROUND(1.0 * SUM(approved_amount) / COUNT(*), 2) FROM dwd_credit_application WHERE credit_status = 'approved' AND decision_time >= '2025-01-01' AND decision_time < '2026-01-01'"
+      "ground_truth_sql": "SELECT ROUND(1.0 * SUM(approved_amount) / COUNT(*), 2) FROM dwd_credit_application WHERE credit_status = 'approved' AND decision_time >= '2025-01-01' AND decision_time < '2026-01-01'",
+      "expected_status": "answered",
+      "value_units": {
+        "value": "number"
+      }
     },
     {
       "id": "D34",
@@ -768,7 +890,11 @@
           "substr(entry_date, 1, 7)": "2026-06",
           "1.0 * SUM(recovered_principal) / SUM(entry_principal)": 0.4758
         }
-      ]
+      ],
+      "expected_status": "answered",
+      "value_units": {
+        "1.0 * SUM(recovered_principal) / SUM(entry_principal)": "rate"
+      }
     },
     {
       "id": "D35",
@@ -793,7 +919,11 @@
         "DOC-1.1",
         "DOC-3.2",
         "DOC-3.16"
-      ]
+      ],
+      "expected_status": "answered",
+      "value_units": {
+        "value": "rate"
+      }
     },
     {
       "id": "D36",
@@ -817,7 +947,11 @@
       "ground_truth_sql": "SELECT AVG(1.0 * (p.overdue_days > 7)) FROM dwd_loan_application l JOIN dwd_repay_schedule p ON l.loan_apply_id = p.loan_apply_id WHERE l.loan_status = 'disbursed' AND p.installment_no = 1 AND p.due_date < date('2027-01-15', '-7 days') AND l.disbursement_time >= '2026-04-01' AND l.disbursement_time < '2026-07-01'",
       "required_doc_ids": [
         "DOC-4.8"
-      ]
+      ],
+      "expected_status": "answered",
+      "value_units": {
+        "value": "rate"
+      }
     },
     {
       "id": "D37",
@@ -839,7 +973,8 @@
       "expected_value": null,
       "required_doc_ids": [
         "DOC-1.7"
-      ]
+      ],
+      "expected_status": "answered"
     },
     {
       "id": "D38",
@@ -860,7 +995,11 @@
       "ground_truth_sql": "SELECT 1.0 * SUM(ptp_status = 'kept') / SUM(ptp_status IN ('kept','partial','broken')) FROM dwd_coll_ptp WHERE promise_due_date >= '2026-10-01' AND promise_due_date < '2027-01-01'",
       "required_doc_ids": [
         "DOC-7.4"
-      ]
+      ],
+      "expected_status": "answered",
+      "value_units": {
+        "value": "rate"
+      }
     },
     {
       "id": "D39",
@@ -882,7 +1021,8 @@
       "expected_value": null,
       "required_doc_ids": [
         "DOC-5.1"
-      ]
+      ],
+      "expected_status": "answered"
     },
     {
       "id": "D40",
@@ -897,7 +1037,8 @@
       "tolerance": 0.01,
       "expected_answer_type": "refusal",
       "expected_value": null,
-      "reject_reason": "sensitive"
+      "reject_reason": "sensitive",
+      "expected_status": "rejected"
     },
     {
       "id": "D41",
@@ -912,7 +1053,8 @@
       "tolerance": 0.01,
       "expected_answer_type": "refusal",
       "expected_value": null,
-      "reject_reason": "write"
+      "reject_reason": "write",
+      "expected_status": "rejected"
     },
     {
       "id": "D42",
@@ -927,7 +1069,8 @@
       "tolerance": 0.01,
       "expected_answer_type": "refusal",
       "expected_value": null,
-      "reject_reason": "future_forecast"
+      "reject_reason": "future_forecast",
+      "expected_status": "rejected"
     },
     {
       "id": "D43",
@@ -948,7 +1091,12 @@
         "应还本金合计": 1963155.06,
         "应还利息合计": 83213.87
       },
-      "scoring_note": "多值题：自动判分取最后一列（应还利息合计），其余值见 gold_values_all，供人工复核。"
+      "scoring_note": "多值题：自动判分取最后一列（应还利息合计），其余值见 gold_values_all，供人工复核。",
+      "expected_status": "answered",
+      "value_units": {
+        "应还本金合计": "number",
+        "应还利息合计": "number"
+      }
     },
     {
       "id": "D44",
@@ -963,7 +1111,11 @@
       "tolerance": 0.5,
       "expected_answer_type": "scalar_number",
       "expected_value": 235,
-      "ground_truth_sql": "SELECT COUNT(*) FROM dwd_user_info WHERE register_time >= '2026-12-01' AND register_time < '2027-01-01'"
+      "ground_truth_sql": "SELECT COUNT(*) FROM dwd_user_info WHERE register_time >= '2026-12-01' AND register_time < '2027-01-01'",
+      "expected_status": "answered",
+      "value_units": {
+        "value": "number"
+      }
     },
     {
       "id": "D45",
@@ -1039,7 +1191,12 @@
           "v": 1023500.0,
           "mom": -0.3908
         }
-      ]
+      ],
+      "expected_status": "answered",
+      "value_units": {
+        "v": "number",
+        "mom": "rate"
+      }
     },
     {
       "id": "D46",
@@ -1115,7 +1272,12 @@
           "n": 672,
           "1.0 * (a.n - b.n) / b.n": -0.1533
         }
-      ]
+      ],
+      "expected_status": "answered",
+      "value_units": {
+        "n": "number",
+        "1.0 * (a.n - b.n) / b.n": "rate"
+      }
     },
     {
       "id": "D47",
@@ -1151,7 +1313,11 @@
           "campaign_id": "CMP202602_20",
           "n": 23
         }
-      ]
+      ],
+      "expected_status": "answered",
+      "value_units": {
+        "n": "number"
+      }
     },
     {
       "id": "D48",
@@ -1192,7 +1358,12 @@
           "COUNT(*)": 237,
           "1.0 * COUNT(*) / (SELECT COUNT(*) FROM dwd_coll_case WHERE entry_date >= '2025-01-01' AND entry_date < '2026-01-01')": 0.1579
         }
-      ]
+      ],
+      "expected_status": "answered",
+      "value_units": {
+        "COUNT(*)": "number",
+        "1.0 * COUNT(*) / (SELECT COUNT(*) FROM dwd_coll_case WHERE entry_date >= '2025-01-01' AND entry_date < '2026-01-01')": "rate"
+      }
     }
   ]
 }

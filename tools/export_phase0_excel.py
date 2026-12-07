@@ -11,6 +11,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from eval_isolation import export_blind_summary_excel, is_blind_benchmark
 from llm_audit import L0
 from project_paths import BENCHMARK_PATH, EVAL_RUNS_DIR
 
@@ -56,8 +57,28 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=OUT_PATH)
     args = parser.parse_args()
 
-    bench = json.loads(args.benchmark.read_text(encoding="utf-8"))
-    report = json.loads(args.report.read_text(encoding="utf-8"))
+    blind = is_blind_benchmark(args.benchmark)
+    if args.report.resolve() == args.benchmark.resolve():
+        parser.error("报告与题集必须使用不同文件")
+    if args.out.resolve() in (args.benchmark.resolve(), args.report.resolve()):
+        parser.error("Excel 输出不得覆盖题集或报告")
+    try:
+        report = json.loads(args.report.read_text(encoding="utf-8"))
+        if not isinstance(report, dict):
+            raise ValueError("JSON 报告应为对象")
+    except (OSError, ValueError):
+        parser.error("无法读取评测报告，请检查文件及 JSON 格式。")
+    blind = is_blind_benchmark(args.benchmark, report=report) or blind
+    if not blind:
+        bench = json.loads(args.benchmark.read_text(encoding="utf-8"))
+        blind = is_blind_benchmark(benchmark=bench)
+    if blind:
+        try:
+            export_blind_summary_excel(report, args.out)
+        except (OSError, ValueError):
+            parser.error("盲测汇总导出失败，请检查报告格式和输出路径。")
+        print("已导出盲测 Excel 汇总")
+        return
     qmap = {q["id"]: q for q in bench["questions"]}
 
     ablation = report.get("mode") == "pipeline_ablation"
@@ -99,7 +120,7 @@ def main() -> None:
     ws2.append(headers2)
     for rec in report["records"]:
         q = qmap.get(rec["id"], {})
-        passed_label = "PASS" if rec["passed"] else "FAIL"
+        passed_label = "通过" if rec["passed"] else "未通过"
         raw_preview = rec.get("raw_response_preview") or ""
         if not raw_preview:
             for step in rec.get("trace", []):
