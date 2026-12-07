@@ -87,9 +87,23 @@ def _read_eval_report(path: Path, *, directory: Path | None = None) -> dict | No
     return report if isinstance(report, dict) else None
 
 
-def _blind_run(report: dict) -> dict:
-    run = {key: report[key] for key in ("round_id", "run_id", "run", "date", "as_of", "benchmark_version")
-           if type(report.get(key)) in (str, int)}
+_SAFE_BLIND_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:?\d{2})?)?$")
+_SAFE_BLIND_VERSION = re.compile(r"^[A-Za-z0-9._-]{1,32}$")
+
+
+def _blind_run(report: dict, *, round_id: str | None = None) -> dict:
+    run = {"round_id": round_id} if round_id is not None else {}
+    if type(report.get("run")) is int:
+        run["run"] = report["run"]
+    for key in ("date", "as_of"):
+        value = report.get(key)
+        if isinstance(value, str) and _SAFE_BLIND_DATE.fullmatch(value.strip()):
+            run[key] = value.strip()
+    version = report.get("benchmark_version")
+    if type(version) is int:
+        run["benchmark_version"] = version
+    elif isinstance(version, str) and _SAFE_BLIND_VERSION.fullmatch(version.strip()):
+        run["benchmark_version"] = version.strip()
     run.update(blind_summary(report))
     runs = report.get("runs")
     if isinstance(runs, dict):
@@ -264,8 +278,7 @@ def lab_eval_overview() -> dict:
             continue
         kind = _v2_report_kind(path, report)
         if kind == "test":
-            run = _blind_run(report)
-            run.setdefault("round_id", path.stem)
+            run = _blind_run(report, round_id=path.stem)
             run["report_file"] = f"eval/runs/{path.name}"
             test_runs.append(run)
         elif kind == "dev":

@@ -234,12 +234,16 @@ class TestBlindIsolation(unittest.TestCase):
         report_path = self.root / "test_legacy_report.json"
         row = {**self.q, "generated_sql": SENTINEL, "answer_text": SENTINEL, "raw_response_preview": SENTINEL}
         write_json(report_path, {"total": 1, "records": [row]})
-        command = [sys.executable, "tools/export_phase0_excel.py", "--report", str(report_path),
-                   "--out", str(self.excel)]
-        outcome = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
-        self.assertEqual(outcome.returncode, 0, outcome.stderr)
-        self.assertNotIn(SENTINEL, outcome.stdout + outcome.stderr)
-        self.assert_summary_excel()
+        symlink_path = self.root / "latest_synthetic.json"
+        symlink_path.symlink_to(report_path)
+        for target in (report_path, symlink_path):
+            with self.subTest(target=target.name):
+                command = [sys.executable, "tools/export_phase0_excel.py", "--report", str(target),
+                           "--out", str(self.excel)]
+                outcome = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+                self.assertEqual(outcome.returncode, 0, outcome.stderr)
+                self.assertNotIn(SENTINEL, outcome.stdout + outcome.stderr)
+                self.assert_summary_excel()
 
     def test_blind_exceptions_do_not_echo_input_or_write_reports(self):
         args = ["--benchmark", str(self.benchmark), "--out", str(self.report), "--excel", str(self.excel)]

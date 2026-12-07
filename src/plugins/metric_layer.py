@@ -200,22 +200,26 @@ def _mentions(text, term):
 
 
 def detect_current_only_metric(question: str, registry: dict | None = None) -> dict | None:
-    """仅依据目录中的指标名或别名，识别问句明确点名的期末指标。"""
+    """仅依据目录中的指标 ID、名称或别名，识别问句明确点名的期末指标。"""
     query = _retrieval_text(question)
     registry = load_registry() if registry is None else registry
     metrics = registry["metrics"]
     mentions = [(match.start(), match.end(), index)
                 for index, metric in enumerate(metrics)
-                for term in map(_retrieval_text, (metric["name"], *metric.get("aliases", ())))
+                for term in map(_retrieval_text, (metric.get("metric_id", ""), metric["name"], *metric.get("aliases", ())))
                 if term for match in re.finditer(_mention_pattern(term), query)]
-    # 完整指标名覆盖同一位置的短别名，独立出现的多个指标仍视为歧义。
-    matches = {index for start, end, index in mentions
+    # 完整指标名覆盖同一位置的短别名；对每个独立位置仅当无歧义指向单一指标时采纳。
+    maximal = [(start, end, index) for start, end, index in mentions
                if not any(left <= start and end <= right and (left, right) != (start, end)
-                          for left, right, _ in mentions)}
-    if len(matches) == 1:
-        metric = metrics[matches.pop()]
-        if metric.get("as_of_mode") == "current_only":
-            return metric
+                          for left, right, _ in mentions)]
+    by_span = {}
+    for start, end, index in maximal:
+        by_span.setdefault((start, end), set()).add(index)
+    for indices in by_span.values():
+        if len(indices) == 1:
+            metric = metrics[next(iter(indices))]
+            if metric.get("as_of_mode") == "current_only":
+                return metric
     return None
 
 

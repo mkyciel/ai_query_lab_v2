@@ -98,6 +98,9 @@ def inspect_query_result(question: str, generated_sql: str | None, rows: list[di
             cells = [row.get(column) for row in rows]
             if all(_is_null(cell) for cell in cells):
                 return f"占比列 {column} 全部为空，请检查分子与分母。"
+            if not any(_is_number(cell) or (_percent_text(cell) and _is_number(cell.strip().rstrip("%％")))
+                       for cell in cells):
+                return f"占比列 {column} 缺少可计算的数值或百分比，请检查计算逻辑。"
             if (analysis_spec.get("share_scope") == "full" and "top_n" not in calcs and len(rows) >= 2
                     and not _share_totals_match(cells)):
                 return f"全量拆分的占比列 {column} 合计应约为 100%，请检查分组范围与统一分母。"

@@ -85,8 +85,15 @@ def _has_blind_marker(data) -> bool:
 
 def is_blind_benchmark(benchmark_path=None, *, benchmark=None, report=None, report_path=None) -> bool:
     """开发集路径须命中白名单，任一来源的盲测标记均优先。"""
-    if report_path is not None and Path(report_path).name.lower().startswith(BLIND_NAME_PREFIXES):
-        return True
+    if report_path is not None:
+        rp = Path(report_path)
+        try:
+            resolved_rp = rp.resolve()
+        except (OSError, RuntimeError):
+            return True
+        if (rp.name.lower().startswith(BLIND_NAME_PREFIXES)
+                or resolved_rp.name.lower().startswith(BLIND_NAME_PREFIXES)):
+            return True
     if benchmark_path is not None:
         path = Path(benchmark_path)
         try:

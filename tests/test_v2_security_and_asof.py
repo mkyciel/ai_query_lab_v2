@@ -255,14 +255,15 @@ class TestUnifiedObservationDate(unittest.TestCase):
                 self.assertIsNone(response["generated_sql"])
 
     def test_current_only_detection_requires_an_unambiguous_catalog_term(self):
-        current = {"name": "期末库存", "aliases": ["期末余额", "余额"], "as_of_mode": "current_only"}
-        history = {"name": "历史库存", "aliases": ["余额"], "as_of_mode": "point_in_time"}
+        current = {"metric_id": "ending_inv", "name": "期末库存", "aliases": ["期末余额", "余额"], "as_of_mode": "current_only"}
+        history = {"metric_id": "hist_inv", "name": "历史库存", "aliases": ["余额"], "as_of_mode": "point_in_time"}
         registry = {"metrics": [current, history]}
         self.assertEqual(metric_layer.detect_current_only_metric("期末库存是多少？", registry), current)
         self.assertEqual(metric_layer.detect_current_only_metric("期末余额是多少？", registry), current)
+        self.assertEqual(metric_layer.detect_current_only_metric("查询 ending_inv", registry), current)
+        self.assertEqual(metric_layer.detect_current_only_metric("对比期末库存和历史库存", registry), current)
         self.assertIsNone(metric_layer.detect_current_only_metric("余额是多少？", registry))
         self.assertIsNone(metric_layer.detect_current_only_metric("库存是多少？", registry))
-        self.assertIsNone(metric_layer.detect_current_only_metric("对比期末库存和历史库存", registry))
 
     def test_default_date_only_appears_in_project_paths(self):
         paths = [*(ROOT / "src").rglob("*.py"), ROOT / "src" / "web" / "index.html",

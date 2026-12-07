@@ -147,6 +147,20 @@ class TestQualityRetry(unittest.TestCase):
         self.assertIn(result["quality_failure_reason"], retry["reason"])
         self.assertEqual(caller.call_count, 3)
 
+        # 重试未产出 SQL 时也必须标为 partial，不能误报 ok。
+        caller2 = Mock(side_effect=[model_reply(self._MOM_INTENT), model_reply({"sql": sql}), model_reply("无法修正")])
+        result2 = run_query(_MONTHLY_QUESTION, PluginConfig(metric_layer=True, ontology_obda=True, agent_orchestrator=True),
+                            model_caller=caller2)
+        self.assertEqual(result2["status"], "partial")
+        self.assertIn("环比列存在空值", result2["quality_failure_reason"])
+        # 占比列非数值字符串必须被检出。
+        from plugins.agent_orchestrator import inspect_query_result
+        issue = inspect_query_result("按渠道看放款量和占比", "SELECT channel, cnt, share FROM t",
+                                     [{"channel": "App", "cnt": 10, "share": "无法计算"}], None,
+                                     analysis_spec={"derived_calcs": ["share"], "requires_quantity": True, "share_scope": "full"})
+        self.assertIsNotNone(issue)
+        self.assertIn("缺少可计算的数值或百分比", issue)
+
     def test_scalar_change_rate_keeps_column_name_for_quality_checks(self):
         sql = "SELECT AVG(disbursed_amount) / 100 AS mom FROM dwd_loan_application"
         for ontology in (False, True):

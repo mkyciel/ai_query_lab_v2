@@ -192,10 +192,11 @@ def _retry_l0(response: dict, conn: sqlite3.Connection, violations: list[str], r
     elif retry["status"] == "blocked":
         response.update(status="blocked", answer_text="L5 反思生成的 SQL 触发安全拦截",
                         generated_sql=None, value=None, rows=None)
-    elif quality_issue:
-        message = f"反思后结果仍不完整。{quality_issue}"
+    elif quality_check:
+        issue = quality_issue or reason
+        message = f"反思后结果仍不完整。{issue}"
         response.update(status="partial" if response["status"] == "ok" else response["status"],
-                        quality_failure_reason=quality_issue, answer_text=message)
+                        quality_failure_reason=issue, answer_text=message)
 
 
 def _governed_answer(result: dict) -> str:

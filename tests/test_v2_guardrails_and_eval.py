@@ -373,7 +373,12 @@ class TestGuardrails(unittest.TestCase):
                 decision = resolve_with_guardrails(f"{period}的还款承诺有多少条？", self.config)
                 self.assertEqual(decision["guardrail_rule"], "time_role")
                 self.assertEqual(decision["clarification_details"]["condition"], period)
-        for question in ("上个月按日期统计的还款承诺有多少条", "上个月按渠道和日期统计的还款承诺有多少条"):
+        for question in (
+            "上个月按日期统计的还款承诺有多少条",
+            "上个月按渠道和日期统计的还款承诺有多少条",
+            "本月都按渠道和日期统计还款承诺有多少条",
+            "本月按指定日期统计还款承诺有多少条",
+        ):
             with self.subTest(question=question):
                 decision = resolve_with_guardrails(question, self.config)
                 self.assertEqual(decision["guardrail_rule"], "time_role")

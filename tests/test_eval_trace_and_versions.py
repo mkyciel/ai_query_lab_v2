@@ -574,7 +574,8 @@ class EvalVersionTests(unittest.TestCase):
         for filename, flags in (("test_sample.json", {}), ("v2_test_sample.json", {"benchmark_version": "2.0"}),
                                 ("generic_report.json", {"blind_mode": True}),
                                 ("v2_dev_external.json", {"dataset": "external_test"})):
-            self.write_json(self.runs / filename, {**flags, "round_id": filename, "overall_accuracy": 0.8,
+            self.write_json(self.runs / filename, {**flags, "round_id": hidden_question, "run_id": hidden_sql,
+                            "overall_accuracy": 0.8,
                             "question": hidden_question, "ground_truth_sql": hidden_sql,
                             "records": [{"question": hidden_question}], "internal_notes": hidden_sql,
                             "summary": {"by_category": {"metrics": {"score": 0.9, "records": [123],
