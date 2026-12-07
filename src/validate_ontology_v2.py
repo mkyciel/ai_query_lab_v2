@@ -748,7 +748,8 @@ def build_ontology_graph_v2(conn, catalog, *, validation=None, mappings=None):
         checks = [item for item in validation["shacl"]["checks"] if item["class_id"] == key]
         nodes.append({"id": key, "class_id": key, "name": entry["name"], "table": table,
                       "physical_table": table, "description": entry["description"],
-                      "domain_id": entry["domain_id"], "row_count": validation["row_counts"].get(table, 0),
+                      "domain_id": entry["domain_id"], "default_time_field": entry.get("default_time_field"),
+                      "row_count": validation["row_counts"].get(table, 0),
                       "field_count": len(fields), "field_stats": counts, "fields": fields,
                       "shacl_rules": checks, "shacl_passed": validation.get("structure_ok", True) and all(check["passed"] for check in checks),
                       "metric_ids": [item["metric_id"] for item in catalog["metrics"] if table in

@@ -230,8 +230,11 @@
       <p class="gov-definition">${esc(metric.business_definition)}</p>
       <dl class="gov-facts"><dt>负责部门</dt><dd>${esc(metric.department_owner)}</dd><dt>别名</dt><dd>${esc(metric.aliases.join('、') || '无')}</dd>
         <dt>默认时间字段</dt><dd><code>${esc(metric.default_time_field)}</code></dd>
+        <dt>观测日支持</dt><dd>${metric.as_of_mode === 'current_only' ? '仅支持默认观测日（current_only）' : '支持历史观测日（point_in_time）'}</dd>
+        ${metric.spans_entities ? '<dt>跨实体口径</dt><dd>是（spans_entities）</dd>' : ''}
         ${conflict ? `<dt>冲突口径</dt><dd>${esc(conflict)}</dd>` : ''}
         ${metric.metric_type === 'composite' ? `<dt>计算方式</dt><dd>${esc(compositionText(metric, all))}</dd>` : ''}</dl>
+      ${metric.clarify_note ? `<h4>时间/口径澄清备注</h4><p class="gov-calculation-notes">${esc(metric.clarify_note)}</p>` : ''}
       ${metric.calculation_notes ? `<h4>口径注意事项</h4><p class="gov-calculation-notes">${esc(metric.calculation_notes)}</p>` : ''}
       ${sqlDetails('查看编译后的只读 SQL', metric.compiled_sql)}
     </section>`;
@@ -350,10 +353,12 @@
     editor = {id: metric?.metric_id, revision: catalog().revision, preview: null, draft: {
       metric_id: '', name: '', aliases: '', metric_type: 'atomic', domain: catalog().domains[0],
       department_owner: '', unit: '笔', answer_type: 'scalar_number', conflict_group: '', business_definition: '',
-      calculation_notes: '',
+      calculation_notes: '', as_of_mode: 'point_in_time', spans_entities: false, clarify_note: '',
       source_table: source, aggregation: 'COUNT', measure_expr: '*', base_where: '', custom_sql: '',
       compose_mode: 'ratio', formula: '', numerator_id: '', denominator_id: '',
       ...metric, aliases: metric?.aliases.join('，') || '', base_where: metric?.base_where?.join('\n') || '',
+      as_of_mode: metric?.as_of_mode || 'point_in_time', spans_entities: Boolean(metric?.spans_entities),
+      clarify_note: metric?.clarify_note || '',
       default_time_field: metric?.default_time_field || temporalFields(source)[0]?.id || '',
       time_table: metric?.default_time_field.split('.')[0] || source,
       extra_tables: metric?.primary_tables.filter(name => name !== source && name !== metric?.default_time_field.split('.')[0]) || [],
@@ -372,9 +377,12 @@
             ${editorInput('负责部门', 'department_owner', d.department_owner, 'required maxlength="200"')}
             ${editorInput('单位', 'unit', d.unit, 'required maxlength="32" placeholder="如 笔、元、%"')}
             ${editorSelect('答案类型', 'answer_type', option('scalar_number', '数值', d.answer_type) + option('scalar_rate', '百分比', d.answer_type))}
+            ${editorSelect('观测日支持', 'as_of_mode', option('point_in_time', '支持历史观测日（point_in_time）', d.as_of_mode) + option('current_only', '仅支持默认观测日（current_only）', d.as_of_mode))}
+            <label class="gov-checkbox"><span>跨实体口径（spans_entities）</span><input type="checkbox" data-input="spans_entities"${d.spans_entities ? ' checked' : ''}></label>
             <label class="gov-wide">冲突口径组<select data-input="conflict_group">${conflictOptions(d.conflict_group || '', true)}</select></label>
             ${editorArea('业务定义', 'business_definition', d.business_definition, 'required maxlength="4000" rows="3"', 'gov-wide')}
             ${editorArea('口径注意事项（选填）', 'calculation_notes', d.calculation_notes, 'maxlength="4000" rows="4"', 'gov-wide')}
+            ${editorArea('时间/口径澄清备注（选填，命中时交模型决定是否追问）', 'clarify_note', d.clarify_note, 'maxlength="4000" rows="2"', 'gov-wide')}
           </div>
           <div id="v2-editor-mode"></div>
           <div id="v2-preview-result" aria-live="polite"></div>
@@ -392,7 +400,7 @@
   function temporalFields(tableName) {
     const table = state.data.physical_tables.find(item => item.table_name === tableName);
     return (table?.columns || []).filter(field => field.status !== 'sensitive' &&
-      /^(日期|时间戳|月份)/.test(field.unit_or_enum)).map(field => ({
+      (field.time_role === 'business' || (!field.time_role && /^(日期|时间戳|月份)/.test(field.unit_or_enum)))).map(field => ({
       id: `${tableName}.${field.column}`, name: `${field.description}（${field.column}）`
     }));
   }
@@ -496,7 +504,9 @@
       metric_id: d.metric_id.trim(), name: d.name.trim(), aliases: d.aliases.split(/[,，]/).map(item => item.trim()).filter(Boolean),
       metric_type: d.metric_type, domain: d.domain, department_owner: d.department_owner.trim(), unit: d.unit.trim(),
       answer_type: d.answer_type, conflict_group: d.conflict_group || null, business_definition: d.business_definition.trim(),
-      default_time_field: d.default_time_field, calculation_notes: d.calculation_notes.trim()
+      default_time_field: d.default_time_field, calculation_notes: d.calculation_notes.trim(),
+      as_of_mode: d.as_of_mode || 'point_in_time', spans_entities: Boolean(d.spans_entities),
+      clarify_note: (d.clarify_note || '').trim() || null
     };
     if (d.metric_type === 'atomic') {
       return {...common, primary_tables: [...new Set([d.source_table, ...d.extra_tables])], source_table: d.source_table,
@@ -520,7 +530,7 @@
     const input = event.target;
     if (input.matches('[data-input]')) {
       const key = input.dataset.input;
-      editor.draft[key] = input.value;
+      editor.draft[key] = input.type === 'checkbox' ? input.checked : input.value;
       if (event.type === 'change' && ['metric_type', 'source_table', 'time_table', 'aggregation', 'compose_mode'].includes(key)) {
         renderEditorMode();
         $(`[data-input="${key}"]`, dialog)?.focus({preventScroll: true});
@@ -948,9 +958,22 @@
     applyGraphFocus();
   }
 
+  function timeMetaSummary(field) {
+    if (!field.time_role && !field.clarify_note) return '';
+    const bits = [];
+    if (field.time_role) {
+      bits.push(field.time_role === 'business' ? '业务时间' : '技术时间');
+    }
+    if (field.time_grain) bits.push(field.time_grain);
+    if (field.clarify_candidate) bits.push('可追问');
+    const aliases = field.time_aliases?.length ? `<div>别名：${esc(field.time_aliases.join('、'))}</div>` : '';
+    const note = field.clarify_note ? `<div>澄清备注：${esc(field.clarify_note)}</div>` : '';
+    return `<div class="muted">${bits.map(item => tag(item)).join(' ')}${aliases}${note}</div>`;
+  }
+
   function fieldRows(fields, maintain = false) {
     return table(['字段', '业务说明', '类型', '状态', ...(maintain ? ['操作'] : [])], fields.map(field => [
-      `<code>${esc(field.column)}</code>`, esc(field.description), esc(field.type),
+      `<code>${esc(field.column)}</code>`, esc(field.description) + timeMetaSummary(field), esc(field.type),
       tag(fieldStatus[field.status], field.status) +
         (field.replaced_by ? `<div>替代字段 <code>${esc(field.replaced_by)}</code></div>` : ''),
       ...(maintain ? [`<button type="button" class="gov-chip" data-gov-action="edit-field" data-id="${esc(field.column)}">维护</button>`] : [])
@@ -1008,7 +1031,7 @@
       const linked = node.metric_ids.map(id => index.get(id)).filter(Boolean);
       host.innerHTML = `<div class="gov-heading-row"><div><h4>${esc(node.name)}</h4><code>${esc(node.table)}</code></div>
           ${tag(node.shacl_passed ? '校验通过' : '存在违例', node.shacl_passed ? 'gov-pass' : 'gov-fail')}</div>
-        <p>${esc(node.description)}</p><p class="muted">${fmt(node.row_count)} 行 · ${node.field_count} 字段</p>
+        <p>${esc(node.description)}</p><p class="muted">${fmt(node.row_count)} 行 · ${node.field_count} 字段 · 默认业务时间 ${node.default_time_field ? `<code>${esc(node.default_time_field)}</code>` : '无（需点名或按备注澄清）'}</p>
         <button type="button" class="gov-chip" data-gov-action="edit-class">编辑实体语义</button>
         ${fieldGuidance(node)}
         <div class="gov-chips gov-field-filter" role="group" aria-label="字段状态">
@@ -1270,29 +1293,58 @@
 
   function openClassEditor() {
     const node = selectedNode();
+    const businessTimes = (node.fields ?? []).filter(field => field.status === 'active' && !field.sensitive && field.time_role === 'business');
     openOntologyEditor('编辑实体语义', {
       path: classPath(node.id), method: 'PUT',
-      draft: {name: node.name, domain_id: node.domain_id, description: node.description},
+      draft: {name: node.name, domain_id: node.domain_id, description: node.description, default_time_field: node.default_time_field ?? ''},
       fields: draft => editorInput('实体中文名', 'name', draft.name, 'required') +
         editorSelect('所属业务域', 'domain_id', ontology.graph.domains.map(domain =>
           option(domain.domain_id, domain.name, draft.domain_id)).join('')) +
-        editorArea('业务释义', 'description', draft.description, 'required', 'gov-wide')
+        `<label class="gov-wide">默认业务时间字段（留空表示不设默认）<select data-input="default_time_field">${option('', '无默认时间（需点名或按备注澄清）', draft.default_time_field) +
+          businessTimes.map(field => option(field.column, `${field.column} · ${field.description}`, draft.default_time_field)).join('')}</select></label>` +
+        editorArea('业务释义', 'description', draft.description, 'required', 'gov-wide'),
+      payload: ({name, domain_id, description, default_time_field}) => ({
+        name, domain_id, description, default_time_field: default_time_field || null
+      })
     });
   }
 
   function openFieldEditor(column) {
     const node = selectedNode();
     const field = node.fields.find(item => item.column === column);
+    const isTemporal = Boolean(field.time_role || /^(日期|时间戳|月份)/.test(field.unit_or_enum || ''));
     openOntologyEditor(`维护字段 · ${node.table}.${column}`, {
       path: classPath(node.id), method: 'PUT',
-      draft: {description: field.description, status: field.status, replaced_by: field.replaced_by ?? ''},
+      draft: {
+        description: field.description, status: field.status, replaced_by: field.replaced_by ?? '',
+        time_role: field.time_role ?? '', time_grain: field.time_grain ?? '',
+        time_aliases: (field.time_aliases ?? []).join('，'),
+        clarify_candidate: Boolean(field.clarify_candidate),
+        clarify_note: field.clarify_note ?? ''
+      },
       fields: draft => editorSelect('字段状态', 'status', listOptions(fieldStatus, draft.status)) +
         (draft.status === 'deprecated' ? editorSelect('替代字段', 'replaced_by',
           option('', '请选择替代字段') + node.fields.filter(item => item.column !== column).map(item =>
             option(item.column, item.column, draft.replaced_by)).join('')) : '') +
+        (isTemporal ? `<label>时间角色<select data-input="time_role">${option('', '非时间字段', draft.time_role) +
+            option('business', '业务时间（business）', draft.time_role) + option('technical', '技术时间（technical）', draft.time_role)}</select></label>` +
+          `<label>时间粒度<select data-input="time_grain">${option('', '未指定', draft.time_grain) +
+            option('timestamp', '时间戳（timestamp）', draft.time_grain) + option('date', '日期（date）', draft.time_grain) + option('month', '月份（month）', draft.time_grain)}</select></label>` +
+          editorInput('时间别名（逗号分隔）', 'time_aliases', draft.time_aliases, 'placeholder="如 发起，申请，提交"') +
+          `<label class="gov-checkbox"><span>参与时间追问候选</span><input type="checkbox" data-input="clarify_candidate"${draft.clarify_candidate ? ' checked' : ''}></label>` +
+          editorArea('时间歧义澄清备注（选填）', 'clarify_note', draft.clarify_note, 'maxlength="4000" rows="2"', 'gov-wide') : '') +
         editorArea('字段中文说明', 'description', draft.description, 'required', 'gov-wide'),
-      payload: ({description, status, replaced_by}) => ({
-        fields: {[column]: {description, status, replaced_by: status === 'deprecated' ? replaced_by : null}}
+      payload: ({description, status, replaced_by, time_role, time_grain, time_aliases, clarify_candidate, clarify_note}) => ({
+        fields: {[column]: {
+          description, status, replaced_by: status === 'deprecated' ? replaced_by : null,
+          ...(isTemporal ? {
+            time_role: time_role || null,
+            time_grain: time_grain || null,
+            time_aliases: time_aliases.split(/[,，]/).map(item => item.trim()).filter(Boolean),
+            clarify_candidate: time_role === 'business' && Boolean(clarify_candidate),
+            clarify_note: clarify_note.trim() || null
+          } : {})
+        }}
       })
     });
   }
@@ -1519,6 +1571,12 @@
     const domains = (state.data.ontology_graph?.domains ?? []).map(domain => domain.name).filter(Boolean).join('、')
       || (metrics.domains ?? []).join('、');
     const asOf = state.data.default_as_of ?? '—';
+    const routerExamples = state.data.v2_router_examples;
+    const intentLabels = {
+      data_only: '纯查数（data_only）', policy_only: '纯制度解释（policy_only）',
+      hybrid_data_policy: '数加制度复合（hybrid_data_policy）', attribution_analysis: '波动归因分析（attribution_analysis）'
+    };
+    const waiverPatterns = policy.time_role_waiver_patterns ?? [];
     const fallbackFields = {
       patterns: '问句特征', external_domain_patterns: '外部业务特征', relative_period_patterns: '相对时间特征',
       planned_patterns: '计划数据特征', actual_patterns: '实际经营结果特征'
@@ -1530,7 +1588,7 @@
           <h4 id="gov-guardrail-hard">零 Token 硬底线</h4>
           <p class="muted">命中即拦截，无需调用模型。</p>
           <div class="gov-guardrail-subsection">
-            <h5>受控敏感物理列</h5>
+            <h5>受控敏感物理列（核心底线 ∪ 已发布本体敏感字段，实时同步）</h5>
             <p>${hardBoundary('sensitive_column')}</p>
             <div class="gov-chips">${sensitiveColumns.map(name => tag(name, 'sensitive')).join('')}</div>
             ${aliases.length ? `<div class="gov-chips gov-guardrail-aliases"><span>历史别名</span>
@@ -1554,6 +1612,14 @@
             esc(rule.answer_text?.replace('{start}', period.start ?? '').replace('{end}', period.end ?? '')
               .replace('{domains}', domains))
           ]))}
+            ${routerExamples?.examples ? `<div class="gov-guardrail-subsection">
+              <h5>意图分类参考例句 ${tag(routerExamples.status || '已生效', 'gov-pass')}</h5>
+              <p class="muted">${esc(routerExamples.description || '来自 router/intent_examples.json，实时注入语义路由提示词。')}</p>
+              ${table(['意图类别', '参考例句'], Object.entries(routerExamples.examples).map(([intent, items]) => [
+                esc(intentLabels[intent] || intent),
+                (items ?? []).map(item => esc(item)).join('<br>')
+              ]))}
+            </div>` : ''}
           <details class="gov-guardrail-fallback">
             <summary>查看离线降级兜底配置（仅无模型或接口异常时生效，正常在线不走正则）</summary>
             ${securityRules.map(rule => `<div class="gov-guardrail-subsection">
@@ -1591,6 +1657,8 @@
               当时间条件可对应多个业务日期且无法确定归属时，系统给出候选时间角色。</p>
             <p>“上月”等相对时间按问数时选定的观测日（<code>${esc(policy.relative_time_anchor)}</code>）换算。
               当前数据观测日为 <strong>${esc(asOf)}</strong>。</p>
+            ${waiverPatterns.length ? `<details class="gov-guardrail-fallback"><summary>查看时间角色免追问短语（${waiverPatterns.length} 条）</summary>
+              <pre><code>${esc(waiverPatterns.join('\n'))}</code></pre></details>` : ''}
           </div>
         </section>
       </div>`);

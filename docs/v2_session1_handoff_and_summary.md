@@ -1,8 +1,8 @@
 # ai_query_lab v2.0 阶段总结与交接文档（Session 1）
 
 > **整理日期**：2026-12-06  
-> **仓库路径**：`/Users/xgz/Desktop/BIN code space/ai_query_lab_v2`（分支 `main`，截至本地 `HEAD` 共 60+ 次提交，暂未 `git push`）  
-> **对照基线**：v1.0 仓库 `/Users/xgz/Desktop/BIN code space/ai_query_lab` 保持冻结未改动  
+> **仓库路径**：本仓库根目录（分支 `main`，截至本地 `HEAD` 共 60+ 次提交，暂未 `git push`）  
+> **对照基线**：冻结的 v1.0 对照仓库（仓库外归档）保持未改动  
 > **Web 实验台**：`http://127.0.0.1:8766`（4 标签页简洁版，含 Tab 02 `v1.0 / v2.0` 与归因探针视图）  
 > **本文定位**：作为 Session 1 收官总结与下个「代码专项审计 / 后续迭代」Session 的完整交接底稿。
 
@@ -163,7 +163,7 @@ flowchart LR
 
 ## 1.3 对照 Claude 最初 v2.0 改造规划的实现进度
 
-对照原始规划文档 [`ai_query_lab 后续改造规划（交付 Gemini 实施）(1).md`](file:///Users/xgz/Downloads/ai_query_lab%20%E5%90%8E%E7%BB%AD%E6%94%B9%E9%80%A0%E8%A7%84%E5%88%92%EF%BC%88%E4%BA%A4%E4%BB%98%20Gemini%20%E5%AE%9E%E6%96%BD%EF%BC%89(1).md)，逐项核对截至 2026-12-06 的完成情况如下：
+对照原始规划文档（`ai_query_lab 后续改造规划`，仓库外），逐项核对截至 2026-12-06 的完成情况如下：
 
 ### 一、Phase A–D 逐项完成进度表
 
@@ -253,15 +253,15 @@ flowchart LR
 
 | 资产 / 操作 | 路径或命令 |
 | --- | --- |
-| **v2 主仓库** | `/Users/xgz/Desktop/BIN code space/ai_query_lab_v2`（本地 `main` 分支，暂未 push） |
-| **v1 冻结仓库** | `/Users/xgz/Desktop/BIN code space/ai_query_lab`（仅作初级演示，永不修改） |
-| **本地 Web 服务启动** | `cd "/Users/xgz/Desktop/BIN code space/ai_query_lab_v2" && python3 src/app.py --port 8766 --no-browser` |
+| **v2 主仓库** | 本仓库根目录（本地 `main` 分支） |
+| **v1 冻结仓库** | 仓库外归档的 v1.0 对照仓库（仅作初级演示，永不修改） |
+| **本地 Web 服务启动** | `python3 src/app.py --port 8766 --no-browser` |
 | **全量自动化单测（175 项）** | `python3 -m unittest discover -s tests -v` |
 | **前端 JS 语法校验（无 node）** | `/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc -e 'new Function(read("src/web/<file>.js")); print("JS_OK");'` |
 | **运行 v2 开发集全量评测** | `python3 -u src/run_ablation_eval.py --benchmark eval/dev_benchmark_v2.json --plugins metric_layer ontology_obda hybrid_rag guardrails agent_orchestrator --runs 1 --out eval/runs/<out>.json` |
 | **运行外部盲测集（示例）** | `python3 -u src/run_ablation_eval.py --benchmark /外部路径/test_benchmark_v2.json --plugins metric_layer ontology_obda hybrid_rag guardrails agent_orchestrator --runs 3 --out /外部路径/test_report.json` |
 | **Codex 并行 Worktree 规范** | 因 `codex-worker --worktree` 与 `--ignore-user-config` 冲突，需先手动 `git worktree add -b <branch> <path> HEAD`，再执行 `codex-worker --effort medium <path> '<单引号任务书>'` |
-| **Codex 独立只读审查门禁** | `codex-worker --review --effort medium "/Users/xgz/Desktop/BIN code space/ai_query_lab_v2" '<审查范围与重点>'` |
+| **Codex 独立只读审查门禁** | `codex-worker --review --effort medium . '<审查范围与重点>'` |
 
 ### 二、核心数据、代码与报告索引
 
@@ -290,7 +290,7 @@ flowchart LR
 
 ### 三、必须坚守的协作红线
 
-1. **测试集绝对隔离**：任何 Agent 禁止读取、列举或检索仓库外的盲测目录（如 `/Users/xgz/Desktop/ai_query_lab_v2_claude_handoff/` 等外部路径）；调优严格基于开发集或盲测脱敏汇总指标。
+1. **测试集绝对隔离**：任何 Agent 禁止读取、列举或检索仓库外的盲测交接目录（路径不入库）；调优严格基于开发集或盲测脱敏汇总指标。
 2. **严禁单题过拟合**：代码与配置中不得出现题号（如 `D10`）、单题专有关键词或写死的具体业务数值。
 3. **推送前先审计**：截至本交接文档提交时，60+ 次迭代提交全部保留在本地 `main` 分支，待下个 Session 完成全面代码审计后再统一决定是否 `git push`。
 
