@@ -1735,7 +1735,9 @@
       "business_definition": "截至快照日实际偿还的分期本金，含部分还款和由提前结清清偿的本金。",
       "default_time_field": "dwd_repay_schedule.paid_date",
       "metric_type": "atomic",
-      "aliases": [],
+      "aliases": [
+        "实还本金"
+      ],
       "domain": "还款结清展期",
       "answer_type": "scalar_number",
       "primary_tables": [

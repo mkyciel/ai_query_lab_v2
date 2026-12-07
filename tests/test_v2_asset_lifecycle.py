@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import subprocess
 import sys
 import unittest
 from contextlib import ExitStack, redirect_stderr, redirect_stdout
@@ -17,6 +18,7 @@ from rdflib.namespace import OWL, RDF, SH
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+import metric_governance_v2 as metrics
 import ontology_governance_v2 as governance
 from ontology_artifacts_v2 import (
     assert_rdf_semantics_equal, build_core_shapes_graph, check_catalog_preservation, check_mappings_preservation,
@@ -68,6 +70,8 @@ class TestAssetLifecycle(unittest.TestCase):
         stack.enter_context(patch.multiple(builder, **{name: self.live[name] for name in ASSET_PATHS}))
         self.catalog_path = builder.METRIC_CATALOG_V2_PATH
         self.mappings_path = builder.MAPPINGS_V2_PATH
+        self.lock_path = self.root / ".metadata_write.lock"
+        stack.enter_context(patch.object(metrics, "_METADATA_LOCK_PATH", self.lock_path))
 
     @staticmethod
     def snapshot(paths):
@@ -174,6 +178,60 @@ class TestAssetLifecycle(unittest.TestCase):
         self.assertEqual(after["METRIC_REFERENCE_V2_PATH"], before["METRIC_REFERENCE_V2_PATH"])
         self.assertEqual(after["guidance"], before["guidance"])
         self.assertEqual(self.snapshot(self.originals), self.original_bytes)
+
+    def test_rebuild_from_cli_preserves_governance_deletion_unless_seeds_are_requested(self):
+        catalog = _json(self.catalog_path)
+        referenced = {key for metric in catalog["metrics"] for key in metrics.direct_dependencies(metric)}
+        seed = next(metric for metric in catalog["metrics"] if metric["metric_id"] not in referenced)
+        metric_id = seed["metric_id"]
+        admin = metrics.MetricGovernance(catalog_path=self.catalog_path)
+        admin.delete(metric_id, expected_revision=catalog["revision"])
+        output = self.root / "rebuild"
+        for options, path, restored in (
+            (["--out-dir", str(output)], output / self.catalog_path.name, False),
+            (["--write-live"], self.catalog_path, False),
+            (["--write-live", "--include-new-seeds"], self.catalog_path, True),
+        ):
+            with self.subTest(options=options), patch.object(
+                sys, "argv", ["build_v2_metadata_assets.py", *options],
+            ), redirect_stdout(StringIO()):
+                builder._cli()
+                self.assertEqual(any(item["metric_id"] == metric_id for item in _json(path)["metrics"]), restored)
+        self.assertEqual(self.snapshot(self.originals), self.original_bytes)
+
+    def test_metadata_write_lock_is_exclusive_across_processes(self):
+        check_lock = """
+import fcntl
+import sys
+with open(sys.argv[1], "a") as lock:
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        sys.exit(1)
+"""
+        command = [sys.executable, "-c", check_lock, str(self.lock_path)]
+        with metrics.metadata_write_lock():
+            locked = subprocess.run(command, capture_output=True, text=True, timeout=10)
+            self.assertEqual((locked.returncode, locked.stderr), (1, ""))
+        released = subprocess.run(command, capture_output=True, text=True, timeout=10)
+        self.assertEqual((released.returncode, released.stderr), (0, ""))
+
+    def test_live_publication_rechecks_snapshot_after_an_export(self):
+        export_path = self.live["METRIC_EXPORT_V2_PATH"]
+        admin = metrics.MetricGovernance(catalog_path=self.catalog_path, export_path=export_path)
+        rebuild = builder._rebuild_maintained_metrics
+
+        def build_while_export_is_updated(*args):
+            rebuild(*args)
+            admin.export(write=True)
+
+        before = self.snapshot(self.live)
+        with patch.object(builder, "_rebuild_maintained_metrics", side_effect=build_while_export_is_updated):
+            with self.assertRaisesRegex(ValueError, "重建期间正式资产已更新"):
+                builder.main(write_live=True)
+        after = self.snapshot(self.live)
+        self.assertNotEqual(after.pop("METRIC_EXPORT_V2_PATH"), before.pop("METRIC_EXPORT_V2_PATH"))
+        self.assertEqual(after, before)
 
     def test_preservation_distinguishes_new_aliases_from_lost_entries(self):
         catalog, mappings = _json(self.catalog_path), _json(self.mappings_path)

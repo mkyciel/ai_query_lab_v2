@@ -17,7 +17,8 @@ from security_policy_v2 import sensitive_column_names
 GUARDRAIL_RULES_PATH = GUARDRAILS_DIR / "guardrail_rules.json"
 _CALENDAR_TIME = (
     r"(?:20\d{2}\s*年\s*)?(?:上半年|下半年|第?[一二三四1-4]\s*季度|"
-    r"\d{1,2}\s*月(?:\s*\d{1,2}\s*[日号])?)|20\d{2}[-/]\d{1,2}(?:[-/]\d{1,2})?|20\d{2}\s*年"
+    r"\d{1,2}\s*月(?:\s*\d{1,2}\s*[日号])?)|20\d{2}[-/]\d{1,2}(?:[-/]\d{1,2})?|20\d{2}\s*年|"
+    r"本(?:个)?月|本(?:个)?季度|今年|本年度|本年|当月"
 )
 _TIME_TOKEN = rf"(?:{_CALENDAR_TIME}|{RELATIVE_TIME_PATTERN})"
 _TIME_CONDITION = re.compile(rf"{_TIME_TOKEN}(?:\s*(?:至|到|~|—)\s*{_TIME_TOKEN})?")
@@ -248,12 +249,9 @@ def _clarification_model(question, notes, options, model_caller):
 
 
 def _time_role_ambiguity(question: str, config: dict, metric: dict | None, model_caller=None) -> tuple[dict | None, dict | None]:
-    """依次处理免追问、点名、指标默认、实体默认、唯一候选与澄清。"""
+    """依次处理点名、免追问、指标默认、实体默认、唯一候选与澄清。"""
     text = _compact(question)
     policy = config["clarification_policy"]
-    if _matches(text, policy.get("time_role_waiver_patterns", ())):
-        return None, None
-
     conditions = list(_TIME_CONDITION.finditer(text))
     if not conditions:
         return None, None
@@ -293,6 +291,8 @@ def _time_role_ambiguity(question: str, config: dict, metric: dict | None, model
     explicit = _explicit_time_role(entities, priorities, text, remainder, condition)
     if explicit:
         return resolved(explicit, "explicit")
+    if _matches(text, policy.get("time_role_waiver_patterns", ())):
+        return None, None
 
     by_table = {entity["table"]: entity for entity in entities}
     metric_field = metric.get("default_time_field")

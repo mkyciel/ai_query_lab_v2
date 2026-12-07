@@ -589,7 +589,7 @@ class EvalVersionTests(unittest.TestCase):
         self.assertNotIn("dev_v2_sample", result["reports"])
         self.assertEqual(len(v2["test_eval"]["runs"]), 4)
         for run in v2["test_eval"]["runs"]:
-            self.assertEqual(run["summary"]["by_category"], {"metrics": {"score": 0.9}})
+            self.assertEqual(run["summary"]["by_category"], {"其他分类 1": {"score": 0.9}})
             self.assertEqual(run["runs"], [{"run": 1, "total_tokens": 30}])
         payload = json.dumps(result, ensure_ascii=False)
         self.assertNotIn(hidden_question, payload)

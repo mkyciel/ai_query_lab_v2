@@ -87,16 +87,13 @@ def inspect_query_result(question: str, generated_sql: str | None, rows: list[di
         return "月份列缺少四位年份，请将月份列统一格式化为 YYYY-MM。"
 
     if "share" in calcs:
-        share_columns = [
-            column for column in measures
-            if not any(aliases.search(column) for _, aliases in _PERIOD_COLUMNS.values())
-            and (_RATIO_COLUMN.search(column) or any(_percent_text(row.get(column)) for row in rows))
-        ]
-        numeric_count = sum(any(_is_number(row.get(column)) for row in rows) for column in measures)
-        if analysis_spec.get("requires_quantity") and not share_columns and (
-            numeric_count == 1 or not rows and _is_number(value)
-        ):
-            return "问题同时要求统计数值与占比，但结果仅返回了单列数值，请补充占比列。"
+        period_columns = {column for column in measures
+                          if any(aliases.search(column) for _, aliases in _PERIOD_COLUMNS.values())}
+        share_columns = [column for column in measures if column not in period_columns
+                         and (_RATIO_COLUMN.search(column) or any(_percent_text(row.get(column)) for row in rows))]
+        requires_quantity = analysis_spec.get("requires_quantity")
+        if requires_quantity and not share_columns:
+            return "问题同时要求统计数值与占比，请补充占比列。"
         for column in share_columns:
             cells = [row.get(column) for row in rows]
             if all(_is_null(cell) for cell in cells):
@@ -104,6 +101,12 @@ def inspect_query_result(question: str, generated_sql: str | None, rows: list[di
             if (analysis_spec.get("share_scope") == "full" and "top_n" not in calcs and len(rows) >= 2
                     and not _share_totals_match(cells)):
                 return f"全量拆分的占比列 {column} 合计应约为 100%，请检查分组范围与统一分母。"
+        if requires_quantity and not any(
+            _is_number(row.get(column))
+            for column in measures if column not in share_columns and column not in period_columns
+            for row in rows
+        ):
+            return "问题同时要求统计数值与占比，请补充非占比的数值列。"
 
     if "top_n" in calcs and not any(
         _is_number(cell) or _percent_text(cell) and _is_number(cell.strip().rstrip("%％"))

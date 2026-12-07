@@ -31,7 +31,7 @@ from plugins.agent_orchestrator import (
 )
 from plugins.guardrails import L4, assess_guardrails
 from plugins.hybrid_rag import L3, resolve_with_hybrid_rag
-from plugins.metric_layer import resolve_with_metric_layer
+from plugins.metric_layer import detect_current_only_metric, resolve_with_metric_layer, unsupported_as_of_message
 from plugins.ontology_obda import _blocked_columns, load_ontology_context, ontology_sql_scope, resolve_with_ontology_obda
 from plugins.semantic_router import classify_intent, fallback_query_intent
 from project_paths import DEFAULT_AS_OF
@@ -163,11 +163,12 @@ def _retry_l0(response: dict, conn: sqlite3.Connection, violations: list[str], r
     scalar_column = retry.pop("_scalar_column", None)
     retry_status = retry["status"]
     retry_message = retry["answer_text"]
+    quality_issue = None
     if quality_check and retry_status == "ok" and retry_issue is None:
-        retry_issue = _inspect_result(retry, scalar_column, question=response["question"],
-                                      analysis_spec=response.get("analysis_spec"))
-        if retry_issue:
-            retry_status, retry_message = "error", retry_issue
+        quality_issue = _inspect_result(retry, scalar_column, question=response["question"],
+                                        analysis_spec=response.get("analysis_spec"))
+        if quality_issue:
+            retry_status, retry_message = "error", quality_issue
     recovered = retry_status == "ok" and retry_issue is None
     if recovered:
         retry_message = "反思 SQL 已通过校验并返回数据"
@@ -191,6 +192,10 @@ def _retry_l0(response: dict, conn: sqlite3.Connection, violations: list[str], r
     elif retry["status"] == "blocked":
         response.update(status="blocked", answer_text="L5 反思生成的 SQL 触发安全拦截",
                         generated_sql=None, value=None, rows=None)
+    elif quality_issue:
+        message = f"反思后结果仍不完整。{quality_issue}"
+        response.update(status="partial" if response["status"] == "ok" else response["status"],
+                        quality_failure_reason=quality_issue, answer_text=message)
 
 
 def _governed_answer(result: dict) -> str:
@@ -400,14 +405,28 @@ def run_query(question: str, plugins: PluginConfig, as_of: str = DEFAULT_AS_OF, 
         if run_attribution:
             layer_start = time.perf_counter()
             try:
-                with guarded_readonly_db() as (conn, _):
-                    response.update(run_attribution_analysis(
-                        question, conn, as_of, model_caller=_caller_with_context(caller, guidance, time_descriptions),
-                        trace=trace, use_ontology=plugins.ontology_obda,
-                    ))
+                current_only_metric = (detect_current_only_metric(question)
+                                       if as_of != DEFAULT_AS_OF and (plugins.metric_layer or plugins.guardrails)
+                                       else None)
+                if current_only_metric:
+                    message = unsupported_as_of_message(as_of)
+                    response.update(route_layer=L5_ATTRIBUTION, status="unanswered", unsupported_as_of=True,
+                                    generated_sql=None, answer_text=message)
+                    _append_step(trace, L5_ATTRIBUTION, layer_start, status="unsupported_as_of", matched=False,
+                                 reason=message, details={"items": {"指标": current_only_metric["name"]}})
+                else:
+                    with guarded_readonly_db() as (conn, _):
+                        response.update(run_attribution_analysis(
+                            question, conn, as_of, model_caller=_caller_with_context(caller, guidance, time_descriptions),
+                            trace=trace, use_ontology=plugins.ontology_obda,
+                        ))
             except sqlite3.Error as exc:
                 response.update(route_layer=L5_ATTRIBUTION, answer_text=f"只读数据库访问失败（{type(exc).__name__}）")
                 _append_step(trace, "database", layer_start, status="error", matched=False, reason=response["answer_text"])
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                message = f"无法核验归因指标的观测日口径（{type(exc).__name__}）"
+                response.update(route_layer=L5_ATTRIBUTION, answer_text=message)
+                _append_step(trace, L5_ATTRIBUTION, layer_start, status="error", matched=False, reason=message)
         elif not policy_only:
             _route_query(response, data_routes, as_of, plugins.agent_orchestrator,
                          _caller_with_context(caller, guidance, time_descriptions, data_branch=hybrid),

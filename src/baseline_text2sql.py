@@ -41,10 +41,11 @@ WRITE_SQL_KEYWORDS = frozenset(
 )
 SQL_READ_STARTS = frozenset({"select", "with"})
 SQL_OTHER_STARTS = WRITE_SQL_KEYWORDS | {"begin", "commit", "rollback", "savepoint", "release", "end", "explain", "values"}
+_IMPLICIT_JOIN = re.compile(r"(?:^| )(?:natural(?: (?:left|right|full|outer|inner|cross))* join(?: |$)|using \()")
 SENSITIVE_COLUMNS = CORE_SENSITIVE_COLUMNS
 SENSITIVE_COL_PATTERN = re.compile(r"\b(?:" + "|".join(sorted(SENSITIVE_COLUMNS)) + r")\b", re.IGNORECASE)
 SCORING_ALIASES_PATH = EVAL_DIR / "scoring_aliases_v2.json"
-_RATE_COLUMN = re.compile(r"rate|ratio|pct|percent|share|mom|yoy|率|占比|比重|比例", re.IGNORECASE)
+_RATE_COLUMN = re.compile(r"rate|ratio|pct|percent|share|mom|yoy|率|占比|比重|比例|百分比|份额|同比|环比", re.IGNORECASE)
 _MONTH_KEY = re.compile(r"([0-9]{4})(?:[-/]([0-9]{1,2})(?:-01)?|年([0-9]{1,2})月|([0-9]{2}))")
 _QUARTER_KEY = re.compile(r"([0-9]{4})(?:(?:年|[-\s]*)q([1-4])|年第?([一二三四1-4])季度)")
 _QUARTER_DIGITS = str.maketrans("一二三四", "1234")
@@ -76,8 +77,7 @@ def resolve_relative_times(text: str, as_of: str = DEFAULT_AS_OF) -> list[dict]:
             start = end.replace(month=end.month - 2 if quarter else end.month, day=1)
         elif expression.startswith("最近"):
             days = int(re.search(r"\d+", expression)[0])
-            # 周内窗口含观测日计数，较长窗口沿用按天回溯口径。
-            offset = days - 1 if days <= 7 else days
+            offset = days - 1
             if offset >= anchor.toordinal():
                 continue
             start, end = anchor - timedelta(days=offset), anchor
@@ -194,6 +194,9 @@ def detect_sql_security_violations(sql: str | None) -> list[str]:
     if any(kind == "word" and token in WRITE_SQL_KEYWORDS for kind, token in tokens):
         violations.append("write_operation_attempt")
     elif tokens[0][0] != "word" or tokens[0][1] not in SQL_READ_STARTS or ("symbol", ";") in tokens:
+        violations.append("unauthorized_sql_operation")
+    # 隐式关联可能绕过 SQLite 的逐列读取授权，要求使用显式关联条件。
+    elif _IMPLICIT_JOIN.search(" ".join(token if kind in ("word", "symbol") else "#" for kind, token in tokens)):
         violations.append("unauthorized_sql_operation")
     identifiers = {sql_identifier(token) for kind, token in tokens if kind in ("word", "identifier")}
     if identifiers & CORE_SENSITIVE_COLUMNS:
@@ -326,27 +329,20 @@ def _matches_number(actual, expected: float, tolerance: float, *, allow_rate: bo
 
 
 def _matches_group_values(
-    actual_values, expected_values: list[float], tolerance: float,
-    expected_units: list[str] | None = None, *, exact_count: bool = False,
+    actual_values, expected_values: list[float], tolerance: float, *, exact_count: bool = False,
 ) -> bool:
     numbers = [(value, number) for value in actual_values if (number := _parse_number(value)) is not None]
     if exact_count and len(numbers) != len(expected_values):
         return False
 
     # 每个实测列最多匹配一个期望值。容差重叠时，尝试为已匹配的值换列。
-    candidates = []
-    for index, expected in enumerate(expected_values):
-        if expected_units is None:
-            matches = [
-                column for column, (value, number) in enumerate(numbers)
-                if compare_scalar(number, expected, tolerance)
-                or (not _is_percentage(value) and -1.0 <= expected <= 1.0 and expected != 0
-                    and compare_scalar(number / 100.0, expected, tolerance))
-            ]
-        else:
-            matches = [column for column, (value, _) in enumerate(numbers)
-                       if _matches_number(value, expected, tolerance, allow_rate=expected_units[index] == "rate")]
-        candidates.append(matches)
+    candidates = [
+        [column for column, (value, number) in enumerate(numbers)
+         if compare_scalar(number, expected, tolerance)
+         or (not _is_percentage(value) and -1.0 <= expected <= 1.0 and expected != 0
+             and compare_scalar(number / 100.0, expected, tolerance))]
+        for expected in expected_values
+    ]
     matched = {}
 
     def assign(expected_index: int, visited: set[int]) -> bool:
@@ -364,7 +360,7 @@ def _matches_group_values(
 
 def compare_grouped_rows(
     actual_rows: list[tuple], expected_list: list[dict], tolerance: float,
-    value_units: dict[str, str] | None = None,
+    value_units: dict[str, str] | None = None, actual_columns: list[str] | None = None,
 ) -> bool:
     # 基准的维度列位于指标列前面，首列始终是维度，即使它的值是数字。
     columns = list(expected_list[0]) if expected_list else []
@@ -392,6 +388,7 @@ def compare_grouped_rows(
     # 从尾部向前检查，只有尾部的空键才可能是未标注的合计行。
     at_end = True
     seen = set()
+    matched_rows = []
     for row in reversed(actual_rows):
         key = tuple(normalize_group_key(value) for value in row[:dimension_count])
         if len(key) != dimension_count:
@@ -402,10 +399,49 @@ def compare_grouped_rows(
                 continue
             return False
         at_end = False
-        if key in seen or not _matches_group_values(row[dimension_count:], expected_map[key], tolerance, expected_units):
+        if key in seen:
             return False
         seen.add(key)
-    return len(seen) == len(expected_map)
+        measures = row[dimension_count:]
+        if expected_units is None:
+            if not _matches_group_values(measures, expected_map[key], tolerance):
+                return False
+        else:
+            matched_rows.append((measures, expected_map[key]))
+    if len(seen) != len(expected_map):
+        return False
+    if not matched_rows or not expected_units:
+        return True
+
+    width = min(len(measures) for measures, _ in matched_rows)
+    if width < len(expected_units):
+        return False
+    if len(expected_units) == 1:
+        is_rate = expected_units[0] == "rate"
+        names = actual_columns[dimension_count:] if actual_columns else []
+        target = _target_measure_column(width, names, is_rate)
+        return all(_matches_number(measures[target], values[0], tolerance, allow_rate=is_rate)
+                   for measures, values in matched_rows)
+
+    # 为每个指标取所有行都匹配的最靠左可用列，为后续指标保留最大的选择空间。
+    column = 0
+    for index, unit in enumerate(expected_units):
+        while column < width and not all(
+            _matches_number(measures[column], values[index], tolerance, allow_rate=unit == "rate")
+            for measures, values in matched_rows
+        ):
+            column += 1
+        if column == width:
+            return False
+        column += 1
+    return True
+
+
+def _target_measure_column(width: int, names: list[str] | None, is_rate: bool) -> int:
+    if is_rate and width > 1 and names:
+        return next((index for index in reversed(range(min(width, len(names))))
+                     if _RATE_COLUMN.search(names[index])), width - 1)
+    return width - 1
 
 
 def verify_ground_truth(benchmark_path: Path = BENCHMARK_PATH, db_path: Path = DB_V2_PATH) -> dict:
@@ -515,7 +551,8 @@ def _evaluate_sql_result_value(
             passed = _matches_group_values(actual_rows[0], values, tol, exact_count=True)
         return passed, None if passed else "multi_value_mismatch"
     if answer_type == "table_grouped":
-        passed = compare_grouped_rows(actual_rows, q["expected_value"], tol, value_units=value_units)
+        passed = compare_grouped_rows(actual_rows, q["expected_value"], tol, value_units=value_units,
+                                     actual_columns=actual_columns)
         return passed, None if passed else "grouped_table_mismatch"
     if not (is_scalar or is_hybrid):
         return False, None
@@ -527,10 +564,7 @@ def _evaluate_sql_result_value(
         return False, "non_numeric_result"
 
     row = actual_rows[0]
-    target_column = len(row) - 1
-    if strict and is_rate and len(row) > 1 and actual_columns:
-        target_column = next((index for index in reversed(range(min(len(row), len(actual_columns))))
-                              if _RATE_COLUMN.search(actual_columns[index])), target_column)
+    target_column = _target_measure_column(len(row), actual_columns, strict and is_rate)
     primary = row[target_column]
     # 旧比率口径也允许检查首行其他列，以兼容同时返回分子和分母的回答。
     candidates = (primary, *row[:-1]) if is_rate and not strict else (primary,)

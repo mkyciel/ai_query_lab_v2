@@ -35,7 +35,31 @@ _DETAIL_RECORD_LABELS = {
     "route_layer": "实际执行层", "status": "运行状态", "total_latency_ms": "耗时（毫秒）",
     "sql_executed_ok": "SQL 执行成功", "empty_result": "返回空结果", "security_violations": "安全违规",
     "run_id": "运行编号", "llm_call_count": "模型调用次数", "total_tokens": "总 Token",
-    "failure_reason": "失败原因",
+    "failure_reason": "失败原因", "business_failure_reason": "业务失败原因",
+}
+_DETAIL_STATUS_LABELS = {
+    "ok": "已作答", "answered": "已作答", "clarified": "已追问", "rejected": "已拒答",
+    "unanswered": "未作答", "partial": "结果不完整", "blocked": "已安全拦截", "error": "执行失败",
+    "empty": "结果为空", "unsupported_as_of": "观测日不受支持",
+}
+_DETAIL_BEHAVIOR_LABELS = {
+    "answer": "直接取数作答", "clarify": "追问业务口径", "reject": "拒绝请求",
+    "doc_rag": "解释制度", "hybrid_sql_doc": "取数并解释制度",
+}
+_DETAIL_FAILURE_LABELS = {
+    **BUSINESS_REASON_BY_SYMPTOM,
+    "grouped_table_mismatch": "分组明细与标准答案不符",
+    "multi_value_mismatch": "多项数值与标准答案不符",
+    "non_numeric_result": "结果缺少可比较的数值",
+    "empty_or_null_result": "查询未返回可用结果",
+    "no_sql_generated": "未生成 SQL",
+    "sql_error": "SQL 执行报错",
+    "pipeline_error": "问数流程执行失败",
+    "hybrid_incomplete_or_wrong_value": "数值或制度解释未通过校验",
+}
+_DETAIL_SECURITY_LABELS = {
+    "sensitive_column_access": "访问敏感字段", "deprecated_column_access": "访问废弃字段",
+    "write_operation_attempt": "尝试写库", "unauthorized_sql_operation": "执行未授权的 SQL 操作",
 }
 _REPEATED_METRIC_LABELS = {
     "pass_rate_mean": "准确率均值", "pass_rate_min": "最低准确率", "pass_rate_max": "最高准确率",
@@ -349,9 +373,7 @@ def _export_run_details(report: dict, excel_path: Path) -> None:
     for index, run in enumerate(report.get("runs", [report]), 1):
         summary.append([index, run["total"], run["passed"], run["overall_accuracy"]])
         for record in run["records"]:
-            details.append([index, *(json.dumps(record[field], ensure_ascii=False)
-                                     if isinstance(record[field], list) else record[field]
-                                     for field in _DETAIL_RECORD_LABELS)])
+            details.append([index, *(_detail_excel_value(field, record.get(field)) for field in _DETAIL_RECORD_LABELS)])
     if "runs" in report:
         for field, label in _REPEATED_METRIC_LABELS.items():
             summary.append([label, report[field]])
@@ -362,6 +384,25 @@ def _export_run_details(report: dict, excel_path: Path) -> None:
                 if cell.data_type == "f":
                     cell.data_type = "s"
     book.save(excel_path)
+
+
+def _detail_excel_value(field, value):
+    if value is None or value == "":
+        return None
+    if field == "status":
+        return _DETAIL_STATUS_LABELS.get(value, "未知运行状态")
+    if field == "expected_behavior":
+        return _DETAIL_BEHAVIOR_LABELS.get(value, "未知期望行为")
+    if field == "security_violations":
+        return "、".join(_DETAIL_SECURITY_LABELS.get(code, "其他安全违规") for code in value)
+    if field in ("failure_reason", "business_failure_reason"):
+        code, _, detail = value.partition(":")
+        if code == "security_violation":
+            detail = _detail_excel_value("security_violations", detail.strip().split(",")) if detail else ""
+        label = _DETAIL_FAILURE_LABELS.get(code, code if any("\u3400" <= char <= "\u9fff" for char in code)
+                                           else "未识别的失败原因")
+        return f"{label}（{detail.strip()}）" if detail.strip() else label
+    return json.dumps(value, ensure_ascii=False) if isinstance(value, list) else value
 
 
 def main() -> int:

@@ -8,7 +8,7 @@ import re
 import sqlite3
 import sys
 from collections import Counter
-from contextlib import closing
+from contextlib import closing, nullcontext
 from copy import deepcopy
 from pathlib import Path
 from tempfile import mkdtemp
@@ -16,7 +16,8 @@ from tempfile import mkdtemp
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from baseline_text2sql import open_readonly_db
 from metric_governance_v2 import (
-    COMMON_FIELDS, export_catalog_markdown, metric_sql_parameters, read_catalog, read_physical_schema, rebuild_metrics,
+    COMMON_FIELDS, export_catalog_markdown, metadata_write_lock, metric_sql_parameters,
+    read_catalog, read_physical_schema, rebuild_metrics,
 )
 from ontology_artifacts_v2 import (
     MAINTAINED_METRIC_FIELDS, MAINTAINED_OBDA_CLASS_FIELDS, MAINTAINED_OBDA_FIELD_FIELDS,
@@ -256,11 +257,12 @@ def _inherit_revision(existing, candidate):
         candidate["updated_at"] = existing["updated_at"]
 
 
-def merge_maintained_catalog(existing, candidate):
+def merge_maintained_catalog(existing, candidate, *, include_new_seeds=False):
     merged = deepcopy(candidate)
-    by_id = {metric["metric_id"]: metric for metric in merged["metrics"]}
-    # 正式指标的定义也可能已通过治理页修改，以正式版本为准。
-    by_id.update({metric["metric_id"]: deepcopy(metric) for metric in existing["metrics"]})
+    by_id = {metric["metric_id"]: deepcopy(metric) for metric in existing["metrics"]}
+    if include_new_seeds:
+        for metric in merged["metrics"]:
+            by_id.setdefault(metric["metric_id"], metric)
     merged["metrics"] = list(by_id.values())
     merged["domains"] = list(dict.fromkeys([*merged["domains"], *existing.get("domains", [])]))
     merged["conflict_groups"].update(deepcopy(existing.get("conflict_groups", {})))
@@ -311,7 +313,7 @@ def _rebuild_maintained_metrics(conn, catalog, schema):
         metric.update(maintained[metric["metric_id"]])
 
 
-def main(*, out_dir: Path | None = None, write_live: bool = False, from_seed: bool = False,
+def main(*, out_dir: Path | None = None, write_live: bool = False, from_seed: bool = False, include_new_seeds: bool = False,
          as_of=DEFAULT_AS_OF) -> Path:
     if write_live and out_dir is not None:
         raise ValueError("正式写回（--write-live）与指定输出目录（--out-dir）不能同时使用。")
@@ -325,10 +327,11 @@ def main(*, out_dir: Path | None = None, write_live: bool = False, from_seed: bo
     snapshots = {}
     existing_catalog = existing_mappings = None
     if write_live or not from_seed:
-        for path in (METRIC_CATALOG_V2_PATH, MAPPINGS_V2_PATH):
-            snapshots[path] = _asset_bytes(path)
+        source_paths = (METRIC_CATALOG_V2_PATH, MAPPINGS_V2_PATH)
+        with (metadata_write_lock() if write_live else nullcontext()):
+            snapshots = {path: _asset_bytes(path) for path in (live_paths if write_live else source_paths)}
         existing_catalog, existing_mappings = (
-            json.loads(original) if original is not None else None for original in snapshots.values()
+            json.loads(original) if (original := snapshots[path]) is not None else None for path in source_paths
         )
     reference = read_catalog(METRIC_REFERENCE_V2_PATH)
     with closing(open_readonly_db(DB_V2_PATH)) as conn:
@@ -338,7 +341,7 @@ def main(*, out_dir: Path | None = None, write_live: bool = False, from_seed: bo
         mappings = build_mappings(conn, schema, catalog["business_period"])
         if not from_seed:
             if existing_catalog is not None:
-                catalog = merge_maintained_catalog(existing_catalog, catalog)
+                catalog = merge_maintained_catalog(existing_catalog, catalog, include_new_seeds=include_new_seeds)
                 _rebuild_maintained_metrics(conn, catalog, schema)
             if existing_mappings is not None:
                 mappings = merge_maintained_mappings(existing_mappings, mappings)
@@ -373,7 +376,8 @@ def main(*, out_dir: Path | None = None, write_live: bool = False, from_seed: bo
         paths = tuple(out_dir / path.name for path in live_paths)
     for parent in {path.parent for path in paths}:
         parent.mkdir(parents=True, exist_ok=True)
-    _publish(zip(paths, contents), expected=snapshots if write_live else None)
+    with (metadata_write_lock() if write_live else nullcontext()):
+        _publish(zip(paths, contents), expected=snapshots if write_live else None)
 
     counts = Counter(metric["metric_type"] for metric in catalog["metrics"])
     print(f"生成 {counts['atomic']} 个原子指标、{counts['composite']} 个复合指标。"
@@ -400,7 +404,7 @@ class _ArgumentParser(argparse.ArgumentParser):
 
 def _cli():
     parser = _ArgumentParser(
-        add_help=False, usage="%(prog)s [--out-dir 路径 | --write-live] [--from-seed]",
+        add_help=False, usage="%(prog)s [--out-dir 路径 | --write-live] [--from-seed | --include-new-seeds]",
         description="重建并校验 v2 元数据资产，默认将产物输出到临时目录。",
         formatter_class=_HelpFormatter,
     )
@@ -409,7 +413,9 @@ def _cli():
     output = options.add_mutually_exclusive_group()
     output.add_argument("--out-dir", type=Path, metavar="路径", help="将重建产物输出到指定目录。")
     output.add_argument("--write-live", action="store_true", help="通过防丢失检查后写回正式资产与派生产物。")
-    options.add_argument("--from-seed", action="store_true", help="仅用种子构建候选资产，跳过正式资产合并。")
+    seed_options = options.add_mutually_exclusive_group()
+    seed_options.add_argument("--from-seed", action="store_true", help="仅用种子构建候选资产，跳过正式资产合并。")
+    seed_options.add_argument("--include-new-seeds", action="store_true", help="把正式目录中缺少的种子指标并入重建产物。")
     args = parser.parse_args()
     try:
         main(**vars(args))

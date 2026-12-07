@@ -74,9 +74,14 @@ class TestResultInspection(unittest.TestCase):
     def test_share_requires_both_measures_when_requested(self):
         spec = {"derived_calcs": ["share"], "requires_quantity": True}
         question = "分地区查件数和各自份额"
-        for rows, value in (([{"地区": "华南", "件数": 4}], None), (None, 4)):
+        for rows, value in (([{"地区": "华南", "件数": 4}], None), (None, 4),
+                            ([{"渠道": "自营", "金额": 400, "笔数": 4}], None)):
             self.assertIn("请补充占比列", inspect_query_result(question, None, rows, value, analysis_spec=spec))
         self.assertIsNone(inspect_query_result(question, None, [{"件数": 4, "份额": 0.2}], None, analysis_spec=spec))
+        self.assertIsNone(inspect_query_result(question, None, [{"件数": 4, "构成": "20%"}], None, analysis_spec=spec))
+        self.assertIn("请补充非占比的数值列", inspect_query_result(
+            question, None, [{"份额": 0.2, "环比": 0.1}], None, analysis_spec=spec,
+        ))
         self.assertIn("全部为空", inspect_query_result(question, None, [{"份额": None}], None, analysis_spec=spec))
 
     def test_full_share_totals_support_both_scales_and_skip_partial_results(self):
@@ -133,8 +138,13 @@ class TestQualityRetry(unittest.TestCase):
                            model_caller=caller)
         self.assertEqual(result["generated_sql"], sql)
         self.assertIsNone(result["rows"][0]["mom"])
+        self.assertEqual(result["status"], "partial")
+        self.assertIn("环比列存在空值", result["quality_failure_reason"])
+        self.assertIn(result["quality_failure_reason"], result["answer_text"])
         retry, = layer_steps(result, L5_RETRY)
         self.assertEqual(retry["status"], "error")
+        self.assertFalse(retry["matched"])
+        self.assertIn(result["quality_failure_reason"], retry["reason"])
         self.assertEqual(caller.call_count, 3)
 
     def test_scalar_change_rate_keeps_column_name_for_quality_checks(self):
@@ -177,7 +187,7 @@ class TestQualityRetry(unittest.TestCase):
         self.assertIn("YYYY-MM", retry["trigger"])
 
     def test_l1_share_requirements_reach_l0_and_retry(self):
-        first = "SELECT region, SUM(disbursed_amount) AS amount FROM dwd_loan_application GROUP BY region"
+        first = "SELECT region, SUM(disbursed_amount) AS amount, COUNT(*) AS 笔数 FROM dwd_loan_application GROUP BY region"
         fixed = """SELECT region, SUM(disbursed_amount) AS amount,
             SUM(disbursed_amount) / SUM(SUM(disbursed_amount)) OVER () AS share
             FROM dwd_loan_application WHERE loan_status = 'disbursed' GROUP BY region;"""

@@ -39,7 +39,11 @@ class UnsupportedAsOfError(ValueError):
 
 def _check_as_of_mode(metric, as_of):
     if metric.get("as_of_mode") == "current_only" and as_of != DEFAULT_AS_OF:
-        raise UnsupportedAsOfError(f"该指标仅支持默认观测日（{DEFAULT_AS_OF}），暂不支持按 {as_of} 回算。")
+        raise UnsupportedAsOfError(unsupported_as_of_message(as_of))
+
+
+def unsupported_as_of_message(as_of: str) -> str:
+    return f"该指标仅支持默认观测日（{DEFAULT_AS_OF}），暂不支持按 {as_of} 回算。"
 
 
 def _checked_date(value, label: str) -> str | None:
@@ -184,11 +188,35 @@ def _retrieval_text(value):
     return re.sub(r"(?<=[\u3400-\u9fff])\s+|\s+(?=[\u3400-\u9fff])", "", value).strip()
 
 
-def _mentions(text, term):
+def _mention_pattern(term):
     # 缩写和指标 ID 使用 ASCII 边界，以兼容“查CAC”和 M1+ 这样的写法。
     prefix = r"(?<![a-z0-9_])" if re.match(r"[a-z0-9_]", term) else ""
     suffix = r"(?![a-z0-9_+])" if re.search(r"[a-z0-9_+]$", term) else ""
-    return bool(re.search(prefix + re.escape(term) + suffix, text))
+    return prefix + re.escape(term) + suffix
+
+
+def _mentions(text, term):
+    return bool(re.search(_mention_pattern(term), text))
+
+
+def detect_current_only_metric(question: str, registry: dict | None = None) -> dict | None:
+    """仅依据目录中的指标名或别名，识别问句明确点名的期末指标。"""
+    query = _retrieval_text(question)
+    registry = load_registry() if registry is None else registry
+    metrics = registry["metrics"]
+    mentions = [(match.start(), match.end(), index)
+                for index, metric in enumerate(metrics)
+                for term in map(_retrieval_text, (metric["name"], *metric.get("aliases", ())))
+                if term for match in re.finditer(_mention_pattern(term), query)]
+    # 完整指标名覆盖同一位置的短别名，独立出现的多个指标仍视为歧义。
+    matches = {index for start, end, index in mentions
+               if not any(left <= start and end <= right and (left, right) != (start, end)
+                          for left, right, _ in mentions)}
+    if len(matches) == 1:
+        metric = metrics[matches.pop()]
+        if metric.get("as_of_mode") == "current_only":
+            return metric
+    return None
 
 
 def _chinese_grams(text):
@@ -628,12 +656,23 @@ def resolve_with_metric_layer(question, conn, as_of=DEFAULT_AS_OF, llm_caller=No
     items = details.setdefault("items", {})
     items["处理模式"] = "未命中"
     analysis_spec = _analysis_spec({})
+    current_only_metric = None
 
     def no_match(reason, **extra):
+        if current_only_metric:
+            return unsupported(unsupported_as_of_message(as_of))
         return {"matched": False, "mode": "none", "reason": reason, "analysis_spec": analysis_spec, **extra}
+
+    def unsupported(reason):
+        items["处理模式"] = "观测日不受支持"
+        return {"matched": False, "mode": "none", "reason": reason, "analysis_spec": analysis_spec,
+                "status": "unsupported_as_of", "stop_routing": True, "answer_text": reason, "generated_sql": None}
 
     try:
         registry = load_registry()
+        as_of = _checked_date(as_of, "全局业务观测日") or DEFAULT_AS_OF
+        if as_of != DEFAULT_AS_OF:
+            current_only_metric = detect_current_only_metric(question, registry)
         candidates = retrieve_candidate_metrics(question, registry)
         items["候选指标摘要"] = {"数量": len(candidates), "代表指标": [item["name"] for item in candidates[:5]]}
         items["候选召回指标"] = [
@@ -641,7 +680,6 @@ def resolve_with_metric_layer(question, conn, as_of=DEFAULT_AS_OF, llm_caller=No
         ]
         if not candidates:
             return no_match("本地召回未找到相关标准指标")
-        as_of = _checked_date(as_of, "全局业务观测日") or DEFAULT_AS_OF
         caller = llm_caller if llm_caller is not None else _call_metric_llm
         system_prompt, sections = _intent_prompt(candidates, registry, as_of)
         details["injected_to_model"] = {"L1 意图模型提示词": system_prompt}
@@ -651,6 +689,8 @@ def resolve_with_metric_layer(question, conn, as_of=DEFAULT_AS_OF, llm_caller=No
     except (OSError, RuntimeError, ValueError, KeyError, IndexError, TypeError) as exc:
         return no_match(f"L1 意图解析失败（{type(exc).__name__}）", status="error")
 
+    if current_only_metric:
+        return unsupported(unsupported_as_of_message(as_of))
     if not isinstance(intent, dict):
         return no_match("L1 意图必须是 JSON 对象")
     analysis_spec = _analysis_spec(intent)
@@ -698,8 +738,7 @@ def resolve_with_metric_layer(question, conn, as_of=DEFAULT_AS_OF, llm_caller=No
         for key in metric_ids:
             _check_as_of_mode(index[key], effective_as_of)
     except UnsupportedAsOfError as exc:
-        items["处理模式"] = "观测日不受支持"
-        return no_match(str(exc), status="unsupported_as_of", stop_routing=True, answer_text=str(exc))
+        return unsupported(str(exc))
     except ValueError as exc:
         return _guidance(details, cards, str(exc), analysis_spec)
     if (mode == "guidance_only" or metric_id is None or len(cards) > 1

@@ -1,13 +1,14 @@
 """v2 指标目录、依赖关系与只读实库试算。"""
 from __future__ import annotations
 
+import fcntl
 import json
 import math
 import os
 import re
 import sqlite3
 import tempfile
-from contextlib import closing
+from contextlib import closing, contextmanager, nullcontext
 from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
@@ -15,7 +16,7 @@ from threading import Lock
 from time import perf_counter
 
 from baseline_text2sql import open_readonly_db
-from project_paths import DB_V2_PATH, DEFAULT_AS_OF, METRIC_CATALOG_V2_PATH, METRIC_EXPORT_V2_PATH
+from project_paths import DB_V2_PATH, DEFAULT_AS_OF, METRIC_CATALOG_V2_PATH, METRIC_EXPORT_V2_PATH, PLATFORM_DATA_DIR
 from security_policy_v2 import effective_sensitive_columns, is_sensitive_column
 
 METRIC_ID = re.compile(r"[a-z][a-z0-9_]{1,63}", re.ASCII)
@@ -227,12 +228,14 @@ def _normalize_metric(source, catalog, schema):
         notes = _text(source, "calculation_notes", optional=True)
         if notes:
             metric["calculation_notes"] = notes
+    if source.get("clarify_note") is not None:
+        note = _text(source, "clarify_note", optional=True)
+        if note:
+            metric["clarify_note"] = note
     if "spans_entities" in source:
         if type(source["spans_entities"]) is not bool:
             raise GovernanceError("spans_entities 必须为布尔值。")
         metric["spans_entities"] = source["spans_entities"]
-    if "clarify_note" in source:
-        metric["clarify_note"] = _text(source, "clarify_note", optional=True)
     if not METRIC_ID.fullmatch(metric["metric_id"]):
         raise GovernanceError("metric_id 必须为 2–64 位小写英文字母、数字或下划线，并以字母开头。")
     metric.update(metric_type=metric_type,
@@ -535,6 +538,19 @@ def export_catalog_markdown(catalog: dict) -> str:
 
 
 _WRITE_LOCK = Lock()
+_METADATA_LOCK_PATH = PLATFORM_DATA_DIR / ".metadata_write.lock"
+
+
+@contextmanager
+def metadata_write_lock():
+    """所有正式元数据发布共用同一把进程内线程锁与跨进程文件锁。"""
+    _METADATA_LOCK_PATH.parent.mkdir(parents=True, exist_ok=True)
+    with _WRITE_LOCK, _METADATA_LOCK_PATH.open("a", encoding="utf-8") as lock_file:
+        fcntl.flock(lock_file, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(lock_file, fcntl.LOCK_UN)
 
 
 class MetricGovernance:
@@ -584,7 +600,7 @@ class MetricGovernance:
                 "affected_downstream_values": affected}
 
     def save(self, draft, metric_id=None, *, expected_revision=None):
-        with _WRITE_LOCK:
+        with metadata_write_lock():
             catalog = self.read()
             if metric_id is not None:
                 _check_revision(catalog, expected_revision)
@@ -596,7 +612,7 @@ class MetricGovernance:
                     "affected_downstream_values": affected, "revision": catalog["revision"]}
 
     def delete(self, metric_id, *, expected_revision=None):
-        with _WRITE_LOCK:
+        with metadata_write_lock():
             catalog = self.read()
             _check_revision(catalog, expected_revision)
             metrics = _metric_index(catalog)
@@ -619,7 +635,7 @@ class MetricGovernance:
         write_catalog(self.catalog_path, catalog)
 
     def export(self, *, write=False):
-        with _WRITE_LOCK:
+        with (metadata_write_lock() if write else nullcontext()):
             catalog = self.read()
             markdown = export_catalog_markdown(catalog)
             if write:

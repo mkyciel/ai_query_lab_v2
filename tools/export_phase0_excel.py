@@ -57,7 +57,6 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=OUT_PATH)
     args = parser.parse_args()
 
-    blind = is_blind_benchmark(args.benchmark)
     if args.report.resolve() == args.benchmark.resolve():
         parser.error("报告与题集必须使用不同文件")
     if args.out.resolve() in (args.benchmark.resolve(), args.report.resolve()):
@@ -68,7 +67,7 @@ def main() -> None:
             raise ValueError("JSON 报告应为对象")
     except (OSError, ValueError):
         parser.error("无法读取评测报告，请检查文件及 JSON 格式。")
-    blind = is_blind_benchmark(args.benchmark, report=report) or blind
+    blind = is_blind_benchmark(args.benchmark, report=report, report_path=args.report)
     if not blind:
         bench = json.loads(args.benchmark.read_text(encoding="utf-8"))
         blind = is_blind_benchmark(benchmark=bench)

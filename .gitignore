@@ -3,4 +3,5 @@ __pycache__/
 .DS_Store
 .env
 data/platform/model_provider.json
+data/platform/.metadata_write.lock
 logs/llm_calls/*.jsonl

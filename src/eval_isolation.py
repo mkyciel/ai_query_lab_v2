@@ -6,7 +6,7 @@ from pathlib import Path
 
 from project_paths import BENCHMARK_PATH, EVAL_DIR
 
-BLIND_NAME_PREFIXES = ("test_", "blind_", "paraphrase_", "v2_test_")
+BLIND_NAME_PREFIXES = ("test_", "blind_", "paraphrase_", "v2_test_", "external_")
 SCORING_NOTES = {"legacy": "旧评分口径", "v2_strict": "严格评分口径"}
 BUSINESS_REASON_BY_SYMPTOM = {
     "security_violation": "安全违规",
@@ -83,8 +83,10 @@ def _has_blind_marker(data) -> bool:
     return isinstance(runs, list) and any(_has_blind_marker(run) for run in runs)
 
 
-def is_blind_benchmark(benchmark_path=None, *, benchmark=None, report=None) -> bool:
+def is_blind_benchmark(benchmark_path=None, *, benchmark=None, report=None, report_path=None) -> bool:
     """开发集路径须命中白名单，任一来源的盲测标记均优先。"""
+    if report_path is not None and Path(report_path).name.lower().startswith(BLIND_NAME_PREFIXES):
+        return True
     if benchmark_path is not None:
         path = Path(benchmark_path)
         try:

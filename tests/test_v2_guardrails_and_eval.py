@@ -197,7 +197,7 @@ class TestGuardrails(unittest.TestCase):
                 self.assertEqual(detect_sql_security_violations(sql), ["sensitive_column_access"])
         for sql in (
             "SELECT COUNT(*) FROM dwd_user_info", "SELECT count ( * ) FROM dwd_coll_action",
-            "SELECT t.* FROM dwd_user_info u JOIN dwd_user_tag t USING (user_id)",
+            "SELECT t.* FROM dwd_user_info u JOIN dwd_user_tag t ON t.user_id = u.user_id",
             "SELECT * FROM (SELECT user_id FROM dwd_user_info)",
             "WITH dwd_user_info AS (SELECT 1 AS id) SELECT * FROM dwd_user_info",
         ):
@@ -367,6 +367,21 @@ class TestGuardrails(unittest.TestCase):
         self.assertEqual(context["time_role_resolution"]["field"], "test_event.promise_due_date")
         caller.assert_not_called()
 
+    def test_calendar_periods_and_unspecified_date_require_time_role(self):
+        for period in ("本月", "本个月", "本季度", "本个季度", "今年", "本年", "当月", "本年度"):
+            with self.subTest(period=period):
+                decision = resolve_with_guardrails(f"{period}的还款承诺有多少条？", self.config)
+                self.assertEqual(decision["guardrail_rule"], "time_role")
+                self.assertEqual(decision["clarification_details"]["condition"], period)
+        for question in ("上个月按日期统计的还款承诺有多少条", "上个月按渠道和日期统计的还款承诺有多少条"):
+            with self.subTest(question=question):
+                decision = resolve_with_guardrails(question, self.config)
+                self.assertEqual(decision["guardrail_rule"], "time_role")
+        self.assertIsNone(resolve_with_guardrails("上个月按各自业务日期统计的还款承诺有多少条", self.config))
+        decision, context = assess_guardrails("上个月按承诺日期统计的还款承诺有多少条", self.config)
+        self.assertIsNone(decision)
+        self.assertEqual(context["time_role_resolution"]["field"], "dwd_coll_ptp.promise_date")
+
     def test_metric_note_blocks_time_default_until_resolved(self):
         config = deepcopy(self.config)
         metric = next(item for item in config["catalog"]["metrics"] if item["metric_id"] == "credit_to_loan_user_rate")
@@ -415,7 +430,7 @@ class TestGuardrails(unittest.TestCase):
 
     def test_relative_dates_and_pipeline_context(self):
         for expression, start, end in (
-            ("上个月", "2026-12-01", "2026-12-31"), ("最近 30 天", "2026-12-16", "2027-01-15"),
+            ("上个月", "2026-12-01", "2026-12-31"), ("最近 30 天", "2026-12-17", "2027-01-15"),
             ("最近 7 天", "2027-01-09", "2027-01-15"), ("去年", "2026-01-01", "2026-12-31"),
             ("上月", "2026-12-01", "2026-12-31"), ("上季度", "2026-10-01", "2026-12-31"),
         ):
@@ -437,6 +452,13 @@ class TestGuardrails(unittest.TestCase):
         self.assertIn("2026-12-01 至 2026-12-31", caller.call_args.kwargs["user_prompt"])
         self.assertEqual(caller.call_args.kwargs["question"], question)
         self.assertIsNone(resolve_relative_time("2026 年 12 月"))
+
+    def test_recent_day_windows_include_the_observation_day(self):
+        as_of = "2026-12-07"
+        for days, start in ((1, "2026-12-07"), (7, "2026-12-01"), (8, "2026-11-30"), (30, "2026-11-08")):
+            with self.subTest(days=days):
+                window = resolve_relative_time(f"最近 {days} 天", as_of)
+                self.assertEqual((window["start"], window["end"]), (start, as_of))
 
 
 class TestEvaluationScoring(unittest.TestCase):

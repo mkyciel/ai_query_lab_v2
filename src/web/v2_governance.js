@@ -506,7 +506,7 @@
       answer_type: d.answer_type, conflict_group: d.conflict_group || null, business_definition: d.business_definition.trim(),
       default_time_field: d.default_time_field, calculation_notes: d.calculation_notes.trim(),
       as_of_mode: d.as_of_mode || 'point_in_time', spans_entities: Boolean(d.spans_entities),
-      clarify_note: (d.clarify_note || '').trim() || null
+      clarify_note: (d.clarify_note || '').trim()
     };
     if (d.metric_type === 'atomic') {
       return {...common, primary_tables: [...new Set([d.source_table, ...d.extra_tables])], source_table: d.source_table,

@@ -509,6 +509,15 @@ class TestV2Http(GovernanceTestCase):
         for payload in ({"spans_entities": "true"}, {"clarify_note": ["确认"]}):
             status, _ = self.request("PUT", METRICS + "/test_users", {"expected_revision": created["revision"], **payload})
             self.assertEqual(status, 400)
+        revision = created["revision"]
+        for note in (None, "", "  "):
+            with self.subTest(note=note):
+                status, saved = self.request("PUT", METRICS + "/test_users",
+                                             {"expected_revision": revision, "clarify_note": note})
+                self.assertEqual(status, 200)
+                self.assertNotIn("clarify_note", saved["metric"])
+                self.assertNotIn("clarify_note", self.current("test_users"))
+                revision = saved["revision"]
 
     def test_calculation_notes_round_trip_validation_and_clear(self):
         path = METRICS + "/test_users"

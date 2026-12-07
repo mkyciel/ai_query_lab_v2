@@ -24,7 +24,7 @@ import validate_ontology_v2 as validator
 from baseline_text2sql import (
     detect_sql_security_violations, filter_sensitive_ddl, get_database_ddl, guarded_readonly_db, open_readonly_db,
 )
-from llm_audit import L0, L1, L2, L4_ROUTER
+from llm_audit import L0, L1, L2, L4_ROUTER, L5_ATTRIBUTION
 from metric_governance_v2 import (
     GovernanceError, MetricGovernance, execute_scalar, metric_sql_parameters, read_business_period,
     read_catalog, read_physical_schema,
@@ -40,6 +40,39 @@ from tests.test_v2_metadata_governance import MemorySocket, atomic
 
 
 class TestPublishedSensitivePolicy(unittest.TestCase):
+    def test_implicit_joins_are_denied_before_execution_in_all_sql_modes(self):
+        expected = ["unauthorized_sql_operation"]
+        right = "(SELECT 1 AS n) AS b"
+        for join in (f"NATURAL /* 说明 */ LEFT JOIN {right}", f"JOIN {right} USING /* 说明 */ (n)"):
+            for wrap in (lambda sql: sql, lambda sql: f"WITH result AS ({sql}) SELECT * FROM result",
+                         lambda sql: f"SELECT * FROM ({sql})"):
+                sql = wrap(f"SELECT n FROM (SELECT 1 AS n) AS a {join}")
+                with self.subTest(sql=sql):
+                    self.assertEqual(detect_sql_security_violations(sql), expected)
+                    l0 = run_query("查看汇总结果", PluginConfig(), model_caller=Mock(return_value=(sql, {})))
+                    self.assertEqual((l0["status"], l0["value"]), ("blocked", None))
+                    self.assertEqual(l0["trace"][-1]["security_violations"], expected)
+                    with guarded_readonly_db() as (conn, blocked):
+                        chunk = {"doc_id": "样例制度", "source": "测试资料", "title": "样例", "score": 1, "content": "合成说明"}
+                        reply = {"can_answer_by_rag": True, "mode": "hybrid_sql_doc", "answer_text": "口径说明",
+                                 "cited_doc_ids": [chunk["doc_id"]], "sql": sql}
+                        with patch.object(hybrid_rag, "retrieve_chunks", return_value=[chunk]):
+                            l3 = hybrid_rag.resolve_with_hybrid_rag(
+                                "核对统计口径和数值", conn, llm_caller=Mock(return_value=reply),
+                                semantic_intent={"query_intent": "hybrid_data_policy"},
+                            )
+                        self.assertEqual(l3["security_violations"], expected)
+                        trace = []
+                        model = Mock(return_value=({"done": False, "step_goal": "核对汇总数据", "sql": sql}, {}))
+                        result = run_attribution_analysis("分析汇总变化", conn, DEFAULT_AS_OF, model_caller=model,
+                                                          trace=trace, use_ontology=False, max_steps=1)
+                        self.assertIsNone(result["generated_sql"])
+                        self.assertEqual(trace[0]["security_violations"], expected)
+                        self.assertEqual(blocked, [])
+        self.assertEqual(detect_sql_security_violations(
+            """SELECT 'NATURAL JOIN USING (n)' AS "NATURAL JOIN" /* JOIN b USING (n) */"""
+        ), [])
+
     def test_mapping_publication_updates_every_query_entry(self):
         age_sql = 'SELECT AVG(u."age") FROM dwd_user_info AS u'
         same_name_sql = 'SELECT "etl_load_time" FROM dwd_user_tag LIMIT 1'
@@ -194,6 +227,43 @@ class TestPublishedSensitivePolicy(unittest.TestCase):
 
 
 class TestUnifiedObservationDate(unittest.TestCase):
+    def test_current_only_metric_cannot_fall_through_on_l1_miss(self):
+        question = "实还本金金额"
+        as_of = "2026-06-30"
+        caller = Mock(return_value=({"mode": "none"}, {}))
+        with patch("pipeline_engine._run_l0") as l0:
+            response = run_query(question, PluginConfig(metric_layer=True), as_of=as_of, model_caller=caller)
+        caller.assert_called_once()
+        l0.assert_not_called()
+        self.assertEqual((response["route_layer"], response["status"]), (L1, "unanswered"))
+        self.assertTrue(response["unsupported_as_of"])
+        self.assertIsNone(response["generated_sql"])
+        self.assertIsNone(response["value"])
+        self.assertIn(as_of, response["answer_text"])
+
+    def test_current_only_metric_is_stopped_before_attribution(self):
+        question = "实还本金金额为什么下降？"
+        route = {"safety_action": "allow", "query_intent": "attribution_analysis", "reason": "分析波动"}
+        for plugin in ("metric_layer", "guardrails"):
+            with self.subTest(plugin=plugin), patch("pipeline_engine.run_attribution_analysis") as attribution:
+                caller = Mock(return_value=(route, {}))
+                config = PluginConfig(agent_orchestrator=True, **{plugin: True})
+                response = run_query(question, config, as_of="2026-06-30", model_caller=caller)
+                attribution.assert_not_called()
+                self.assertEqual((response["route_layer"], response["status"]), (L5_ATTRIBUTION, "unanswered"))
+                self.assertTrue(response["unsupported_as_of"])
+                self.assertIsNone(response["generated_sql"])
+
+    def test_current_only_detection_requires_an_unambiguous_catalog_term(self):
+        current = {"name": "期末库存", "aliases": ["期末余额", "余额"], "as_of_mode": "current_only"}
+        history = {"name": "历史库存", "aliases": ["余额"], "as_of_mode": "point_in_time"}
+        registry = {"metrics": [current, history]}
+        self.assertEqual(metric_layer.detect_current_only_metric("期末库存是多少？", registry), current)
+        self.assertEqual(metric_layer.detect_current_only_metric("期末余额是多少？", registry), current)
+        self.assertIsNone(metric_layer.detect_current_only_metric("余额是多少？", registry))
+        self.assertIsNone(metric_layer.detect_current_only_metric("库存是多少？", registry))
+        self.assertIsNone(metric_layer.detect_current_only_metric("对比期末库存和历史库存", registry))
+
     def test_default_date_only_appears_in_project_paths(self):
         paths = [*(ROOT / "src").rglob("*.py"), ROOT / "src" / "web" / "index.html",
                  *(ROOT / "data" / "platform").rglob("*.json")]

@@ -34,6 +34,7 @@
     ['retry_success', ['重试成功', 'good']], ['retry_succeeded', ['重试成功', 'good']], ['retried', ['已重试', 'info']],
     ['retry_failed', ['重试失败', 'bad']], ['error', ['执行失败', 'bad']],
     ['failed', ['失败', 'bad']], ['unanswered', ['未回答', 'warn']], ['empty', ['结果为空', 'warn']],
+    ['partial', ['结果不完整', 'warn']],
     ['unsupported_as_of', ['观测日不受支持', 'warn']],
   ]);
   const expectations = new Map([

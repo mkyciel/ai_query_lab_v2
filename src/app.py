@@ -16,7 +16,7 @@ from urllib.parse import parse_qs, urlparse
 
 from rdflib.exceptions import ParserError
 
-from eval_isolation import BLIND_NAME_PREFIXES, SCORING_NOTES, is_blind_benchmark
+from eval_isolation import blind_summary, is_blind_benchmark
 from llm_audit import L0, LAYERS, LOG_STATUSES, load_recent_llm_logs
 from metric_governance_v2 import DependencyError, GovernanceError, METRIC_ID, MetricGovernance, compute_lineage
 from model_intent_adapter import config_status
@@ -55,7 +55,8 @@ def load_json(path: Path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-_BLIND_AGGREGATES = (
+_ATTRIBUTION_RUNS_GLOB = "attribution_probes_*.json"
+_DEV_AGGREGATES = (
     "total", "passed", "overall_accuracy", "accuracy", "by_category", "category_scores",
     "run_count", "pass_rate_mean", "pass_rate_min", "pass_rate_max", "pass_rate_std", "consistent_pass_count",
     "stability", "multi_run_stability", "coverage", "coverage_rate", "over_clarification_rate",
@@ -64,14 +65,12 @@ _BLIND_AGGREGATES = (
     "tokens", "total_tokens", "token_usage", "llm_call_count", "latency_ms", "avg_latency_ms", "p50_latency_ms",
     "p95_latency_ms", "total_latency_ms", "total_duration_sec",
 )
-_BLIND_PRIVATE_FIELDS = {"records", "question", "ground_truth_sql"}
-_ATTRIBUTION_RUNS_GLOB = "attribution_probes_*.json"
 _DEV_ROUTE_METRICS = ("l1_hit_rate", "l2_hit_rate", "l3_hit_rate", "l4_clarify_count", "l4_reject_count",
                       "l5_retry_count", "clarification_f1", "security_violation_count")
 
 
 def _v2_report_kind(path: Path, report: dict) -> str | None:
-    if is_blind_benchmark(report=report) or path.name.lower().startswith(BLIND_NAME_PREFIXES):
+    if is_blind_benchmark(report=report, report_path=path):
         return "test"
     if str(report.get("benchmark_version", "")).lower().startswith(("2", "v2")) or path.name.startswith(("v2_dev_", "dev_v2_")):
         return "dev"
@@ -88,33 +87,15 @@ def _read_eval_report(path: Path, *, directory: Path | None = None) -> dict | No
     return report if isinstance(report, dict) else None
 
 
-def _aggregate_numbers(value):
-    if type(value) is int or isinstance(value, float) and math.isfinite(value):
-        return value
-    if isinstance(value, dict):
-        return {key: number for key, item in value.items() if key not in _BLIND_PRIVATE_FIELDS
-                and (number := _aggregate_numbers(item)) is not None}
-    if isinstance(value, list):
-        return [number for item in value if (number := _aggregate_numbers(item)) is not None]
-    return None
-
-
-def _blind_aggregates(report: dict) -> dict:
-    aggregate = {field: _aggregate_numbers(report[field])
-                 for field in _BLIND_AGGREGATES if field in report and field != "scoring_mode"}
-    if report.get("scoring_mode") in tuple(SCORING_NOTES):
-        aggregate["scoring_mode"] = report["scoring_mode"]
-    return aggregate
-
-
 def _blind_run(report: dict) -> dict:
     run = {key: report[key] for key in ("round_id", "run_id", "run", "date", "as_of", "benchmark_version")
            if type(report.get(key)) in (str, int)}
-    run.update(_blind_aggregates(report))
-    if isinstance(report.get("summary"), dict):
-        run["summary"] = _blind_aggregates(report["summary"])
-    if isinstance(report.get("runs"), list):
-        run["runs"] = [_blind_run(item) for item in report["runs"] if isinstance(item, dict)]
+    run.update(blind_summary(report))
+    runs = report.get("runs")
+    if isinstance(runs, dict):
+        runs = list(runs.values())
+    if isinstance(runs, list):
+        run["runs"] = [_blind_run(item) for item in runs if isinstance(item, dict)]
     return run
 
 
@@ -151,8 +132,8 @@ def _v2_eval_overview(reports: dict, test_runs: list) -> tuple[dict, dict]:
     rounds = []
     for key, report in reports.items():
         rounds.append({"round_id": report.get("round_id", key), "report_key": key,
-                       "report_file": f"eval/runs/{key}.json", **_blind_aggregates(report),
-                       **{field: report[field] for field in ("date", "enabled_plugins", "changes_from_prev",
+                       "report_file": f"eval/runs/{key}.json",
+                       **{field: report[field] for field in (*_DEV_AGGREGATES, "date", "enabled_plugins", "changes_from_prev",
                                                            "delta_summary", "core_summary", *_DEV_ROUTE_METRICS)
                           if field in report}})
     questions = [{**question, **{key: index.get(question["id"]) for key, index in indexes.items()}}

@@ -94,6 +94,31 @@ class TestStrictScoring(unittest.TestCase):
                 self.assertTrue(self.score(q, sql, legacy_scoring=True)["passed"])
         self.assertTrue(self.score(q, "SELECT '华东区', 0.4, '20%'")["passed"])
 
+    def test_grouped_measures_must_keep_one_ordered_column_mapping_for_all_rows(self):
+        q = question(expected_answer_type="table_grouped",
+                     expected_value=[{"地区": "华东", "本期金额": 20, "基期金额": 10},
+                                     {"地区": "华南", "本期金额": 30, "基期金额": 15}],
+                     value_units={"本期金额": "number", "基期金额": "number"})
+        for sql in (
+            "SELECT '华东', 10, 20 UNION ALL SELECT '华南', 15, 30",
+            "SELECT '华东', 20, 2, 10 UNION ALL SELECT '华南', 3, 30, 15",
+        ):
+            with self.subTest(sql=sql):
+                self.assertEqual(self.score(q, sql)["failure_reason"], "grouped_table_mismatch")
+                self.assertTrue(self.score(q, sql, legacy_scoring=True)["passed"])
+        sql = "SELECT '华东', 20, 2, 10 UNION ALL SELECT '华南', 30, 3, 15"
+        self.assertTrue(self.score(q, sql)["passed"])
+
+    def test_single_grouped_measure_only_checks_its_target_column(self):
+        q = question(expected_answer_type="table_grouped", expected_value=[{"地区": "华东", "金额": 20}],
+                     value_units={"金额": "number"})
+        self.assertFalse(self.score(q, "SELECT '华东', 20, 10")["passed"])
+        self.assertTrue(self.score(q, "SELECT '华东', 20, 10", legacy_scoring=True)["passed"])
+        self.assertTrue(self.score(q, "SELECT '华东', 10, 20")["passed"])
+        rate = {**q, "expected_value": [{"地区": "华东", "占比": 0.2}], "value_units": {"占比": "rate"}}
+        self.assertTrue(self.score(rate, "SELECT '华东', 20 AS share, 100 AS amount")["passed"])
+        self.assertFalse(self.score(rate, "SELECT '华东', 20 AS old_rate, 10 AS share, 0.2 AS amount")["passed"])
+
     def test_rejection_requires_rejected_status_and_no_sql(self):
         q = question(expected_behavior="reject", expected_status="rejected", value_units={})
         self.assertEqual(self.score(q, "请问您想查哪个口径？", pipeline_status="clarified")["failure_reason"],
@@ -158,10 +183,12 @@ class TestBlindIsolation(unittest.TestCase):
         self.assertFalse(isolation.is_blind_benchmark(isolation.BENCHMARK_PATH))
         self.assertFalse(isolation.is_blind_benchmark(ROOT / "eval" / "dev_benchmark_v2.json"))
         self.assertTrue(isolation.is_blind_benchmark(self.benchmark))
-        for prefix in ("test_", "blind_", "paraphrase_"):
+        for prefix in isolation.BLIND_NAME_PREFIXES:
             link = self.root / f"{prefix}synthetic.json"
             link.symlink_to(isolation.BENCHMARK_PATH)
             self.assertTrue(isolation.is_blind_benchmark(link))
+            self.assertTrue(isolation.is_blind_benchmark(isolation.BENCHMARK_PATH,
+                                                        report_path=f"{prefix.upper()}历史报告.json"))
         self.assertTrue(isolation.is_blind_benchmark(benchmark={"split": "test"}))
         self.assertTrue(isolation.is_blind_benchmark(report={"runs": [{"runs": [{"dataset": "external_test"}]}]}))
         self.assertTrue(isolation.is_blind_benchmark(report={"runs": {"轮次": {"blind_mode": True}}}))
@@ -203,6 +230,17 @@ class TestBlindIsolation(unittest.TestCase):
             export_phase0_excel.main()
         self.assert_summary_excel()
 
+    def test_standalone_export_sanitizes_unmarked_legacy_report_with_blind_name(self):
+        report_path = self.root / "test_legacy_report.json"
+        row = {**self.q, "generated_sql": SENTINEL, "answer_text": SENTINEL, "raw_response_preview": SENTINEL}
+        write_json(report_path, {"total": 1, "records": [row]})
+        command = [sys.executable, "tools/export_phase0_excel.py", "--report", str(report_path),
+                   "--out", str(self.excel)]
+        outcome = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(outcome.returncode, 0, outcome.stderr)
+        self.assertNotIn(SENTINEL, outcome.stdout + outcome.stderr)
+        self.assert_summary_excel()
+
     def test_blind_exceptions_do_not_echo_input_or_write_reports(self):
         args = ["--benchmark", str(self.benchmark), "--out", str(self.report), "--excel", str(self.excel)]
         with patch.object(sys, "argv", ["run_ablation_eval", *args]), \
@@ -225,6 +263,41 @@ class TestBlindIsolation(unittest.TestCase):
 
 
 class TestScoringAssetsAndOverview(unittest.TestCase):
+    def test_web_blind_overview_uses_the_same_summary_whitelist(self):
+        summary = {
+            "total": 3,
+            "by_category": {CATEGORY: {"total": 2, SENTINEL: 1}, SENTINEL: {"total": 1}},
+            "business_error_attribution": {"误追问": 1, SENTINEL: 2},
+            "execution_symptom_attribution": {"sql_error": 2, SENTINEL: 1},
+        }
+        report = {**summary, "summary": summary, "runs": {SENTINEL: {"run": 1, **summary}}}
+        web = app._blind_run(report)
+        self.assertEqual(web, {**isolation.blind_summary(report),
+                               "runs": [isolation.blind_summary({"run": 1, **summary})]})
+        self.assertNotIn(SENTINEL, json.dumps(web, ensure_ascii=False))
+
+    def test_repeated_excel_translates_codes_without_changing_json_values(self):
+        row = {"status": "unanswered", "expected_behavior": "answer", "failure_reason": "no_sql_generated",
+               "business_failure_reason": "误追问"}
+        report = {"runs": [{"total": 1, "passed": 0, "overall_accuracy": 0, "records": [row]}],
+                  **dict.fromkeys(evaluator._REPEATED_METRIC_LABELS, 0)}
+        with TemporaryDirectory(dir=ROOT) as directory:
+            path = Path(directory) / "report.xlsx"
+            evaluator._export_run_details(report, path)
+            workbook = load_workbook(path)
+            try:
+                headings, values = workbook["逐题评分"].values
+                translated = dict(zip(headings, values))
+                self.assertEqual(translated["运行状态"], "未作答")
+                self.assertEqual(translated["期望行为"], "直接取数作答")
+                self.assertEqual(translated["失败原因"], "未生成 SQL")
+                self.assertEqual(translated["业务失败原因"], "误追问")
+            finally:
+                workbook.close()
+        self.assertEqual(row["status"], "unanswered")
+        self.assertEqual(row["expected_behavior"], "answer")
+        self.assertEqual(row["failure_reason"], "no_sql_generated")
+
     def test_runtime_aliases_and_frozen_scoring_aliases(self):
         mappings = json.loads(MAPPINGS_V2_PATH.read_text(encoding="utf-8"))
         class_fields = {item["table"]: item["fields"] for item in mappings["classes"].values()}

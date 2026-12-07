@@ -18,7 +18,7 @@ from baseline_text2sql import (
     describe_relative_times, detect_sql_security_violations, resolve_relative_times,
 )
 from llm_audit import L2, call_chat_completion_audited, capture_prompt_sections
-from metric_governance_v2 import SQL_ACTIONS, SQL_FUNCTIONS, SQL_QUOTE_OR_COMMENT
+from metric_governance_v2 import SQL_ACTIONS, SQL_FUNCTIONS
 from metric_governance_v2 import describe_identifier as identifier
 from model_intent_adapter import parse_json
 from project_paths import DEFAULT_AS_OF, MAPPINGS_V2_PATH, ONTOLOGY_V2_PATH, PROJECT_ROOT
@@ -897,11 +897,6 @@ def _check_sql(schema, sql, tables, sensitive, deprecated):
     violations = detect_sql_security_violations(sql)
     if violations:
         return violations
-    # 隐式关联可能读取列却不触发 SQLite 的逐列授权，统一要求使用显式条件。
-    tokens = SQL_QUOTE_OR_COMMENT.sub(" ", sql)
-    if re.search(r"\b(?:USING\s*\(|NATURAL(?:\s+(?:LEFT|RIGHT|FULL|OUTER|INNER|CROSS))*\s+JOIN\b)", tokens, re.I):
-        return ["unauthorized_sql_operation"]
-
     allowed_tables = {name.casefold() for name in tables}
     sensitive = sensitive | effective_sensitive_columns()
     read_tables = set()

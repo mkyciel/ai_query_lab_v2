@@ -21,7 +21,7 @@ from rdflib.namespace import RDF, SH
 from baseline_text2sql import open_readonly_db
 from metric_governance_v2 import (
     GovernanceError, NotFoundError, RevisionConflictError,
-    read_catalog, read_physical_schema, write_asset,
+    metadata_write_lock, read_catalog, read_physical_schema, write_asset,
 )
 from ontology_artifacts_v2 import (
     assert_rdf_semantics_equal, build_core_shapes_graph, relation_view,
@@ -283,7 +283,7 @@ class OntologyGovernance:
                     "shacl_rules": rules + custom, "sources": sources}
 
     def _save(self, expected_revision, edit):
-        with self._lock, closing(open_readonly_db(self.db_path)) as conn:
+        with self._lock, metadata_write_lock(), closing(open_readonly_db(self.db_path)) as conn:
             conn.execute("BEGIN")
             mappings = self._mappings()
             _require(type(expected_revision) is int and expected_revision > 0, "请提供正整数 expected_revision。")
