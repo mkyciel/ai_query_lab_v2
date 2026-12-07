@@ -15,19 +15,17 @@ from threading import Lock
 from time import perf_counter
 
 from baseline_text2sql import open_readonly_db
-from project_paths import DB_V2_PATH, METRIC_CATALOG_V2_PATH, METRIC_EXPORT_V2_PATH
+from project_paths import DB_V2_PATH, DEFAULT_AS_OF, METRIC_CATALOG_V2_PATH, METRIC_EXPORT_V2_PATH
+from security_policy_v2 import effective_sensitive_columns, is_sensitive_column
 
 METRIC_ID = re.compile(r"[a-z][a-z0-9_]{1,63}", re.ASCII)
-SENSITIVE_COLUMNS = frozenset({
-    "phone_masked", "id_card_masked", "bank_card_masked", "email_masked", "contact_phone_masked",
-})
 AGGREGATIONS = {"COUNT", "COUNT_DISTINCT", "SUM", "AVG", "CUSTOM_SQL"}
 COMPOSE_MODES = {"ratio", "formula", "custom_sql"}
 COMPUTED_FIELDS = {"compiled_sql", "last_preview_value", "sql_tables", "upstream_ids",
                    "downstream_ids", "root_tables", "formatted_value"}
 COMMON_FIELDS = {"metric_id", "name", "aliases", "metric_type", "domain", "department_owner",
                  "conflict_group", "unit", "answer_type", "business_definition", "calculation_notes",
-                 "default_time_field", "primary_tables", "is_default"}
+                 "default_time_field", "primary_tables", "is_default", "as_of_mode"}
 ATOMIC_FIELDS = {"source_table", "aggregation", "measure_expr", "base_where", "custom_sql"}
 COMPOSITE_FIELDS = {"compose_mode", "numerator_id", "denominator_id", "formula", "depends_on", "custom_sql"}
 SQL_QUOTE_OR_COMMENT = re.compile(r"""'(?:''|[^'])*'|"(?:["]["]|[^"])*"|`(?:``|[^`])*`|\[[^\]]*\]|--[^\r\n]*|/\*[\s\S]*?(?:\*/|$)""")
@@ -78,7 +76,19 @@ def read_catalog(path: Path = METRIC_CATALOG_V2_PATH) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def read_business_period() -> dict[str, str]:
+    period = read_catalog()["business_period"]
+    start, end = period["start_date"], period["end_date"]
+    return {"start_date": start, "end_date": end, "start": start[:7], "end": end[:7]}
+
+
+def metric_sql_parameters(period=None, *, as_of=None):
+    period = read_business_period() if period is None else period
+    return {"as_of": as_of or DEFAULT_AS_OF, "period_start": period["start_date"], "period_end": period["end_date"]}
+
+
 def read_physical_schema(conn: sqlite3.Connection) -> dict[str, list[dict]]:
+    sensitive = effective_sensitive_columns()
     tables = conn.execute(
         "SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT GLOB 'sqlite_*' ORDER BY name"
     )
@@ -86,7 +96,7 @@ def read_physical_schema(conn: sqlite3.Connection) -> dict[str, list[dict]]:
         name: [
             {"name": col, "type": kind, "nullable": not (required or pk),
              "primary_key": bool(pk), "primary_key_order": pk, "default": default,
-             "sensitive": col.lower() in SENSITIVE_COLUMNS}
+             "sensitive": is_sensitive_column(name, col, sensitive=sensitive)}
             for _, col, kind, required, default, pk in conn.execute(
                 "SELECT * FROM pragma_table_info(?)", (name,)
             )
@@ -99,11 +109,13 @@ def describe_identifier(value: str) -> str:
     return '"' + value.replace('"', '""') + '"'
 
 
-def allowed_sql_read(table, column, database, tables):
-    return (table or "").lower() in tables and (column or "").lower() not in SENSITIVE_COLUMNS and database in (None, "main")
+def allowed_sql_read(table, column, database, tables, *, sensitive=None):
+    return ((table or "").lower() in tables and database in (None, "main")
+            and not is_sensitive_column(table, column, sensitive=sensitive))
 
 
-def execute_scalar(conn: sqlite3.Connection, sql: str, tables) -> tuple[int | float, list[str]]:
+def execute_scalar(conn: sqlite3.Connection, sql: str, tables, *,
+                   as_of=None, period=None) -> tuple[int | float, list[str]]:
     """校验单条 SQL 并返回严格数值标量及 SQLite 实际读取的表。"""
     if not re.match(r"^(?:SELECT|WITH)\b", sql, re.I):
         raise GovernanceError("SQL 必须以 SELECT 或 WITH 开始。")
@@ -113,14 +125,16 @@ def execute_scalar(conn: sqlite3.Connection, sql: str, tables) -> tuple[int | fl
     denied = None
     timed_out = False
     read_tables = set()
+    sensitive = effective_sensitive_columns()
+    params = metric_sql_parameters(period, as_of=as_of)
     deadline = perf_counter() + SQL_TIMEOUT_SECONDS
 
     def authorize(action, arg1, arg2, database, _source):
         nonlocal denied
         if action == sqlite3.SQLITE_READ:
-            if (arg2 or "").lower() in SENSITIVE_COLUMNS:
+            if is_sensitive_column(arg1, arg2, sensitive=sensitive):
                 denied = "试算不允许读取敏感字段。"
-            elif allowed_sql_read(arg1, arg2, database, tables):
+            elif allowed_sql_read(arg1, arg2, database, tables, sensitive=sensitive):
                 read_tables.add(arg1.lower())
                 return sqlite3.SQLITE_OK
             else:
@@ -141,7 +155,7 @@ def execute_scalar(conn: sqlite3.Connection, sql: str, tables) -> tuple[int | fl
     conn.set_authorizer(authorize)
     conn.set_progress_handler(check_deadline, 10_000)
     try:
-        with closing(conn.execute(sql)) as cursor:
+        with closing(conn.execute(sql, params)) as cursor:
             row = cursor.fetchone()
             if len(cursor.description or ()) != 1 or row is None or cursor.fetchone() is not None:
                 raise GovernanceError("试算 SQL 必须恰好返回一行一列。")
@@ -216,6 +230,8 @@ def _normalize_metric(source, catalog, schema):
     if not METRIC_ID.fullmatch(metric["metric_id"]):
         raise GovernanceError("metric_id 必须为 2–64 位小写英文字母、数字或下划线，并以字母开头。")
     metric.update(metric_type=metric_type,
+                  as_of_mode=_choice({"as_of_mode": source.get("as_of_mode", "point_in_time")},
+                                     "as_of_mode", ("current_only", "point_in_time")),
                   aliases=_list(source, "aliases"),
                   domain=_choice(source, "domain", catalog["domains"]),
                   answer_type=_choice(source, "answer_type", ("scalar_number", "scalar_rate")),
@@ -390,7 +406,7 @@ def compile_formula(formula, compiled):
     return f"WITH {', '.join(ctes)}\nSELECT {expression} AS val"
 
 
-def rebuild_metrics(conn, catalog, schema, changed_id=None):
+def rebuild_metrics(conn, catalog, schema, changed_id=None, *, as_of=None):
     metrics = _metric_index(catalog)
     parents, order = _dependency_order(metrics)
     compiled = {}
@@ -401,7 +417,7 @@ def rebuild_metrics(conn, catalog, schema, changed_id=None):
             try:
                 metric = _normalize_metric(metrics[key], catalog, schema)
                 sql = compile_metric(metric, compiled)
-                value, tables = execute_scalar(conn, sql, schema)
+                value, tables = execute_scalar(conn, sql, schema, as_of=as_of, period=catalog["business_period"])
                 compiled[key] = {**metric, "compiled_sql": sql, "last_preview_value": value,
                                  "sql_tables": tables}
             except GovernanceError as exc:
@@ -461,7 +477,7 @@ def export_catalog_markdown(catalog: dict) -> str:
     lineage = compute_lineage(catalog)["by_metric"]
     period = catalog["business_period"]
     lines = ["# 借贷业务指标手册 v2", "",
-             f"业务周期 {period['start_date']} 至 {period['end_date']}，观测日 {period['as_of']}。",
+             f"业务周期 {period['start_date']} 至 {period['end_date']}，观测日 {DEFAULT_AS_OF}。",
              f"目录修订号 {catalog['revision']}，共 {len(index)} 项指标。", "",
              "## 业务域", "", *[f"- {_markdown_text(domain)}" for domain in catalog["domains"]], "",
              "## 冲突口径", ""]

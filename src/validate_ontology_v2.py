@@ -22,7 +22,8 @@ from metric_governance_v2 import (
     GovernanceError, SQL_ACTIONS, SQL_FUNCTIONS, SQL_QUOTE_OR_COMMENT,
     SQL_TIMEOUT_SECONDS, allowed_sql_read, compute_lineage, describe_identifier, read_physical_schema,
 )
-from project_paths import DB_V2_PATH, MAPPINGS_V2_PATH, ONTOLOGY_V2_PATH, SHAPES_V2_PATH
+from project_paths import DB_V2_PATH, DEFAULT_AS_OF, MAPPINGS_V2_PATH, ONTOLOGY_V2_PATH, SHAPES_V2_PATH
+from security_policy_v2 import effective_sensitive_columns, is_sensitive_column
 
 LEND = Namespace("https://example.org/lending/v2#")
 RR = Namespace("http://www.w3.org/ns/r2rml#")
@@ -254,9 +255,10 @@ def _validate_mappings(conn, ontology, mappings, schema):
                      and field["status"] in ("active", "deprecated", "sensitive") and bool(field["description"]),
                      f"{table}.{column} 的映射元数据有误。")
             sensitive = field["status"] == "sensitive"
+            core_sensitive = is_sensitive_column(table, column, sensitive=())
             _require(field["exposed"] == (not sensitive)
                      and field.get("sensitive", sensitive) == sensitive
-                     and (not actual["sensitive"] or sensitive)
+                     and (not core_sensitive or sensitive)
                      and (not sensitive or not field["primary_key"]),
                      f"{table}.{column} 的敏感字段标注或暴露配置有误。")
             _require((prop, RDFS.domain, LEND[key]) in ontology
@@ -267,7 +269,7 @@ def _validate_mappings(conn, ontology, mappings, schema):
                      and ontology.value(prop, OWL.deprecated) == (Literal(True) if field["status"] == "deprecated" else None)
                      and ontology.value(prop, LEND.sensitive) == (Literal(True) if sensitive else None)
                      and ontology.value(prop, LEND.isSensitive) in (None, Literal(True) if sensitive else None)
-                     and (not sensitive or actual["sensitive"] or (prop, LEND.isSensitive, Literal(True)) in ontology),
+                     and (not sensitive or core_sensitive or (prop, LEND.isSensitive, Literal(True)) in ontology),
                      f"{table}.{column} 的 OWL 属性定义有误。")
     _require(set(ontology.subjects(RDF.type, OWL.DatatypeProperty))
              == datatype_properties, "OWL/OBDA 必须与实库字段逐一对应。")
@@ -385,22 +387,12 @@ def r2rml_projection(entry):
     return f'SELECT {", ".join(projections)} FROM {describe_identifier(entry["table"])}'
 
 
-def sensitive_fields(mappings):
-    return {entry["table"].lower(): {name.lower() for name, field in entry["fields"].items() if not field["exposed"]}
-            for entry in mappings["classes"].values()}
-
-
-def _allowed_read(table, column, database, tables, sensitive):
-    return (allowed_sql_read(table, column, database, tables)
-            and (column or "").lower() not in sensitive.get((table or "").lower(), ()))
-
-
 def _privacy_violations(conn, table, field, tables, sensitive):
     blocked = False
 
     def authorize(action, arg1, arg2, database, _source):
         nonlocal blocked
-        if action == sqlite3.SQLITE_READ and not _allowed_read(arg1, arg2, database, tables, sensitive):
+        if action == sqlite3.SQLITE_READ and not allowed_sql_read(arg1, arg2, database, tables, sensitive=sensitive):
             blocked = arg1 == table and arg2 == field["column"]
             return sqlite3.SQLITE_DENY
         return sqlite3.SQLITE_OK
@@ -526,7 +518,8 @@ def run_custom_rule(conn, rule, mappings, *, samples=True):
         projection = ", ".join(map(describe_identifier, keys))
         sql = f"SELECT {projection} FROM {describe_identifier(table)} WHERE {where}"
 
-    sensitive = sensitive_fields(mappings)
+    sensitive = effective_sensitive_columns(mappings)
+    tables = {entry["table"].lower() for entry in mappings["classes"].values()}
     reads = set()
     denied = None
     deadline = perf_counter() + SQL_TIMEOUT_SECONDS
@@ -534,11 +527,11 @@ def run_custom_rule(conn, rule, mappings, *, samples=True):
     def authorize(action, first, second, database, _source):
         nonlocal denied
         if action == sqlite3.SQLITE_READ:
-            if _allowed_read(first, second, database, sensitive, sensitive):
+            if allowed_sql_read(first, second, database, tables, sensitive=sensitive):
                 reads.add(first.lower())
                 return sqlite3.SQLITE_OK
-            denied = ("规则 SQL 禁止读取敏感字段。" if (second or "").lower() in
-                      sensitive.get((first or "").lower(), ()) else "规则 SQL 只允许读取已映射业务表。")
+            denied = ("规则 SQL 禁止读取敏感字段。" if is_sensitive_column(first, second, sensitive=sensitive)
+                      else "规则 SQL 只允许读取已映射业务表。")
         elif action in SQL_ACTIONS and (action != sqlite3.SQLITE_FUNCTION or (second or "").lower() in SQL_FUNCTIONS):
             return sqlite3.SQLITE_OK
         else:
@@ -574,12 +567,11 @@ def run_custom_rule(conn, rule, mappings, *, samples=True):
         conn.set_authorizer(lambda *_: sqlite3.SQLITE_OK)
 
 
-def _validate_shacl(conn, shapes, mappings, schema, row_counts):
+def _validate_shacl(conn, shapes, mappings, schema, row_counts, *, as_of):
     classes = mappings["classes"]
-    as_of = mappings["business_period"]["as_of"]
     covered = set()
     checks = []
-    sensitive = sensitive_fields(mappings)
+    sensitive = effective_sensitive_columns(mappings)
     custom = {LEND[rule["rule_id"]]: rule for rule in mappings.get("custom_rules", [])}
     _require(len(custom) == len(mappings.get("custom_rules", [])), "自定义 SHACL 规则 ID 重复。")
     roots = set(shapes.subjects(RDF.type, SH.PropertyShape)) | set(shapes.subjects(RDF.type, SH.NodeShape))
@@ -678,12 +670,12 @@ def _row_counts(conn, tables):
     return {table: conn.execute(f"SELECT COUNT(*) FROM {describe_identifier(table)}").fetchone()[0] for table in tables}
 
 
-def validate_ontology_v2(conn=None, *, mappings=None, ontology_source=None, shapes_source=None):
+def validate_ontology_v2(conn=None, *, mappings=None, ontology_source=None, shapes_source=None, as_of=DEFAULT_AS_OF):
     started = perf_counter()
     if conn is None:
         with closing(open_readonly_db(DB_V2_PATH)) as database:
             return validate_ontology_v2(database, mappings=mappings, ontology_source=ontology_source,
-                                        shapes_source=shapes_source)
+                                        shapes_source=shapes_source, as_of=as_of)
     mappings = read_mappings() if mappings is None else mappings
     ontology_source = ONTOLOGY_V2_PATH.read_text(encoding="utf-8") if ontology_source is None else ontology_source
     shapes_source = SHAPES_V2_PATH.read_text(encoding="utf-8") if shapes_source is None else shapes_source
@@ -692,7 +684,7 @@ def validate_ontology_v2(conn=None, *, mappings=None, ontology_source=None, shap
     schema = read_physical_schema(conn)
     obda = _validate_mappings(conn, ontology, mappings, schema)
     row_counts = _row_counts(conn, schema)
-    shacl = _validate_shacl(conn, shapes, mappings, schema, row_counts)
+    shacl = _validate_shacl(conn, shapes, mappings, schema, row_counts, as_of=as_of)
     return {"ok": shacl["conforms"], "structure_ok": True, "validated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "latency_ms": round((perf_counter() - started) * 1000, 2),
             "ontology_triple_count": len(ontology), "shapes_triple_count": len(shapes),

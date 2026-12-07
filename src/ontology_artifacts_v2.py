@@ -133,7 +133,7 @@ def render_r2rml_turtle(mappings: dict) -> str:
 
 
 def build_core_shapes_graph(mappings: dict, *, as_of: str | None = None) -> Graph:
-    as_of = as_of or mappings.get("business_period", {}).get("as_of") or DEFAULT_AS_OF
+    as_of = as_of or DEFAULT_AS_OF
     graph = _graph(sh=SH)
 
     def property_shape(class_id, column, suffix, constraint, value, message):

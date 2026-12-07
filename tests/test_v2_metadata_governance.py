@@ -29,7 +29,8 @@ sys.path.insert(0, str(ROOT / "src"))
 import app
 from baseline_text2sql import open_readonly_db
 from metric_governance_v2 import (
-    DependencyError, GovernanceError, MetricGovernance, compute_lineage, execute_scalar, read_catalog, read_physical_schema,
+    DependencyError, GovernanceError, MetricGovernance, compute_lineage, execute_scalar, metric_sql_parameters,
+    read_catalog, read_physical_schema,
 )
 from project_paths import DB_V2_PATH, METRIC_CATALOG_V2_PATH, METRIC_REFERENCE_V2_PATH, SHAPES_V2_PATH
 from validate_ontology_v2 import build_ontology_graph_v2, read_mappings, validate_ontology_v2
@@ -94,6 +95,7 @@ class TestV2Assets(unittest.TestCase):
             self.assertRegex(key, r"_(?:cnt|amt|rate)$")
             if metric["metric_type"] == "atomic":
                 self.assertIn(metric["aggregation"], {"COUNT", "COUNT_DISTINCT", "SUM"})
+        params = metric_sql_parameters(reference["business_period"])
         with closing(open_readonly_db(DB_V2_PATH)) as conn:
             schema = read_physical_schema(conn)
             for key, metric in metrics.items():
@@ -105,7 +107,7 @@ class TestV2Assets(unittest.TestCase):
                         self.assertTrue(metric["depends_on"])
             for original in reference["metrics"]:
                 with self.subTest(reference=original["metric_id"]):
-                    expected = conn.execute(original["reference_sql"]).fetchone()[0]
+                    expected = conn.execute(original["reference_sql"], params).fetchone()[0]
                     current = metrics[original["metric_id"]]["last_preview_value"]
                     self.assertTrue(math.isclose(current, expected, rel_tol=1e-13, abs_tol=1e-13))
         lineage = compute_lineage(self.catalog)

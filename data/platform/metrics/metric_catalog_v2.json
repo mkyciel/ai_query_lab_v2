@@ -2,8 +2,7 @@
   "version": "2.0",
   "business_period": {
     "start_date": "2025-01-01",
-    "end_date": "2026-12-31",
-    "as_of": "2027-01-15"
+    "end_date": "2026-12-31"
   },
   "domains": [
     "获客营销",
@@ -29,7 +28,7 @@
     "loan_pass_grain": "借款或放款通过率按放款成功的用户数或订单数除以借款申请规模"
   },
   "revision": 1,
-  "updated_at": "2027-01-15T00:00:00+00:00",
+  "updated_at": "2026-12-07T06:59:36+00:00",
   "metrics": [
     {
       "metric_id": "user_reg_cnt",
@@ -59,7 +58,8 @@
       "sql_tables": [
         "dwd_user_info"
       ],
-      "calculation_notes": "重复登录、后续授信及借款均不增加注册人数。"
+      "calculation_notes": "重复登录、后续授信及借款均不增加注册人数。",
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "mkt_ad_impression_cnt",
@@ -88,7 +88,8 @@
       "sql_tables": [
         "dws_mkt_channel_cost_daily"
       ],
-      "calculation_notes": "投放规模按曝光次数累计，同一用户可能贡献多次曝光。"
+      "calculation_notes": "投放规模按曝光次数累计，同一用户可能贡献多次曝光。",
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "mkt_ad_click_cnt",
@@ -117,7 +118,8 @@
       "sql_tables": [
         "dws_mkt_channel_cost_daily"
       ],
-      "calculation_notes": "投放规模按点击次数累计，与去重点击用户数区分。"
+      "calculation_notes": "投放规模按点击次数累计，与去重点击用户数区分。",
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "mkt_ad_click_rate",
@@ -150,7 +152,8 @@
       "sql_tables": [
         "dws_mkt_channel_cost_daily"
       ],
-      "calculation_notes": "跨投放日或渠道比较时，先分别加总曝光和点击，再求总量之比。"
+      "calculation_notes": "跨投放日或渠道比较时，先分别加总曝光和点击，再求总量之比。",
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "mkt_acq_cost_amt",
@@ -179,7 +182,8 @@
       "sql_tables": [
         "dws_mkt_channel_cost_daily"
       ],
-      "calculation_notes": "费用按日投放归因统计，活动维表累计值不能拆分为期间费用。"
+      "calculation_notes": "费用按日投放归因统计，活动维表累计值不能拆分为期间费用。",
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "mkt_ad_reg_user_cnt",
@@ -208,7 +212,8 @@
       "sql_tables": [
         "dws_mkt_channel_cost_daily"
       ],
-      "calculation_notes": "按日及注册归因渠道使用已去重汇总。涉及跨组人级核对时回到注册明细。"
+      "calculation_notes": "按日及注册归因渠道使用已去重汇总。涉及跨组人级核对时回到注册明细。",
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "mkt_reg_cost_avg_amt",
@@ -241,7 +246,8 @@
       "sql_tables": [
         "dws_mkt_channel_cost_daily"
       ],
-      "calculation_notes": "仅含广告费的获客口径应单列，避免与含渠道费的全成本比较。"
+      "calculation_notes": "仅含广告费的获客口径应单列，避免与含渠道费的全成本比较。",
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "mkt_coupon_grant_cnt",
@@ -270,7 +276,8 @@
       "sql_tables": [
         "dwd_mkt_coupon_grant"
       ],
-      "calculation_notes": "以发放记录为粒度，未领取券也计一张。"
+      "calculation_notes": "以发放记录为粒度，未领取券也计一张。",
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "mkt_coupon_redeem_cnt",
@@ -301,7 +308,8 @@
       "sql_tables": [
         "dwd_mkt_coupon_grant"
       ],
-      "calculation_notes": "按发券批次观察核销结果。核销发生期的补贴金额另按核销时间统计。"
+      "calculation_notes": "按发券批次观察核销结果。核销发生期的补贴金额另按核销时间统计。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "mkt_coupon_redeem_rate",
@@ -334,7 +342,8 @@
       "sql_tables": [
         "dwd_mkt_coupon_grant"
       ],
-      "calculation_notes": "按发放时间划批，全部已发券作分母，包含未领取、已领取未用及过期券。比较发券批次时统一观察窗口。"
+      "calculation_notes": "按发放时间划批，全部已发券作分母，包含未领取、已领取未用及过期券。比较发券批次时统一观察窗口。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "mkt_campaign_loan_suc_user_cnt",
@@ -366,7 +375,8 @@
       "sql_tables": [
         "dwd_loan_application"
       ],
-      "calculation_notes": "按放款发生时段取有归因的借款明细，跨活动合计须重新按用户去重。"
+      "calculation_notes": "按放款发生时段取有归因的借款明细，跨活动合计须重新按用户去重。",
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "credit_to_loan_user_rate",
@@ -400,7 +410,8 @@
         "dwd_credit_application",
         "dwd_loan_application"
       ],
-      "calculation_notes": "用额度按成功放款认定。同一用户多笔授信或支用仍只计一人。"
+      "calculation_notes": "用额度按成功放款认定。同一用户多笔授信或支用仍只计一人。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "credit_apply_user_cnt",
@@ -429,7 +440,8 @@
       "sql_tables": [
         "dwd_credit_application"
       ],
-      "calculation_notes": "同一用户提交多笔申请只计一人，待审申请也能使用户进入申请人群。"
+      "calculation_notes": "同一用户提交多笔申请只计一人，待审申请也能使用户进入申请人群。",
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "credit_audit_user_cnt",
@@ -460,7 +472,8 @@
       "sql_tables": [
         "dwd_credit_application"
       ],
-      "calculation_notes": "至少一笔通过或拒绝的用户计入。仅有待审申请的用户不计。"
+      "calculation_notes": "至少一笔通过或拒绝的用户计入。仅有待审申请的用户不计。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "credit_suc_user_cnt",
@@ -491,7 +504,8 @@
       "sql_tables": [
         "dwd_credit_application"
       ],
-      "calculation_notes": "用户只须有一笔通过即可计入，多次获批按一人计算。"
+      "calculation_notes": "用户只须有一笔通过即可计入，多次获批按一人计算。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "credit_audit_user_rate",
@@ -523,7 +537,8 @@
       "sql_tables": [
         "dwd_credit_application"
       ],
-      "calculation_notes": "分子和分母各自按用户去重。用户只要有一笔完成审批，就进入已审核人群。"
+      "calculation_notes": "分子和分母各自按用户去重。用户只要有一笔完成审批，就进入已审核人群。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "credit_audit_suc_user_rate",
@@ -555,7 +570,8 @@
       "sql_tables": [
         "dwd_credit_application"
       ],
-      "calculation_notes": "分母只计已完成审批的去重用户。仅有待审记录的用户排除。"
+      "calculation_notes": "分母只计已完成审批的去重用户。仅有待审记录的用户排除。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "credit_suc_user_rate",
@@ -587,7 +603,8 @@
       "sql_tables": [
         "dwd_credit_application"
       ],
-      "calculation_notes": "以所有申请用户为母集，覆盖仅有待审申请的用户。"
+      "calculation_notes": "以所有申请用户为母集，覆盖仅有待审申请的用户。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "credit_apply_order_cnt",
@@ -616,7 +633,8 @@
       "sql_tables": [
         "dwd_credit_application"
       ],
-      "calculation_notes": "衡量进件工作量，审批积压的待审件计入总量，已审量另看。"
+      "calculation_notes": "衡量进件工作量，审批积压的待审件计入总量，已审量另看。",
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "credit_audit_order_cnt",
@@ -647,7 +665,8 @@
       "sql_tables": [
         "dwd_credit_application"
       ],
-      "calculation_notes": "已审合并已通过和已拒绝，待审批件排除。"
+      "calculation_notes": "已审合并已通过和已拒绝，待审批件排除。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "credit_suc_order_cnt",
@@ -678,7 +697,8 @@
       "sql_tables": [
         "dwd_credit_application"
       ],
-      "calculation_notes": "以申请时间划批，只计算已获批的申请单。按审批期间算件均时须另用审批时间划批。"
+      "calculation_notes": "以申请时间划批，只计算已获批的申请单。按审批期间算件均时须另用审批时间划批。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "credit_audit_order_rate",
@@ -710,7 +730,8 @@
       "sql_tables": [
         "dwd_credit_application"
       ],
-      "calculation_notes": "每笔进件独立计数，已审范围为通过与拒绝。"
+      "calculation_notes": "每笔进件独立计数，已审范围为通过与拒绝。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "credit_audit_suc_order_rate",
@@ -743,7 +764,8 @@
       "sql_tables": [
         "dwd_credit_application"
       ],
-      "calculation_notes": "按申请批次观察审批结果，待审排除于分母。衡量当期完成审批时切换到审批时间并标注。"
+      "calculation_notes": "按申请批次观察审批结果，待审排除于分母。衡量当期完成审批时切换到审批时间并标注。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "credit_suc_order_rate",
@@ -775,7 +797,8 @@
       "sql_tables": [
         "dwd_credit_application"
       ],
-      "calculation_notes": "以全部申请作分母，待审批保留在分母。"
+      "calculation_notes": "以全部申请作分母，待审批保留在分母。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "credit_suc_amt",
@@ -808,7 +831,8 @@
       "sql_tables": [
         "dwd_credit_application"
       ],
-      "calculation_notes": "按审批时间统计实际批准额度。经借款筛选后按授信 ID 去重，和实放金额分开报告。"
+      "calculation_notes": "按审批时间统计实际批准额度。经借款筛选后按授信 ID 去重，和实放金额分开报告。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "credit_avg_amt",
@@ -840,7 +864,8 @@
         "dwd_credit_application"
       ],
       "is_default": true,
-      "calculation_notes": "金额与获批笔数使用同一审批期间。“平均授信额度”按获批笔数平均并四舍五入到分。"
+      "calculation_notes": "金额与获批笔数使用同一审批期间。“平均授信额度”按获批笔数平均并四舍五入到分。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "credit_to_loan_order_rate",
@@ -874,7 +899,8 @@
         "dwd_credit_application",
         "dwd_loan_application"
       ],
-      "calculation_notes": "按获批进件衡量实际使用。同一进件多次借款只计一笔成功支用。"
+      "calculation_notes": "按获批进件衡量实际使用。同一进件多次借款只计一笔成功支用。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "credit_high_risk_apply_rate",
@@ -907,7 +933,8 @@
         "dwd_credit_application",
         "dwd_user_risk_level_hist"
       ],
-      "calculation_notes": "还原进件当时的客户结构，按申请日关联有效区间。审批评级是另一项风险信息。"
+      "calculation_notes": "还原进件当时的客户结构，按申请日关联有效区间。审批评级是另一项风险信息。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "credit_high_risk_curr_rate",
@@ -940,7 +967,8 @@
         "dwd_credit_application",
         "dwd_user_info"
       ],
-      "calculation_notes": "用观测日当前风险等级回标历史进件。按进件计数，同一客户可有多笔。"
+      "calculation_notes": "用观测日当前风险等级回标历史进件。按进件计数，同一客户可有多笔。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "loan_apply_user_cnt",
@@ -969,7 +997,8 @@
       "sql_tables": [
         "dwd_loan_application"
       ],
-      "calculation_notes": "按申请时间归属，待审批、未通过或未放款的申请人也计入。"
+      "calculation_notes": "按申请时间归属，待审批、未通过或未放款的申请人也计入。",
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "loan_audit_user_cnt",
@@ -1000,7 +1029,8 @@
       "sql_tables": [
         "dwd_loan_application"
       ],
-      "calculation_notes": "有一笔完成审批即可进入已审人群。仅有待审申请的借款人排除。"
+      "calculation_notes": "有一笔完成审批即可进入已审人群。仅有待审申请的借款人排除。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "loan_audit_suc_user_cnt",
@@ -1031,7 +1061,8 @@
       "sql_tables": [
         "dwd_loan_application"
       ],
-      "calculation_notes": "只要求至少一笔借款获批。成功放款属于后续状态。"
+      "calculation_notes": "只要求至少一笔借款获批。成功放款属于后续状态。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "loan_suc_user_cnt",
@@ -1062,7 +1093,8 @@
       "sql_tables": [
         "dwd_loan_application"
       ],
-      "calculation_notes": "按实际放款时间归属，同一人在期间内多次成功放款仍计一人。"
+      "calculation_notes": "按实际放款时间归属，同一人在期间内多次成功放款仍计一人。",
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "loan_audit_user_rate",
@@ -1094,7 +1126,8 @@
       "sql_tables": [
         "dwd_loan_application"
       ],
-      "calculation_notes": "分子分母各自去重，已审核人群包括至少有一笔申请已通过或被拒绝的客户。"
+      "calculation_notes": "分子分母各自去重，已审核人群包括至少有一笔申请已通过或被拒绝的客户。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "loan_audit_suc_user_rate",
@@ -1126,7 +1159,8 @@
       "sql_tables": [
         "dwd_loan_application"
       ],
-      "calculation_notes": "仅有待审申请的用户不计入分母。获批用户即使尚未放款也计入分子。"
+      "calculation_notes": "仅有待审申请的用户不计入分母。获批用户即使尚未放款也计入分子。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "loan_suc_user_rate",
@@ -1159,7 +1193,8 @@
       "sql_tables": [
         "dwd_loan_application"
       ],
-      "calculation_notes": "分子以成功放款为准，分母为申请用户全量。按申请批次分别去重。"
+      "calculation_notes": "分子以成功放款为准，分母为申请用户全量。按申请批次分别去重。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "loan_apply_order_cnt",
@@ -1189,7 +1224,8 @@
       "sql_tables": [
         "dwd_loan_application"
       ],
-      "calculation_notes": "观察借款需求时同时纳入待审、拒绝、取消、已批待放和已放。"
+      "calculation_notes": "观察借款需求时同时纳入待审、拒绝、取消、已批待放和已放。",
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "loan_audit_order_cnt",
@@ -1220,7 +1256,8 @@
       "sql_tables": [
         "dwd_loan_application"
       ],
-      "calculation_notes": "已审批包含通过和拒绝，待审批件排除。"
+      "calculation_notes": "已审批包含通过和拒绝，待审批件排除。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "loan_audit_suc_order_cnt",
@@ -1251,7 +1288,8 @@
       "sql_tables": [
         "dwd_loan_application"
       ],
-      "calculation_notes": "以审批通过为准，已批待放和已实放是不同的后续状态。"
+      "calculation_notes": "以审批通过为准，已批待放和已实放是不同的后续状态。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "loan_suc_order_cnt",
@@ -1283,7 +1321,8 @@
       "sql_tables": [
         "dwd_loan_application"
       ],
-      "calculation_notes": "跨渠道核对时以借款 ID 保证一笔只计一次。经营日报口径另见数仓与本体管理。"
+      "calculation_notes": "跨渠道核对时以借款 ID 保证一笔只计一次。经营日报口径另见数仓与本体管理。",
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "loan_audit_order_rate",
@@ -1315,7 +1354,8 @@
       "sql_tables": [
         "dwd_loan_application"
       ],
-      "calculation_notes": "分母包含待审申请。衡量审核作业覆盖范围，同一人多单分别计数。"
+      "calculation_notes": "分母包含待审申请。衡量审核作业覆盖范围，同一人多单分别计数。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "loan_audit_suc_order_rate",
@@ -1347,7 +1387,8 @@
       "sql_tables": [
         "dwd_loan_application"
       ],
-      "calculation_notes": "以已审批订单为分母，按审批结果计获批件。用于看风控审批本身。"
+      "calculation_notes": "以已审批订单为分母，按审批结果计获批件。用于看风控审批本身。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "loan_suc_order_rate",
@@ -1380,7 +1421,8 @@
       "sql_tables": [
         "dwd_loan_application"
       ],
-      "calculation_notes": "以申请时间圈同批进件，只将实际成功放款的订单计入分子，已批待放仍留在分母。"
+      "calculation_notes": "以申请时间圈同批进件，只将实际成功放款的订单计入分子，已批待放仍留在分母。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "loan_suc_amt",
@@ -1413,7 +1455,8 @@
       "sql_tables": [
         "dwd_loan_application"
       ],
-      "calculation_notes": "常规按 DWD 成功放款明细的合同本金统计。经营日报口径另见数仓与本体管理中的 T+1 口径。"
+      "calculation_notes": "常规按 DWD 成功放款明细的合同本金统计。经营日报口径另见数仓与本体管理中的 T+1 口径。",
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "loan_net_arrival_amt",
@@ -1445,7 +1488,8 @@
       "sql_tables": [
         "dwd_loan_application"
       ],
-      "calculation_notes": "按实际到账时间归属，跨月以到账当月为准。使用成功放款的 actual_transfer_amt。"
+      "calculation_notes": "按实际到账时间归属，跨月以到账当月为准。使用成功放款的 actual_transfer_amt。",
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "loan_avg_amt",
@@ -1478,7 +1522,8 @@
       "sql_tables": [
         "dwd_loan_application"
       ],
-      "calculation_notes": "同一客户多笔已放款分别计入，件均以借款笔数作分母。"
+      "calculation_notes": "同一客户多笔已放款分别计入，件均以借款笔数作分母。",
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "loan_first_user_cnt",
@@ -1511,7 +1556,8 @@
       "sql_tables": [
         "dwd_loan_application"
       ],
-      "calculation_notes": "以首次成功放款标记确认新客，只有注册或获批尚不构成首借。"
+      "calculation_notes": "以首次成功放款标记确认新客，只有注册或获批尚不构成首借。",
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "risk_open_principal_amt",
@@ -1541,7 +1587,8 @@
       "sql_tables": [
         "dwd_repay_schedule"
       ],
-      "calculation_notes": "包含未到期与逾期余额。扣除已发生的提前结清本金及部分回款，息费另计。"
+      "calculation_notes": "包含未到期与逾期余额。扣除已发生的提前结清本金及部分回款，息费另计。",
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "risk_overdue_principal_amt",
@@ -1572,7 +1619,8 @@
       "sql_tables": [
         "dwd_repay_schedule"
       ],
-      "calculation_notes": "仅剩利息或费用逾期的分期不贡献本金。"
+      "calculation_notes": "仅剩利息或费用逾期的分期不贡献本金。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "risk_m1_overdue_amt",
@@ -1601,7 +1649,8 @@
       "sql_tables": [
         "dwd_repay_schedule"
       ],
-      "calculation_notes": "按观测日分期逾期天数和实还本金重建余额，部分回款只扣本金部分。"
+      "calculation_notes": "按观测日分期逾期天数和实还本金重建余额，部分回款只扣本金部分。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "risk_m3_overdue_amt",
@@ -1630,7 +1679,8 @@
       "sql_tables": [
         "dwd_repay_schedule"
       ],
-      "calculation_notes": "仅纳入观测日超过 90 天且尚有未偿本金的分期，已全额清偿贡献为零。"
+      "calculation_notes": "仅纳入观测日超过 90 天且尚有未偿本金的分期，已全额清偿贡献为零。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "risk_m1_amt_rate",
@@ -1663,7 +1713,8 @@
       "sql_tables": [
         "dwd_repay_schedule"
       ],
-      "calculation_notes": "分母包含尚未到期的在贷本金。只计未偿本金，扣除已收部分本金。"
+      "calculation_notes": "分母包含尚未到期的在贷本金。只计未偿本金，扣除已收部分本金。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "risk_m1_order_rate",
@@ -1695,7 +1746,8 @@
       "sql_tables": [
         "dwd_repay_schedule"
       ],
-      "calculation_notes": "一笔借款多期达到阈值只计一次，分母也按在贷借款去重。"
+      "calculation_notes": "一笔借款多期达到阈值只计一次，分母也按在贷借款去重。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "risk_m3_amt_rate",
@@ -1728,7 +1780,8 @@
       "sql_tables": [
         "dwd_repay_schedule"
       ],
-      "calculation_notes": "用于衡量长期逾期的资金敞口。已足额清偿的分期在快照日不贡献余额。"
+      "calculation_notes": "用于衡量长期逾期的资金敞口。已足额清偿的分期在快照日不贡献余额。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "risk_m3_order_rate",
@@ -1760,7 +1813,8 @@
       "sql_tables": [
         "dwd_repay_schedule"
       ],
-      "calculation_notes": "用于比较长期逾期借款覆盖面。同一笔借款跨期多次达到阈值仍只计一次。"
+      "calculation_notes": "用于比较长期逾期借款覆盖面。同一笔借款跨期多次达到阈值仍只计一次。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "risk_fpd7_order_rate",
@@ -1785,17 +1839,18 @@
       ],
       "conflict_group": "first_payment_default",
       "compose_mode": "custom_sql",
-      "custom_sql": "SELECT AVG(1.0 * (p.overdue_days > 7))\nFROM dwd_loan_application l JOIN dwd_repay_schedule p ON l.loan_apply_id = p.loan_apply_id\nWHERE l.loan_status = 'disbursed' AND p.installment_no = 1 AND p.due_date < date('2027-01-15', '-7 days')",
+      "custom_sql": "SELECT AVG(1.0 * (p.overdue_days > 7))\nFROM dwd_loan_application l JOIN dwd_repay_schedule p ON l.loan_apply_id = p.loan_apply_id\nWHERE l.loan_status = 'disbursed' AND p.installment_no = 1 AND p.due_date < date(:as_of, '-7 days')",
       "depends_on": [
         "loan_suc_order_cnt"
       ],
-      "compiled_sql": "SELECT AVG(1.0 * (p.overdue_days > 7))\nFROM dwd_loan_application l JOIN dwd_repay_schedule p ON l.loan_apply_id = p.loan_apply_id\nWHERE l.loan_status = 'disbursed' AND p.installment_no = 1 AND p.due_date < date('2027-01-15', '-7 days')",
+      "compiled_sql": "SELECT AVG(1.0 * (p.overdue_days > 7))\nFROM dwd_loan_application l JOIN dwd_repay_schedule p ON l.loan_apply_id = p.loan_apply_id\nWHERE l.loan_status = 'disbursed' AND p.installment_no = 1 AND p.due_date < date(:as_of, '-7 days')",
       "last_preview_value": 0.163441905687895,
       "sql_tables": [
         "dwd_loan_application",
         "dwd_repay_schedule"
       ],
-      "calculation_notes": "成功放款中首期应还日距观测日须超过 7 天。首期逾期超过 7 天后即使还清仍计入分子，未成熟新批次排除。"
+      "calculation_notes": "成功放款中首期应还日距观测日须超过 7 天。首期逾期超过 7 天后即使还清仍计入分子，未成熟新批次排除。",
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "risk_fpd30_amt_rate",
@@ -1820,17 +1875,18 @@
       ],
       "conflict_group": "first_payment_default",
       "compose_mode": "custom_sql",
-      "custom_sql": "SELECT SUM(CASE WHEN p.overdue_days > 30 THEN l.disbursed_amount ELSE 0 END) / NULLIF(SUM(l.disbursed_amount), 0)\nFROM dwd_loan_application l JOIN dwd_repay_schedule p ON l.loan_apply_id = p.loan_apply_id\nWHERE l.loan_status = 'disbursed' AND p.installment_no = 1 AND p.due_date < date('2027-01-15', '-30 days')",
+      "custom_sql": "SELECT SUM(CASE WHEN p.overdue_days > 30 THEN l.disbursed_amount ELSE 0 END) / NULLIF(SUM(l.disbursed_amount), 0)\nFROM dwd_loan_application l JOIN dwd_repay_schedule p ON l.loan_apply_id = p.loan_apply_id\nWHERE l.loan_status = 'disbursed' AND p.installment_no = 1 AND p.due_date < date(:as_of, '-30 days')",
       "depends_on": [
         "loan_suc_amt"
       ],
-      "compiled_sql": "SELECT SUM(CASE WHEN p.overdue_days > 30 THEN l.disbursed_amount ELSE 0 END) / NULLIF(SUM(l.disbursed_amount), 0)\nFROM dwd_loan_application l JOIN dwd_repay_schedule p ON l.loan_apply_id = p.loan_apply_id\nWHERE l.loan_status = 'disbursed' AND p.installment_no = 1 AND p.due_date < date('2027-01-15', '-30 days')",
+      "compiled_sql": "SELECT SUM(CASE WHEN p.overdue_days > 30 THEN l.disbursed_amount ELSE 0 END) / NULLIF(SUM(l.disbursed_amount), 0)\nFROM dwd_loan_application l JOIN dwd_repay_schedule p ON l.loan_apply_id = p.loan_apply_id\nWHERE l.loan_status = 'disbursed' AND p.installment_no = 1 AND p.due_date < date(:as_of, '-30 days')",
       "last_preview_value": 0.07492808256313108,
       "sql_tables": [
         "dwd_loan_application",
         "dwd_repay_schedule"
       ],
-      "calculation_notes": "成功放款中首期应还日距观测日须超过 30 天。衡量长期首逾资金敞口，分子分母均取整笔原始放款本金，首期欠款额与剩余本金另计。"
+      "calculation_notes": "成功放款中首期应还日距观测日须超过 30 天。衡量长期首逾资金敞口，分子分母均取整笔原始放款本金，首期欠款额与剩余本金另计。",
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "risk_ever_overdue_order_rate",
@@ -1852,17 +1908,18 @@
       ],
       "conflict_group": null,
       "compose_mode": "custom_sql",
-      "custom_sql": "WITH loan_history AS (\n    SELECT l.loan_apply_id, MIN(p.due_date) first_due, MAX(p.overdue_days) max_dpd\n    FROM dwd_loan_application l JOIN dwd_repay_schedule p ON l.loan_apply_id = p.loan_apply_id\n    WHERE l.loan_status = 'disbursed' GROUP BY l.loan_apply_id\n)\nSELECT AVG(1.0 * (max_dpd > 0)) FROM loan_history WHERE first_due < '2027-01-15'",
+      "custom_sql": "WITH loan_history AS (\n    SELECT l.loan_apply_id, MIN(p.due_date) first_due, MAX(p.overdue_days) max_dpd\n    FROM dwd_loan_application l JOIN dwd_repay_schedule p ON l.loan_apply_id = p.loan_apply_id\n    WHERE l.loan_status = 'disbursed' GROUP BY l.loan_apply_id\n)\nSELECT AVG(1.0 * (max_dpd > 0)) FROM loan_history WHERE first_due < :as_of",
       "depends_on": [
         "loan_suc_order_cnt"
       ],
-      "compiled_sql": "WITH loan_history AS (\n    SELECT l.loan_apply_id, MIN(p.due_date) first_due, MAX(p.overdue_days) max_dpd\n    FROM dwd_loan_application l JOIN dwd_repay_schedule p ON l.loan_apply_id = p.loan_apply_id\n    WHERE l.loan_status = 'disbursed' GROUP BY l.loan_apply_id\n)\nSELECT AVG(1.0 * (max_dpd > 0)) FROM loan_history WHERE first_due < '2027-01-15'",
+      "compiled_sql": "WITH loan_history AS (\n    SELECT l.loan_apply_id, MIN(p.due_date) first_due, MAX(p.overdue_days) max_dpd\n    FROM dwd_loan_application l JOIN dwd_repay_schedule p ON l.loan_apply_id = p.loan_apply_id\n    WHERE l.loan_status = 'disbursed' GROUP BY l.loan_apply_id\n)\nSELECT AVG(1.0 * (max_dpd > 0)) FROM loan_history WHERE first_due < :as_of",
       "last_preview_value": 0.6192229435132255,
       "sql_tables": [
         "dwd_loan_application",
         "dwd_repay_schedule"
       ],
-      "calculation_notes": "此前晚还后已经清偿与当前仍逾期均计，分母只保留首期应还日早于观察日的成功放款。"
+      "calculation_notes": "此前晚还后已经清偿与当前仍逾期均计，分母只保留首期应还日早于观察日的成功放款。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "risk_roll_m0_m1_rate",
@@ -1886,18 +1943,19 @@
       ],
       "conflict_group": null,
       "compose_mode": "custom_sql",
-      "custom_sql": "WITH RECURSIVE months(month_start) AS (\n    VALUES ('2025-01-01') UNION ALL\n    SELECT date(month_start, '+1 month') FROM months WHERE month_start < '2026-12-01'\n), cuts AS (\n    SELECT date(month_start, '+1 month', '-1 day') AS observed FROM months\n), open_loans AS (\n    SELECT c.observed, l.loan_apply_id,\n           MAX(0, MAX(julianday(c.observed) - julianday(CASE\n               WHEN p.extension_date > c.observed THEN p.original_due_date ELSE p.due_date END))) AS age\n    FROM cuts c\n    JOIN dwd_loan_application l ON l.disbursement_time < date(c.observed, '+1 day')\n    JOIN dwd_repay_schedule p ON l.loan_apply_id = p.loan_apply_id\n    WHERE (p.paid_date IS NULL OR p.paid_date > c.observed)\n    GROUP BY c.observed, l.loan_apply_id\n)\nSELECT AVG(CASE WHEN next.age BETWEEN 31 AND 60 THEN 1.0 ELSE 0.0 END)\nFROM open_loans prev\nLEFT JOIN open_loans next ON next.loan_apply_id = prev.loan_apply_id\n AND next.observed = date(prev.observed, 'start of month', '+2 months', '-1 day')\nWHERE prev.observed < '2026-12-31' AND prev.age BETWEEN 0 AND 30",
+      "custom_sql": "WITH RECURSIVE months(month_start) AS (\n    VALUES (:period_start) UNION ALL\n    SELECT date(month_start, '+1 month') FROM months WHERE month_start < date(:period_end, 'start of month')\n), cuts AS (\n    SELECT date(month_start, '+1 month', '-1 day') AS observed FROM months\n), open_loans AS (\n    SELECT c.observed, l.loan_apply_id,\n           MAX(0, MAX(julianday(c.observed) - julianday(CASE\n               WHEN p.extension_date > c.observed THEN p.original_due_date ELSE p.due_date END))) AS age\n    FROM cuts c\n    JOIN dwd_loan_application l ON l.disbursement_time < date(c.observed, '+1 day')\n    JOIN dwd_repay_schedule p ON l.loan_apply_id = p.loan_apply_id\n    WHERE (p.paid_date IS NULL OR p.paid_date > c.observed)\n    GROUP BY c.observed, l.loan_apply_id\n)\nSELECT AVG(CASE WHEN next.age BETWEEN 31 AND 60 THEN 1.0 ELSE 0.0 END)\nFROM open_loans prev\nLEFT JOIN open_loans next ON next.loan_apply_id = prev.loan_apply_id\n AND next.observed = date(prev.observed, 'start of month', '+2 months', '-1 day')\nWHERE prev.observed < :period_end AND prev.age BETWEEN 0 AND 30",
       "depends_on": [
         "loan_suc_order_cnt",
         "risk_open_principal_amt"
       ],
-      "compiled_sql": "WITH RECURSIVE months(month_start) AS (\n    VALUES ('2025-01-01') UNION ALL\n    SELECT date(month_start, '+1 month') FROM months WHERE month_start < '2026-12-01'\n), cuts AS (\n    SELECT date(month_start, '+1 month', '-1 day') AS observed FROM months\n), open_loans AS (\n    SELECT c.observed, l.loan_apply_id,\n           MAX(0, MAX(julianday(c.observed) - julianday(CASE\n               WHEN p.extension_date > c.observed THEN p.original_due_date ELSE p.due_date END))) AS age\n    FROM cuts c\n    JOIN dwd_loan_application l ON l.disbursement_time < date(c.observed, '+1 day')\n    JOIN dwd_repay_schedule p ON l.loan_apply_id = p.loan_apply_id\n    WHERE (p.paid_date IS NULL OR p.paid_date > c.observed)\n    GROUP BY c.observed, l.loan_apply_id\n)\nSELECT AVG(CASE WHEN next.age BETWEEN 31 AND 60 THEN 1.0 ELSE 0.0 END)\nFROM open_loans prev\nLEFT JOIN open_loans next ON next.loan_apply_id = prev.loan_apply_id\n AND next.observed = date(prev.observed, 'start of month', '+2 months', '-1 day')\nWHERE prev.observed < '2026-12-31' AND prev.age BETWEEN 0 AND 30",
+      "compiled_sql": "WITH RECURSIVE months(month_start) AS (\n    VALUES (:period_start) UNION ALL\n    SELECT date(month_start, '+1 month') FROM months WHERE month_start < date(:period_end, 'start of month')\n), cuts AS (\n    SELECT date(month_start, '+1 month', '-1 day') AS observed FROM months\n), open_loans AS (\n    SELECT c.observed, l.loan_apply_id,\n           MAX(0, MAX(julianday(c.observed) - julianday(CASE\n               WHEN p.extension_date > c.observed THEN p.original_due_date ELSE p.due_date END))) AS age\n    FROM cuts c\n    JOIN dwd_loan_application l ON l.disbursement_time < date(c.observed, '+1 day')\n    JOIN dwd_repay_schedule p ON l.loan_apply_id = p.loan_apply_id\n    WHERE (p.paid_date IS NULL OR p.paid_date > c.observed)\n    GROUP BY c.observed, l.loan_apply_id\n)\nSELECT AVG(CASE WHEN next.age BETWEEN 31 AND 60 THEN 1.0 ELSE 0.0 END)\nFROM open_loans prev\nLEFT JOIN open_loans next ON next.loan_apply_id = prev.loan_apply_id\n AND next.observed = date(prev.observed, 'start of month', '+2 months', '-1 day')\nWHERE prev.observed < :period_end AND prev.age BETWEEN 0 AND 30",
       "last_preview_value": 0.03909982611044519,
       "sql_tables": [
         "dwd_loan_application",
         "dwd_repay_schedule"
       ],
-      "calculation_notes": "M0 为最大未偿 DPD 0–30 天，M1 为 31–60 天。次月末必须仍在贷且恰好处于 M1，次月结清保留在起始分母。"
+      "calculation_notes": "M0 为最大未偿 DPD 0–30 天，M1 为 31–60 天。次月末必须仍在贷且恰好处于 M1，次月结清保留在起始分母。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "risk_roll_m1_m2_rate",
@@ -1921,18 +1979,19 @@
       ],
       "conflict_group": null,
       "compose_mode": "custom_sql",
-      "custom_sql": "WITH RECURSIVE months(month_start) AS (\n    VALUES ('2025-01-01') UNION ALL\n    SELECT date(month_start, '+1 month') FROM months WHERE month_start < '2026-12-01'\n), cuts AS (\n    SELECT date(month_start, '+1 month', '-1 day') AS observed FROM months\n), open_loans AS (\n    SELECT c.observed, l.loan_apply_id,\n           MAX(0, MAX(julianday(c.observed) - julianday(CASE\n               WHEN p.extension_date > c.observed THEN p.original_due_date ELSE p.due_date END))) AS age\n    FROM cuts c\n    JOIN dwd_loan_application l ON l.disbursement_time < date(c.observed, '+1 day')\n    JOIN dwd_repay_schedule p ON l.loan_apply_id = p.loan_apply_id\n    WHERE (p.paid_date IS NULL OR p.paid_date > c.observed)\n    GROUP BY c.observed, l.loan_apply_id\n)\nSELECT AVG(CASE WHEN next.age BETWEEN 61 AND 90 THEN 1.0 ELSE 0.0 END)\nFROM open_loans prev\nLEFT JOIN open_loans next ON next.loan_apply_id = prev.loan_apply_id\n AND next.observed = date(prev.observed, 'start of month', '+2 months', '-1 day')\nWHERE prev.observed < '2026-12-31' AND prev.age BETWEEN 31 AND 60",
+      "custom_sql": "WITH RECURSIVE months(month_start) AS (\n    VALUES (:period_start) UNION ALL\n    SELECT date(month_start, '+1 month') FROM months WHERE month_start < date(:period_end, 'start of month')\n), cuts AS (\n    SELECT date(month_start, '+1 month', '-1 day') AS observed FROM months\n), open_loans AS (\n    SELECT c.observed, l.loan_apply_id,\n           MAX(0, MAX(julianday(c.observed) - julianday(CASE\n               WHEN p.extension_date > c.observed THEN p.original_due_date ELSE p.due_date END))) AS age\n    FROM cuts c\n    JOIN dwd_loan_application l ON l.disbursement_time < date(c.observed, '+1 day')\n    JOIN dwd_repay_schedule p ON l.loan_apply_id = p.loan_apply_id\n    WHERE (p.paid_date IS NULL OR p.paid_date > c.observed)\n    GROUP BY c.observed, l.loan_apply_id\n)\nSELECT AVG(CASE WHEN next.age BETWEEN 61 AND 90 THEN 1.0 ELSE 0.0 END)\nFROM open_loans prev\nLEFT JOIN open_loans next ON next.loan_apply_id = prev.loan_apply_id\n AND next.observed = date(prev.observed, 'start of month', '+2 months', '-1 day')\nWHERE prev.observed < :period_end AND prev.age BETWEEN 31 AND 60",
       "depends_on": [
         "loan_suc_order_cnt",
         "risk_m1_overdue_amt"
       ],
-      "compiled_sql": "WITH RECURSIVE months(month_start) AS (\n    VALUES ('2025-01-01') UNION ALL\n    SELECT date(month_start, '+1 month') FROM months WHERE month_start < '2026-12-01'\n), cuts AS (\n    SELECT date(month_start, '+1 month', '-1 day') AS observed FROM months\n), open_loans AS (\n    SELECT c.observed, l.loan_apply_id,\n           MAX(0, MAX(julianday(c.observed) - julianday(CASE\n               WHEN p.extension_date > c.observed THEN p.original_due_date ELSE p.due_date END))) AS age\n    FROM cuts c\n    JOIN dwd_loan_application l ON l.disbursement_time < date(c.observed, '+1 day')\n    JOIN dwd_repay_schedule p ON l.loan_apply_id = p.loan_apply_id\n    WHERE (p.paid_date IS NULL OR p.paid_date > c.observed)\n    GROUP BY c.observed, l.loan_apply_id\n)\nSELECT AVG(CASE WHEN next.age BETWEEN 61 AND 90 THEN 1.0 ELSE 0.0 END)\nFROM open_loans prev\nLEFT JOIN open_loans next ON next.loan_apply_id = prev.loan_apply_id\n AND next.observed = date(prev.observed, 'start of month', '+2 months', '-1 day')\nWHERE prev.observed < '2026-12-31' AND prev.age BETWEEN 31 AND 60",
+      "compiled_sql": "WITH RECURSIVE months(month_start) AS (\n    VALUES (:period_start) UNION ALL\n    SELECT date(month_start, '+1 month') FROM months WHERE month_start < date(:period_end, 'start of month')\n), cuts AS (\n    SELECT date(month_start, '+1 month', '-1 day') AS observed FROM months\n), open_loans AS (\n    SELECT c.observed, l.loan_apply_id,\n           MAX(0, MAX(julianday(c.observed) - julianday(CASE\n               WHEN p.extension_date > c.observed THEN p.original_due_date ELSE p.due_date END))) AS age\n    FROM cuts c\n    JOIN dwd_loan_application l ON l.disbursement_time < date(c.observed, '+1 day')\n    JOIN dwd_repay_schedule p ON l.loan_apply_id = p.loan_apply_id\n    WHERE (p.paid_date IS NULL OR p.paid_date > c.observed)\n    GROUP BY c.observed, l.loan_apply_id\n)\nSELECT AVG(CASE WHEN next.age BETWEEN 61 AND 90 THEN 1.0 ELSE 0.0 END)\nFROM open_loans prev\nLEFT JOIN open_loans next ON next.loan_apply_id = prev.loan_apply_id\n AND next.observed = date(prev.observed, 'start of month', '+2 months', '-1 day')\nWHERE prev.observed < :period_end AND prev.age BETWEEN 31 AND 60",
       "last_preview_value": 0.8429276315789473,
       "sql_tables": [
         "dwd_loan_application",
         "dwd_repay_schedule"
       ],
-      "calculation_notes": "M2 为最大未偿 DPD 61–90 天。只用相邻完整月末，次月结清保留在起始分母，不能用当前状态回填历史。"
+      "calculation_notes": "M2 为最大未偿 DPD 61–90 天。只用相邻完整月末，次月结清保留在起始分母，不能用当前状态回填历史。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "risk_vintage_mob3_m1_amt",
@@ -1963,7 +2022,8 @@
       "sql_tables": [
         "dws_risk_vintage_monthly"
       ],
-      "calculation_notes": "取同一批次放款月后第 3 个自然月末余额，已还本金不算存量。"
+      "calculation_notes": "取同一批次放款月后第 3 个自然月末余额，已还本金不算存量。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "risk_vintage_mob3_loan_amt",
@@ -1994,7 +2054,8 @@
       "sql_tables": [
         "dws_risk_vintage_monthly"
       ],
-      "calculation_notes": "只取已可观测的放款批次，按原放款本金记基数，与第 3 月末剩余本金区分。"
+      "calculation_notes": "只取已可观测的放款批次，按原放款本金记基数，与第 3 月末剩余本金区分。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "risk_vintage_mob3_m1_rate",
@@ -2027,7 +2088,8 @@
       "sql_tables": [
         "dws_risk_vintage_monthly"
       ],
-      "calculation_notes": "用于在统一三个月观察点比较放款批次，未达到 MOB3 的批次排除。"
+      "calculation_notes": "用于在统一三个月观察点比较放款批次，未达到 MOB3 的批次排除。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "risk_vintage_mob6_m1_amt",
@@ -2058,7 +2120,8 @@
       "sql_tables": [
         "dws_risk_vintage_monthly"
       ],
-      "calculation_notes": "取同一批次放款月后第 6 个自然月末余额，已还本金不算存量。"
+      "calculation_notes": "取同一批次放款月后第 6 个自然月末余额，已还本金不算存量。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "risk_vintage_mob6_loan_amt",
@@ -2089,7 +2152,8 @@
       "sql_tables": [
         "dws_risk_vintage_monthly"
       ],
-      "calculation_notes": "只取已可观测的放款批次，按原放款本金记基数，与第 6 月末剩余本金区分。"
+      "calculation_notes": "只取已可观测的放款批次，按原放款本金记基数，与第 6 月末剩余本金区分。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "risk_vintage_mob6_m1_rate",
@@ -2122,7 +2186,8 @@
       "sql_tables": [
         "dws_risk_vintage_monthly"
       ],
-      "calculation_notes": "六个月观察点未成熟的批次排除。原放款本金作基准，合计时用汇总分子除以汇总分母。"
+      "calculation_notes": "六个月观察点未成熟的批次排除。原放款本金作基准，合计时用汇总分子除以汇总分母。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "repay_principal_amt",
@@ -2152,7 +2217,8 @@
       "sql_tables": [
         "dwd_repay_schedule"
       ],
-      "calculation_notes": "含部分还款和结清覆盖的本金。按期间拆实收时，部分付款用其实际部分付款日期，以免漏计或重复。"
+      "calculation_notes": "含部分还款和结清覆盖的本金。按期间拆实收时，部分付款用其实际部分付款日期，以免漏计或重复。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "repay_ontime_inst_cnt",
@@ -2174,17 +2240,18 @@
       "conflict_group": null,
       "aggregation": "COUNT",
       "base_where": [
-        "due_date <= '2027-01-15'",
+        "due_date <= :as_of",
         "paid_date <= due_date"
       ],
       "measure_expr": "*",
       "source_table": "dwd_repay_schedule",
-      "compiled_sql": "SELECT COUNT(*) AS val FROM \"dwd_repay_schedule\" WHERE (due_date <= '2027-01-15') AND (paid_date <= due_date)",
+      "compiled_sql": "SELECT COUNT(*) AS val FROM \"dwd_repay_schedule\" WHERE (due_date <= :as_of) AND (paid_date <= due_date)",
       "last_preview_value": 54198,
       "sql_tables": [
         "dwd_repay_schedule"
       ],
-      "calculation_notes": "先筛已到期分期，再以是否在到期日或之前全额还清判断是否计入。"
+      "calculation_notes": "先筛已到期分期，再以是否在到期日或之前全额还清判断是否计入。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "repay_due_inst_cnt",
@@ -2206,16 +2273,17 @@
       "conflict_group": null,
       "aggregation": "COUNT",
       "base_where": [
-        "due_date <= '2027-01-15'"
+        "due_date <= :as_of"
       ],
       "measure_expr": "*",
       "source_table": "dwd_repay_schedule",
-      "compiled_sql": "SELECT COUNT(*) AS val FROM \"dwd_repay_schedule\" WHERE (due_date <= '2027-01-15')",
+      "compiled_sql": "SELECT COUNT(*) AS val FROM \"dwd_repay_schedule\" WHERE (due_date <= :as_of)",
       "last_preview_value": 67731,
       "sql_tables": [
         "dwd_repay_schedule"
       ],
-      "calculation_notes": "在观察日当天到期的分期也进分母，未来应还分期排除。"
+      "calculation_notes": "在观察日当天到期的分期也进分母，未来应还分期排除。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "repay_ontime_inst_rate",
@@ -2242,12 +2310,13 @@
         "repay_due_inst_cnt"
       ],
       "numerator_id": "repay_ontime_inst_cnt",
-      "compiled_sql": "WITH _num(val) AS (\nSELECT COUNT(*) AS val FROM \"dwd_repay_schedule\" WHERE (due_date <= '2027-01-15') AND (paid_date <= due_date)\n), _den(val) AS (\nSELECT COUNT(*) AS val FROM \"dwd_repay_schedule\" WHERE (due_date <= '2027-01-15')\n)\nSELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val",
+      "compiled_sql": "WITH _num(val) AS (\nSELECT COUNT(*) AS val FROM \"dwd_repay_schedule\" WHERE (due_date <= :as_of) AND (paid_date <= due_date)\n), _den(val) AS (\nSELECT COUNT(*) AS val FROM \"dwd_repay_schedule\" WHERE (due_date <= :as_of)\n)\nSELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val",
       "last_preview_value": 0.800194888603446,
       "sql_tables": [
         "dwd_repay_schedule"
       ],
-      "calculation_notes": "到期当天计入分母，是否按时须看本金全额清偿日，提前结清按实际清偿日期判断。"
+      "calculation_notes": "到期当天计入分母，是否按时须看本金全额清偿日，提前结清按实际清偿日期判断。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "repay_early_settle_order_rate",
@@ -2271,12 +2340,12 @@
       ],
       "conflict_group": null,
       "compose_mode": "custom_sql",
-      "custom_sql": "SELECT AVG(1.0 * (e.loan_apply_id IS NOT NULL))\nFROM dwd_loan_application l JOIN dim_loan_product cfg ON l.product_id = cfg.product_id\nJOIN dwd_repay_schedule p ON p.loan_apply_id = l.loan_apply_id AND p.installment_no = 1\nLEFT JOIN dwd_repay_early_settlement e ON e.loan_apply_id = l.loan_apply_id AND e.settlement_status = 'completed'\nWHERE l.loan_status = 'disbursed' AND cfg.allow_early_settle = 1 AND p.due_date <= '2027-01-15'",
+      "custom_sql": "SELECT AVG(1.0 * (e.loan_apply_id IS NOT NULL))\nFROM dwd_loan_application l JOIN dim_loan_product cfg ON l.product_id = cfg.product_id\nJOIN dwd_repay_schedule p ON p.loan_apply_id = l.loan_apply_id AND p.installment_no = 1\nLEFT JOIN dwd_repay_early_settlement e ON e.loan_apply_id = l.loan_apply_id AND e.settlement_status = 'completed'\nWHERE l.loan_status = 'disbursed' AND cfg.allow_early_settle = 1 AND p.due_date <= :as_of",
       "depends_on": [
         "loan_suc_order_cnt",
         "repay_early_settle_amt"
       ],
-      "compiled_sql": "SELECT AVG(1.0 * (e.loan_apply_id IS NOT NULL))\nFROM dwd_loan_application l JOIN dim_loan_product cfg ON l.product_id = cfg.product_id\nJOIN dwd_repay_schedule p ON p.loan_apply_id = l.loan_apply_id AND p.installment_no = 1\nLEFT JOIN dwd_repay_early_settlement e ON e.loan_apply_id = l.loan_apply_id AND e.settlement_status = 'completed'\nWHERE l.loan_status = 'disbursed' AND cfg.allow_early_settle = 1 AND p.due_date <= '2027-01-15'",
+      "compiled_sql": "SELECT AVG(1.0 * (e.loan_apply_id IS NOT NULL))\nFROM dwd_loan_application l JOIN dim_loan_product cfg ON l.product_id = cfg.product_id\nJOIN dwd_repay_schedule p ON p.loan_apply_id = l.loan_apply_id AND p.installment_no = 1\nLEFT JOIN dwd_repay_early_settlement e ON e.loan_apply_id = l.loan_apply_id AND e.settlement_status = 'completed'\nWHERE l.loan_status = 'disbursed' AND cfg.allow_early_settle = 1 AND p.due_date <= :as_of",
       "last_preview_value": 0.12129934210526316,
       "sql_tables": [
         "dim_loan_product",
@@ -2284,7 +2353,8 @@
         "dwd_repay_early_settlement",
         "dwd_repay_schedule"
       ],
-      "calculation_notes": "比较有提前结清资格的借款。只提交结清申请尚未办结的借款不计入分子。"
+      "calculation_notes": "比较有提前结清资格的借款。只提交结清申请尚未办结的借款不计入分子。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "repay_early_settle_amt",
@@ -2315,7 +2385,8 @@
       "sql_tables": [
         "dwd_repay_early_settlement"
       ],
-      "calculation_notes": "含当次结清剩余本金与结清费，豁免息费单列。与分期实收本金合并时防止重复入账。"
+      "calculation_notes": "含当次结清剩余本金与结清费，豁免息费单列。与分期实收本金合并时防止重复入账。",
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "repay_extension_order_rate",
@@ -2339,12 +2410,12 @@
       ],
       "conflict_group": null,
       "compose_mode": "custom_sql",
-      "custom_sql": "SELECT AVG(1.0 * (e.loan_apply_id IS NOT NULL))\nFROM dwd_loan_application l JOIN dim_loan_product cfg ON l.product_id = cfg.product_id\nJOIN dwd_repay_schedule p ON p.loan_apply_id = l.loan_apply_id AND p.installment_no = 1\nLEFT JOIN dwd_repay_loan_extension e ON e.loan_apply_id = l.loan_apply_id AND e.extension_status = 'effective'\nWHERE l.loan_status = 'disbursed' AND cfg.allow_extension = 1 AND p.due_date <= '2027-01-15'",
+      "custom_sql": "SELECT AVG(1.0 * (e.loan_apply_id IS NOT NULL))\nFROM dwd_loan_application l JOIN dim_loan_product cfg ON l.product_id = cfg.product_id\nJOIN dwd_repay_schedule p ON p.loan_apply_id = l.loan_apply_id AND p.installment_no = 1\nLEFT JOIN dwd_repay_loan_extension e ON e.loan_apply_id = l.loan_apply_id AND e.extension_status = 'effective'\nWHERE l.loan_status = 'disbursed' AND cfg.allow_extension = 1 AND p.due_date <= :as_of",
       "depends_on": [
         "loan_suc_order_cnt",
         "repay_extension_amt"
       ],
-      "compiled_sql": "SELECT AVG(1.0 * (e.loan_apply_id IS NOT NULL))\nFROM dwd_loan_application l JOIN dim_loan_product cfg ON l.product_id = cfg.product_id\nJOIN dwd_repay_schedule p ON p.loan_apply_id = l.loan_apply_id AND p.installment_no = 1\nLEFT JOIN dwd_repay_loan_extension e ON e.loan_apply_id = l.loan_apply_id AND e.extension_status = 'effective'\nWHERE l.loan_status = 'disbursed' AND cfg.allow_extension = 1 AND p.due_date <= '2027-01-15'",
+      "compiled_sql": "SELECT AVG(1.0 * (e.loan_apply_id IS NOT NULL))\nFROM dwd_loan_application l JOIN dim_loan_product cfg ON l.product_id = cfg.product_id\nJOIN dwd_repay_schedule p ON p.loan_apply_id = l.loan_apply_id AND p.installment_no = 1\nLEFT JOIN dwd_repay_loan_extension e ON e.loan_apply_id = l.loan_apply_id AND e.extension_status = 'effective'\nWHERE l.loan_status = 'disbursed' AND cfg.allow_extension = 1 AND p.due_date <= :as_of",
       "last_preview_value": 0.07216609303874764,
       "sql_tables": [
         "dim_loan_product",
@@ -2352,7 +2423,8 @@
         "dwd_repay_loan_extension",
         "dwd_repay_schedule"
       ],
-      "calculation_notes": "衡量有展期资格借款的实际展期，按是否已生效判定，请求日期与生效日期可不同。"
+      "calculation_notes": "衡量有展期资格借款的实际展期，按是否已生效判定，请求日期与生效日期可不同。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "repay_extension_amt",
@@ -2384,7 +2456,8 @@
       "sql_tables": [
         "dwd_repay_loan_extension"
       ],
-      "calculation_notes": "按生效时间统计重排的未到期本金，展期费用可单列。"
+      "calculation_notes": "按生效时间统计重排的未到期本金，展期费用可单列。",
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "coll_entry_principal_amt",
@@ -2413,7 +2486,8 @@
       "sql_tables": [
         "dwd_coll_case"
       ],
-      "calculation_notes": "本金取立案时点，不能用随后回款后的余额回填。"
+      "calculation_notes": "本金取立案时点，不能用随后回款后的余额回填。",
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "coll_recovered_principal_amt",
@@ -2442,7 +2516,8 @@
       "sql_tables": [
         "dwd_coll_case"
       ],
-      "calculation_notes": "以归因给入催案件的实际回款本金为准，含部分回收，案件入催日期与回款日期区分。"
+      "calculation_notes": "以归因给入催案件的实际回款本金为准，含部分回收，案件入催日期与回款日期区分。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "coll_recovery_amt_rate",
@@ -2475,7 +2550,8 @@
       "sql_tables": [
         "dwd_coll_case"
       ],
-      "calculation_notes": "按案件入催批次衡量本金回收，部分回款计入分子，息费总收款另看。"
+      "calculation_notes": "按案件入催批次衡量本金回收，部分回款计入分子，息费总收款另看。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "coll_recovered_case_cnt",
@@ -2507,7 +2583,8 @@
       "sql_tables": [
         "dwd_coll_case"
       ],
-      "calculation_notes": "全额催回且结案两个条件都要满足。仅部分回收的结案排除。"
+      "calculation_notes": "全额催回且结案两个条件都要满足。仅部分回收的结案排除。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "coll_entry_case_cnt",
@@ -2536,7 +2613,8 @@
       "sql_tables": [
         "dwd_coll_case"
       ],
-      "calculation_notes": "立案后即计入入催批次，未结案也计入。"
+      "calculation_notes": "立案后即计入入催批次，未结案也计入。",
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "coll_recovery_case_rate",
@@ -2569,7 +2647,8 @@
       "sql_tables": [
         "dwd_coll_case"
       ],
-      "calculation_notes": "按案件入催日期归属。部分催回、非回收结案均不进分子。"
+      "calculation_notes": "按案件入催日期归属。部分催回、非回收结案均不进分子。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "coll_entry_order_rate",
@@ -2592,19 +2671,20 @@
       ],
       "conflict_group": null,
       "compose_mode": "custom_sql",
-      "custom_sql": "WITH entered AS (SELECT DISTINCT loan_apply_id FROM dwd_coll_case)\nSELECT AVG(1.0 * (e.loan_apply_id IS NOT NULL))\nFROM dwd_loan_application l JOIN dwd_repay_schedule p ON l.loan_apply_id = p.loan_apply_id\nLEFT JOIN entered e ON l.loan_apply_id = e.loan_apply_id\nWHERE l.loan_status = 'disbursed' AND p.installment_no = 1 AND p.due_date < date('2027-01-15', '-30 days')",
+      "custom_sql": "WITH entered AS (SELECT DISTINCT loan_apply_id FROM dwd_coll_case)\nSELECT AVG(1.0 * (e.loan_apply_id IS NOT NULL))\nFROM dwd_loan_application l JOIN dwd_repay_schedule p ON l.loan_apply_id = p.loan_apply_id\nLEFT JOIN entered e ON l.loan_apply_id = e.loan_apply_id\nWHERE l.loan_status = 'disbursed' AND p.installment_no = 1 AND p.due_date < date(:as_of, '-30 days')",
       "depends_on": [
         "loan_suc_order_cnt",
         "coll_entry_principal_amt"
       ],
-      "compiled_sql": "WITH entered AS (SELECT DISTINCT loan_apply_id FROM dwd_coll_case)\nSELECT AVG(1.0 * (e.loan_apply_id IS NOT NULL))\nFROM dwd_loan_application l JOIN dwd_repay_schedule p ON l.loan_apply_id = p.loan_apply_id\nLEFT JOIN entered e ON l.loan_apply_id = e.loan_apply_id\nWHERE l.loan_status = 'disbursed' AND p.installment_no = 1 AND p.due_date < date('2027-01-15', '-30 days')",
+      "compiled_sql": "WITH entered AS (SELECT DISTINCT loan_apply_id FROM dwd_coll_case)\nSELECT AVG(1.0 * (e.loan_apply_id IS NOT NULL))\nFROM dwd_loan_application l JOIN dwd_repay_schedule p ON l.loan_apply_id = p.loan_apply_id\nLEFT JOIN entered e ON l.loan_apply_id = e.loan_apply_id\nWHERE l.loan_status = 'disbursed' AND p.installment_no = 1 AND p.due_date < date(:as_of, '-30 days')",
       "last_preview_value": 0.20619170470331416,
       "sql_tables": [
         "dwd_coll_case",
         "dwd_loan_application",
         "dwd_repay_schedule"
       ],
-      "calculation_notes": "首期应还日距观测日须超过 30 天才进入分母，同一借款有多个入催案件仍只计一笔借款。"
+      "calculation_notes": "首期应还日距观测日须超过 30 天才进入分母，同一借款有多个入催案件仍只计一笔借款。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "coll_ptp_kept_cnt",
@@ -2626,17 +2706,18 @@
       "conflict_group": null,
       "aggregation": "COUNT",
       "base_where": [
-        "promise_due_date <= '2027-01-15'",
+        "promise_due_date <= :as_of",
         "ptp_status = 'kept'"
       ],
       "measure_expr": "*",
       "source_table": "dwd_coll_ptp",
-      "compiled_sql": "SELECT COUNT(*) AS val FROM \"dwd_coll_ptp\" WHERE (promise_due_date <= '2027-01-15') AND (ptp_status = 'kept')",
+      "compiled_sql": "SELECT COUNT(*) AS val FROM \"dwd_coll_ptp\" WHERE (promise_due_date <= :as_of) AND (ptp_status = 'kept')",
       "last_preview_value": 1469,
       "sql_tables": [
         "dwd_coll_ptp"
       ],
-      "calculation_notes": "截至观测日已经到期且足额履约才纳入，部分履约和爽约另计。"
+      "calculation_notes": "截至观测日已经到期且足额履约才纳入，部分履约和爽约另计。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "coll_ptp_mature_cnt",
@@ -2658,17 +2739,18 @@
       "conflict_group": null,
       "aggregation": "COUNT",
       "base_where": [
-        "promise_due_date <= '2027-01-15'",
+        "promise_due_date <= :as_of",
         "ptp_status IN ('kept', 'partial', 'broken')"
       ],
       "measure_expr": "*",
       "source_table": "dwd_coll_ptp",
-      "compiled_sql": "SELECT COUNT(*) AS val FROM \"dwd_coll_ptp\" WHERE (promise_due_date <= '2027-01-15') AND (ptp_status IN ('kept', 'partial', 'broken'))",
+      "compiled_sql": "SELECT COUNT(*) AS val FROM \"dwd_coll_ptp\" WHERE (promise_due_date <= :as_of) AND (ptp_status IN ('kept', 'partial', 'broken'))",
       "last_preview_value": 4074,
       "sql_tables": [
         "dwd_coll_ptp"
       ],
-      "calculation_notes": "承诺须已到期且已定结果。部分履约及爽约计入，待定承诺排除。"
+      "calculation_notes": "承诺须已到期且已定结果。部分履约及爽约计入，待定承诺排除。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "coll_ptp_kept_rate",
@@ -2696,12 +2778,13 @@
         "coll_ptp_mature_cnt"
       ],
       "numerator_id": "coll_ptp_kept_cnt",
-      "compiled_sql": "WITH _num(val) AS (\nSELECT COUNT(*) AS val FROM \"dwd_coll_ptp\" WHERE (promise_due_date <= '2027-01-15') AND (ptp_status = 'kept')\n), _den(val) AS (\nSELECT COUNT(*) AS val FROM \"dwd_coll_ptp\" WHERE (promise_due_date <= '2027-01-15') AND (ptp_status IN ('kept', 'partial', 'broken'))\n)\nSELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val",
+      "compiled_sql": "WITH _num(val) AS (\nSELECT COUNT(*) AS val FROM \"dwd_coll_ptp\" WHERE (promise_due_date <= :as_of) AND (ptp_status = 'kept')\n), _den(val) AS (\nSELECT COUNT(*) AS val FROM \"dwd_coll_ptp\" WHERE (promise_due_date <= :as_of) AND (ptp_status IN ('kept', 'partial', 'broken'))\n)\nSELECT 1.0 * (SELECT val FROM _num) / NULLIF((SELECT val FROM _den), 0) AS val",
       "last_preview_value": 0.3605792832596956,
       "sql_tables": [
         "dwd_coll_ptp"
       ],
-      "calculation_notes": "按承诺应还日归属。到期且结果已确定才进入分母，其中足额履约进分子，部分履约与爽约只进分母，待定排除。"
+      "calculation_notes": "按承诺应还日归属。到期且结果已确定才进入分母，其中足额履约进分子，部分履约与爽约只进分母，待定排除。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "coll_call_connected_cnt",
@@ -2734,7 +2817,8 @@
       "sql_tables": [
         "dwd_coll_action"
       ],
-      "calculation_notes": "按电话动作计数，只纳入已执行并实际接通的记录。"
+      "calculation_notes": "按电话动作计数，只纳入已执行并实际接通的记录。",
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "coll_call_completed_cnt",
@@ -2766,7 +2850,8 @@
       "sql_tables": [
         "dwd_coll_action"
       ],
-      "calculation_notes": "只计已执行的电话动作，已执行但未接通的仍计入。"
+      "calculation_notes": "只计已执行的电话动作，已执行但未接通的仍计入。",
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "coll_call_connect_rate",
@@ -2798,7 +2883,8 @@
       "sql_tables": [
         "dwd_coll_action"
       ],
-      "calculation_notes": "用规范触达渠道识别电话动作，同一案件多次已执行外呼分别计数。"
+      "calculation_notes": "用规范触达渠道识别电话动作，同一案件多次已执行外呼分别计数。",
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "rev_loan_weighted_rate_amt",
@@ -2829,7 +2915,8 @@
       "sql_tables": [
         "dwd_loan_application"
       ],
-      "calculation_notes": "对每笔成功放款以合同本金乘小数年利率再求和，是加权年化利率的分子。"
+      "calculation_notes": "对每笔成功放款以合同本金乘小数年利率再求和，是加权年化利率的分子。",
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "rev_loan_weighted_annual_rate",
@@ -2862,7 +2949,8 @@
       "sql_tables": [
         "dwd_loan_application"
       ],
-      "calculation_notes": "分子为逐笔合同年利率乘原放款本金之和，分母为成功放款本金。未放款和基础报价排除，统一使用小数年利率。"
+      "calculation_notes": "分子为逐笔合同年利率乘原放款本金之和，分母为成功放款本金。未放款和基础报价排除，统一使用小数年利率。",
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "rev_upfront_fee_amt",
@@ -2893,7 +2981,8 @@
       "sql_tables": [
         "dwd_loan_application"
       ],
-      "calculation_notes": "取成功放款时实扣费用，总合同服务费及分期收取费用另计。"
+      "calculation_notes": "取成功放款时实扣费用，总合同服务费及分期收取费用另计。",
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "rev_repay_charge_amt",
@@ -2922,7 +3011,8 @@
       "sql_tables": [
         "dwd_repay_schedule"
       ],
-      "calculation_notes": "含已实收的利息、费用与罚息，未来计划收款及分期偿还本金排除。"
+      "calculation_notes": "含已实收的利息、费用与罚息，未来计划收款及分期偿还本金排除。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "rev_settle_penalty_amt",
@@ -2953,7 +3043,8 @@
       "sql_tables": [
         "dwd_repay_early_settlement"
       ],
-      "calculation_notes": "只纳入办理完成且实际收取的提前结清违约金，豁免费用排除。"
+      "calculation_notes": "只纳入办理完成且实际收取的提前结清违约金，豁免费用排除。",
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "rev_coupon_subsidy_amt",
@@ -2984,7 +3075,8 @@
       "sql_tables": [
         "dwd_mkt_coupon_grant"
       ],
-      "calculation_notes": "按核销时间归属，仅纳入实付补贴，未核销券面值排除。"
+      "calculation_notes": "按核销时间归属，仅纳入实付补贴，未核销券面值排除。",
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "rev_all_in_charge_rate",
@@ -3024,7 +3116,8 @@
         "dwd_repay_early_settlement",
         "dwd_repay_schedule"
       ],
-      "calculation_notes": "按放款批次观察截至观测日的已实收，保持各项收入和核销补贴处于同一批次与收款范围。不同账龄注明观察窗口。"
+      "calculation_notes": "按放款批次观察截至观测日的已实收，保持各项收入和核销补贴处于同一批次与收款范围。不同账龄注明观察窗口。",
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "rev_coupon_subsidy_rate",
@@ -3058,7 +3151,8 @@
         "dwd_loan_application",
         "dwd_mkt_coupon_grant"
       ],
-      "calculation_notes": "使用实际核销补贴。券面值和预估营销投入分别核算，分母取同一观测范围的成功放款本金。"
+      "calculation_notes": "使用实际核销补贴。券面值和预估营销投入分别核算，分母取同一观测范围的成功放款本金。",
+      "as_of_mode": "current_only"
     }
   ]
 }

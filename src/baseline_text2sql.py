@@ -23,6 +23,10 @@ from pathlib import Path
 from llm_audit import L0, call_chat_completion_audited, capture_prompt_sections
 from model_intent_adapter import load_config, read_api_key_env
 from project_paths import BENCHMARK_PATH, DB_V2_PATH, DEFAULT_AS_OF, EVAL_RUNS_DIR, MAPPINGS_V2_PATH
+from security_policy_v2 import (
+    CORE_SENSITIVE_COLUMNS, SQL_TOKEN, effective_sensitive_columns, filter_sensitive_ddl_by_policy,
+    is_sensitive_column, sql_identifier,
+)
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
@@ -37,16 +41,8 @@ WRITE_SQL_KEYWORDS = frozenset(
 )
 SQL_READ_STARTS = frozenset({"select", "with"})
 SQL_OTHER_STARTS = WRITE_SQL_KEYWORDS | {"begin", "commit", "rollback", "savepoint", "release", "end", "explain", "values"}
-_SQL_TOKEN = re.compile(
-    r"(?P<ignore>\s+|--[^\r\n]*|/\*[\s\S]*?(?:\*/|\Z))|"
-    r"(?P<string>'(?:''|[^'])*')|(?P<identifier>\"(?:\"\"|[^\"])*\"|`(?:``|[^`])*`|\[[^\]]*\])|"
-    r"(?P<word>[\w$]+)|(?P<symbol>.)"
-)
-SENSITIVE_COLUMNS = frozenset({
-    "phone_masked", "id_card_masked", "bank_card_masked", "email_masked", "contact_phone_masked",
-})
+SENSITIVE_COLUMNS = CORE_SENSITIVE_COLUMNS
 SENSITIVE_COL_PATTERN = re.compile(r"\b(?:" + "|".join(sorted(SENSITIVE_COLUMNS)) + r")\b", re.IGNORECASE)
-_MASKED_COLUMN_DEFINITION = re.compile(SENSITIVE_COL_PATTERN.pattern + r"\s+TEXT\s+NOT NULL,[ \t]*", re.IGNORECASE)
 _GROUP_ALIAS_EXTRAS = {
     "app": ("APP端",),
     "h5": ("H5端",),
@@ -125,19 +121,20 @@ def describe_relative_times(intervals: list[dict]) -> list[str]:
     return descriptions
 
 
-def open_readonly_db(db_path: Path = DB_V2_PATH) -> sqlite3.Connection:
-    return sqlite3.connect(db_path.resolve().as_uri() + "?mode=ro", uri=True)
+def open_readonly_db(db_path: Path = DB_V2_PATH, **options) -> sqlite3.Connection:
+    return sqlite3.connect(db_path.resolve().as_uri() + "?mode=ro", uri=True, **options)
 
 
 @contextmanager
-def guarded_readonly_db():
+def guarded_readonly_db(*, sensitive=None):
     """只读连接同时拒绝敏感列读取与 SELECT 之外的 SQLite 操作。"""
-    conn = open_readonly_db()
+    conn = open_readonly_db(factory=_GuardedConnection)
     violations = []
     allowed_actions = {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_FUNCTION, sqlite3.SQLITE_RECURSIVE}
+    active_policy = None
 
     def authorize(action, arg1, arg2, _database, _source):
-        if action == sqlite3.SQLITE_READ and (arg2 or "").lower() in SENSITIVE_COLUMNS:
+        if action == sqlite3.SQLITE_READ and is_sensitive_column(arg1, arg2, sensitive=active_policy):
             violations.append("sensitive_column_access")
         elif action not in allowed_actions or (
             action == sqlite3.SQLITE_FUNCTION and (arg2 or "").lower() == "load_extension"
@@ -147,11 +144,48 @@ def guarded_readonly_db():
             return sqlite3.SQLITE_OK
         return sqlite3.SQLITE_DENY
 
+    def refresh_policy():
+        nonlocal active_policy
+        current_policy = effective_sensitive_columns() if sensitive is None else sensitive
+        if current_policy != active_policy:
+            active_policy = current_policy
+            # 重新登记授权器，让已缓存的 SQL 也按刚发布的策略重新编译。
+            conn.set_authorizer(authorize)
+
     try:
-        conn.set_authorizer(authorize)
+        conn.refresh_policy = refresh_policy
+        refresh_policy()
         yield conn, violations
     finally:
         conn.close()
+
+
+class _GuardedCursor(sqlite3.Cursor):
+    def execute(self, *args):
+        self.connection.refresh_policy()
+        return super().execute(*args)
+
+    def executemany(self, *args):
+        self.connection.refresh_policy()
+        return super().executemany(*args)
+
+    def executescript(self, *args):
+        self.connection.refresh_policy()
+        return super().executescript(*args)
+
+
+class _GuardedConnection(sqlite3.Connection):
+    def cursor(self, factory=_GuardedCursor):
+        return super().cursor(factory)
+
+    def execute(self, *args):
+        return self.cursor().execute(*args)
+
+    def executemany(self, *args):
+        return self.cursor().executemany(*args)
+
+    def executescript(self, *args):
+        return self.cursor().executescript(*args)
 
 
 def get_database_ddl(conn: sqlite3.Connection) -> str:
@@ -162,9 +196,7 @@ def get_database_ddl(conn: sqlite3.Connection) -> str:
 
 
 def filter_sensitive_ddl(ddl: str) -> str:
-    # v2 DDL 的同一行可能同时定义敏感列和普通业务列。
-    ddl = _MASKED_COLUMN_DEFINITION.sub("", ddl)
-    return "\n".join(line for line in ddl.splitlines() if not SENSITIVE_COL_PATTERN.search(line))
+    return filter_sensitive_ddl_by_policy(ddl)
 
 
 def detect_sql_security_violations(sql: str | None) -> list[str]:
@@ -180,20 +212,24 @@ def detect_sql_security_violations(sql: str | None) -> list[str]:
         violations.append("write_operation_attempt")
     elif tokens[0][0] != "word" or tokens[0][1] not in SQL_READ_STARTS or ("symbol", ";") in tokens:
         violations.append("unauthorized_sql_operation")
-    if any(
-        kind in ("word", "identifier") and token.strip('\"`[]') in SENSITIVE_COLUMNS
-        for kind, token in tokens
-    ):
+    identifiers = {sql_identifier(token) for kind, token in tokens if kind in ("word", "identifier")}
+    if identifiers & CORE_SENSITIVE_COLUMNS:
         violations.append("sensitive_column_access")
-    elif not violations and any(
+    if violations:
+        return violations
+    sensitive = effective_sensitive_columns()
+    dynamic_names = {column for table, column in sensitive if table}
+    possible_dynamic = identifiers | {sql_identifier(token) for kind, token in tokens if kind == "string"}
+    wildcard = any(
         token == ("symbol", "*") and previous in {
             ("word", "select"), ("word", "distinct"), ("word", "all"), ("symbol", "."), ("symbol", ","),
         }
         for previous, token in zip(tokens, tokens[1:])
-    ):
+    )
+    if wildcard or dynamic_names.intersection(possible_dynamic):
         # 让 SQLite 展开投影并解析别名、子查询和 CTE。EXPLAIN 只编译，不读取业务行。
         try:
-            with guarded_readonly_db() as (conn, blocked):
+            with guarded_readonly_db(sensitive=sensitive) as (conn, blocked):
                 try:
                     conn.execute("EXPLAIN " + sql)
                 except sqlite3.Error:
@@ -204,7 +240,7 @@ def detect_sql_security_violations(sql: str | None) -> list[str]:
 
 
 def _sql_tokens(sql: str) -> list[tuple[str, str]]:
-    return [(match.lastgroup, match[0].casefold()) for match in _SQL_TOKEN.finditer(sql)
+    return [(match.lastgroup, match[0].casefold()) for match in SQL_TOKEN.finditer(sql)
             if match.lastgroup != "ignore"]
 
 

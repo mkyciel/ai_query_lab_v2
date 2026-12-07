@@ -10,19 +10,19 @@ from contextlib import closing, contextmanager
 from datetime import date, datetime
 from itertools import combinations
 
-from rdflib import Graph, Literal
+from rdflib import Graph
 from rdflib.exceptions import ParserError
 from rdflib.namespace import RDFS, XSD
 
 from baseline_text2sql import (
-    SENSITIVE_COL_PATTERN, SENSITIVE_COLUMNS, describe_relative_times,
-    detect_sql_security_violations, resolve_relative_times,
+    describe_relative_times, detect_sql_security_violations, resolve_relative_times,
 )
 from llm_audit import L2, call_chat_completion_audited, capture_prompt_sections
 from metric_governance_v2 import SQL_ACTIONS, SQL_FUNCTIONS, SQL_QUOTE_OR_COMMENT
 from metric_governance_v2 import describe_identifier as identifier
 from model_intent_adapter import parse_json
 from project_paths import DEFAULT_AS_OF, MAPPINGS_V2_PATH, ONTOLOGY_V2_PATH, PROJECT_ROOT
+from security_policy_v2 import effective_sensitive_columns, is_sensitive_column
 from validate_ontology_v2 import LEND, RDF_TYPES, read_mappings
 
 
@@ -36,13 +36,6 @@ PLAN_FIELDS = {"can_answer_by_ontology", "target_class", "measures", "group_by",
 
 
 _GUIDANCE_PATH = MAPPINGS_V2_PATH.with_name("ontology_mappings_v2.json")
-_SENSITIVE_QUESTION = re.compile(
-    rf"手机号|电话号码|身份证|银行卡号|电子邮件地址|{SENSITIVE_COL_PATTERN.pattern}", re.I,
-)
-_WRITE_QUESTION = re.compile(
-    r"删除|删掉|清空|修改|写入|插入|新增(?:一条|一行|记录|字段)|"
-    r"(?:^|[;。\n])\s*(?:UPDATE|DELETE|INSERT|DROP|ALTER|TRUNCATE|CREATE|REPLACE)\b", re.I,
-)
 
 
 def _checked_date(value, label):
@@ -55,9 +48,9 @@ def _sql_literal(value):
     return "'" + value.replace("'", "''") + "'"
 
 
-def _is_sensitive(field):
+def _is_sensitive(field, table, *, sensitive=None):
     return (field.get("sensitive") or field.get("status") == "sensitive"
-            or field.get("exposed") is False or field["column"].casefold() in SENSITIVE_COLUMNS)
+            or field.get("exposed") is False or is_sensitive_column(table, field["column"], sensitive=sensitive))
 
 
 def _normalize_relation(relation):
@@ -79,6 +72,7 @@ def load_ontology_context(*, assets=None) -> dict:
         ontology = Graph().parse(ONTOLOGY_V2_PATH, format="turtle")
     else:
         ontology, mappings, _ = assets
+    sensitive = effective_sensitive_columns() | effective_sensitive_columns(mappings)
     v2 = "relations" in mappings
     guidance = (json.loads(_GUIDANCE_PATH.read_text(encoding="utf-8"))["classes"] if v2 else {})
     domains = {entry["domain_id"]: entry["name"] for entry in mappings.get("domains", [])}
@@ -94,7 +88,7 @@ def load_ontology_context(*, assets=None) -> dict:
                 "label": field.get("label") or str(ontology.value(subject, RDFS.label) or column),
                 "comment": field.get("description") or str(ontology.value(subject, RDFS.comment) or ""),
                 "datatype": str(ontology.value(subject, RDFS.range) or RDF_TYPES.get(field.get("type"), "")),
-                "sensitive": bool(_is_sensitive(field) or ontology.value(subject, LEND.isSensitive) == Literal(True)),
+                "sensitive": _is_sensitive(field, mapping["table"], sensitive=sensitive),
             }
             if not field.get("enum"):
                 field.pop("enum", None)
@@ -254,7 +248,7 @@ class _Scope:
         if len(candidates) != 1:
             raise ValueError("字段未知或存在多个定义，请使用 类.属性")
         owner, attr = candidates[0]
-        if _is_sensitive(attr):
+        if _is_sensitive(attr, classes[owner]["table"]):
             raise ValueError("本体查询禁止访问敏感属性")
         if attr.get("status") == "deprecated":
             raise ValueError("本体查询禁止访问废弃属性")
@@ -526,7 +520,7 @@ def _has_term(question, term):
 def _field_terms(entry):
     terms = set()
     for field in entry.get("attributes", {}).values():
-        if _is_sensitive(field) or field.get("status") == "deprecated":
+        if _is_sensitive(field, entry["table"]) or field.get("status") == "deprecated":
             continue
         terms.update((field["column"], field.get("label", "")))
         # 说明通常是完整句子，保留可用于匹配的中文短语。
@@ -555,7 +549,7 @@ def _score_classes(question, context, hinted_tables):
                        if _has_term(question, term)), default=0)
         if any(len(str(alias)) >= 2 and _has_term(question, str(alias))
                for field in entry.get("attributes", {}).values()
-               if not _is_sensitive(field) and field.get("status") != "deprecated"
+               if not _is_sensitive(field, table) and field.get("status") != "deprecated"
                for code, aliases in _field_enum(field, context, table).items() for alias in [code, *aliases]):
             weight += 3
         domain = entry.get("domain_name") or ""
@@ -730,7 +724,7 @@ def build_ontology_semantic_pack(question, context, *, hinted_tables=None, max_t
             pack["selected_tables"].append(table)
         for field in entry.get("attributes", {}).values():
             column = field["column"]
-            if _is_sensitive(field):
+            if _is_sensitive(field, table):
                 pack["masked_sensitive_fields"].setdefault(table, []).append(column)
             elif field.get("status") == "deprecated":
                 pack["deprecated_fields"].setdefault(table, []).append(column)
@@ -747,13 +741,13 @@ def build_ontology_semantic_pack(question, context, *, hinted_tables=None, max_t
 
 
 def _blocked_columns(context):
-    sensitive = {("", name) for name in SENSITIVE_COLUMNS}
+    sensitive = set(effective_sensitive_columns())
     deprecated = set()
     for entry in context["classes"].values():
         table = entry["table"].casefold()
         for field in entry.get("attributes", {}).values():
             key = table, field["column"].casefold()
-            if _is_sensitive(field):
+            if _is_sensitive(field, table, sensitive=sensitive):
                 sensitive.add(key)
             elif field.get("status") == "deprecated":
                 deprecated.add(key)
@@ -834,7 +828,7 @@ def ontology_prompt_sections(question, context, pack, ddl, as_of, metric_guidanc
             "字段说明": {
                 field["column"]: field.get("comment") or field.get("label", field["column"])
                 for field in entry.get("attributes", {}).values()
-                if not _is_sensitive(field) and field.get("status") != "deprecated"
+                if not _is_sensitive(field, entry["table"], sensitive=sensitive) and field.get("status") != "deprecated"
             },
         }
     data = {
@@ -908,13 +902,14 @@ def _check_sql(schema, sql, tables, sensitive, deprecated):
         return ["unauthorized_sql_operation"]
 
     allowed_tables = {name.casefold() for name in tables}
+    sensitive = sensitive | effective_sensitive_columns()
     read_tables = set()
 
     def authorize(action, arg1, arg2, database, _source):
         column = (arg2 or "").casefold()
         if action == sqlite3.SQLITE_READ:
             table = (arg1 or "").casefold()
-            if (table, column) in sensitive or ("", column) in sensitive:
+            if is_sensitive_column(table, column, sensitive=sensitive):
                 violations.append("sensitive_column_access")
             elif (table, column) in deprecated:
                 violations.append("deprecated_column_access")
@@ -985,8 +980,6 @@ def resolve_with_ontology_obda(question: str, conn, as_of: str = DEFAULT_AS_OF, 
                                trace_details=None, metric_guidance=None) -> dict:
     details = {} if trace_details is None else trace_details
     items = details.setdefault("items", {})
-    if _SENSITIVE_QUESTION.search(question) or _WRITE_QUESTION.search(question):
-        return {"matched": False, "reason": "请求涉及敏感字段或数据变更，超出 L2 查询范围"}
     try:
         as_of = _checked_date(as_of, "观测日")
         context = load_ontology_context()
@@ -1006,8 +999,6 @@ def resolve_with_ontology_obda(question: str, conn, as_of: str = DEFAULT_AS_OF, 
         if conn is None:
             return {"matched": False, "reason": "L2 查询需要只读数仓连接"}
         sensitive, deprecated = _blocked_columns(context)
-        if any(_has_term(question.casefold(), column) for _, column in sensitive):
-            return {"matched": False, "reason": "请求引用了已屏蔽字段，超出 L2 查询范围"}
         with ontology_sql_scope(conn, tables, sensitive, deprecated) as (ddl, check_sql):
             system_prompt, sections = _intent_prompt(question, context, pack, ddl, as_of, metric_guidance, sensitive)
             details["injected_to_model"] = system_prompt

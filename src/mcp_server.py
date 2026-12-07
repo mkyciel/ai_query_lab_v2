@@ -9,6 +9,7 @@ from datetime import date
 from typing import BinaryIO
 
 from project_paths import DEFAULT_AS_OF, EVAL_HISTORY_PATH, PROJECT_ROOT
+from security_policy_v2 import effective_sensitive_columns, is_sensitive_column
 
 
 PROTOCOL_VERSIONS = ("2025-11-25", "2025-06-18")
@@ -33,7 +34,6 @@ def list_metrics() -> dict:
 
 
 def describe_ontology() -> dict:
-    from baseline_text2sql import SENSITIVE_COLUMNS
     from rdflib.exceptions import ParserError
     from validate_ontology_v2 import LEND, read_mappings, validate_ontology_v2
 
@@ -42,10 +42,11 @@ def describe_ontology() -> dict:
         report = validate_ontology_v2(mappings=mappings)
     except (OSError, ValueError, LookupError, TypeError, sqlite3.Error, ParserError) as exc:
         raise ToolError("本体或实库校验未能完成，请在本地运行 python3 src/validate_ontology_v2.py 排查。") from exc
+    sensitive = effective_sensitive_columns(mappings)
     classes = {
         name: {**item, "fields": {
             column: field for column, field in item["fields"].items()
-            if field["exposed"] and column.casefold() not in SENSITIVE_COLUMNS
+            if not is_sensitive_column(item["table"], column, sensitive=sensitive)
         }}
         for name, item in mappings["classes"].items()
     }
@@ -53,7 +54,8 @@ def describe_ontology() -> dict:
         "namespace": str(LEND),
         "classes": classes,
         "relationships": {entry["id"]: entry for entry in mappings["relations"]},
-        "enum_aliases": mappings["enum_aliases"],
+        "enum_aliases": {key: aliases for key, aliases in mappings["enum_aliases"].items()
+                         if not is_sensitive_column(*key.split(".", 1), sensitive=sensitive)},
         "obda": report["obda"],
         "shacl": report["shacl"],
         "ok": report["ok"],
@@ -72,7 +74,7 @@ def query_data(question: str, as_of: str = DEFAULT_AS_OF, plugins=PLUGINS) -> di
     from plugins.agent_orchestrator import evidence_summary
 
     result = run_query(question.strip(), PluginConfig(**dict.fromkeys(plugins, True)), as_of=as_of)
-    if result["status"] == "unanswered":
+    if result["status"] == "unanswered" and not result.get("unsupported_as_of"):
         # L0 的自由文本没有可供核验的 SQL 结果。
         result["answer_text"] = "未获取可核验的查询结果。请补充业务口径或查看治理资产。"
         for step in result["trace"]:

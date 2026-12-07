@@ -7,7 +7,7 @@ import sqlite3
 import time
 from contextlib import closing
 
-from baseline_text2sql import filter_sensitive_ddl
+from baseline_text2sql import get_database_ddl
 from llm_audit import (
     L0, L2, L5_ATTRIBUTION, call_chat_completion_audited, capture_llm_calls, capture_model_callback,
     capture_prompt_sections,
@@ -19,6 +19,7 @@ from plugins.ontology_obda import (
     ontology_sql_scope,
 )
 from project_paths import MAPPINGS_V2_PATH, ONTOLOGY_V2_PATH, PROJECT_ROOT
+from security_policy_v2 import effective_sensitive_columns, filter_sensitive_ddl_by_policy, is_sensitive_column
 from validate_ontology_v2 import read_mappings
 
 
@@ -105,9 +106,13 @@ def call_retry_llm(question: str, ddl: str, sql: str, reason: str, as_of: str, l
     ontology_sections = {key: text for key, text in (ontology_sections or {}).items()
                          if key not in ("脱敏表结构", "全局观测日", "相对时间换算")}
     enum_summary = ontology_sections.pop("合法枚举及同义词", None)
+    sensitive = effective_sensitive_columns()
     if enum_summary is None:
-        enum_summary = json.dumps(read_mappings()["enum_aliases"], ensure_ascii=False)
-    public_ddl = filter_sensitive_ddl(ddl)
+        enum_summary = json.dumps({
+            key: aliases for key, aliases in read_mappings()["enum_aliases"].items()
+            if not is_sensitive_column(*key.split(".", 1), sensitive=sensitive)
+        }, ensure_ascii=False)
+    public_ddl = filter_sensitive_ddl_by_policy(ddl, sensitive=sensitive)
     system_prompt = (
         "你负责修正一条查询失败、异常返空或存在结果质量缺陷的 SQLite SQL。根据表结构、枚举和执行反馈定位原因，"
         "保留原问题的业务口径和筛选条件。只有能合理修正时才输出一条只读 SQL（使用 SQL 代码块）；"
@@ -181,7 +186,7 @@ def run_attribution_analysis(question, conn, as_of, *, model_caller, trace, max_
                              use_ontology: bool = True) -> dict:
     """在调用方的只读连接上迭代取证，每轮只调用一次同一模型入口。"""
     from contextlib import nullcontext
-    from baseline_text2sql import detect_sql_security_violations, filter_sensitive_ddl, get_database_ddl
+    from plugins.hybrid_rag import _prepare_readonly_sql
 
     evidence, history, citations = [], [], []
     summary = None
@@ -199,8 +204,9 @@ def run_attribution_analysis(question, conn, as_of, *, model_caller, trace, max_
             section_source = L2
         else:
             pack, tables, sensitive = None, [], set()
-            raw_ddl = filter_sensitive_ddl(get_database_ddl(conn))
-            scope = nullcontext((raw_ddl, detect_sql_security_violations))
+            raw_ddl = get_database_ddl(conn)
+            public_ddl = filter_sensitive_ddl_by_policy(raw_ddl)
+            scope = nullcontext((public_ddl, lambda sql: _prepare_readonly_sql(sql, conn, raw_ddl)))
             section_source = L5_ATTRIBUTION
         with scope as (ddl, check_sql):
             if use_ontology:

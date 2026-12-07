@@ -77,7 +77,7 @@ class TestAssetLifecycle(unittest.TestCase):
         catalog, mappings = _json(self.catalog_path), _json(self.mappings_path)
         catalog["revision"] = 4
         mappings["revision"] = 5
-        catalog["metrics"][0]["as_of_mode"] = "快照"
+        catalog["metrics"][0]["as_of_mode"] = "current_only"
         custom = {**catalog["metrics"][0], "metric_id": "trial_asset_cnt", "name": "资产校验示例",
                   "conflict_group": None}
         catalog["metrics"].append(custom)
@@ -120,7 +120,7 @@ class TestAssetLifecycle(unittest.TestCase):
     def test_write_live_rejects_missing_maintained_values(self):
         catalog, mappings = _json(self.catalog_path), _json(self.mappings_path)
         catalog["revision"] = 3
-        catalog["metrics"][0]["as_of_mode"] = "快照"
+        catalog["metrics"][0]["as_of_mode"] = "current_only"
         mappings["classes"]["DwdUserInfo"]["fields"]["register_time"]["time_role"] = "注册时间"
         _write_json(self.catalog_path, catalog)
         _write_json(self.mappings_path, mappings)
@@ -215,7 +215,7 @@ class TestAssetLifecycle(unittest.TestCase):
 
     def test_core_shapes_use_observation_date_and_only_privacy_for_private_fields(self):
         mappings = _json(self.mappings_path)
-        old_date = mappings["business_period"].pop("as_of")
+        self.assertNotIn("as_of", mappings["business_period"])
         field = mappings["classes"]["DwdUserInfo"]["fields"]["age"]
         field.update(exposed=False, primary_key=1, enum={"0": ["未知"]}, unit_or_enum="元")
         date_shape = LEND.DwdRepaySchedule_paid_date_AsOf
@@ -224,7 +224,6 @@ class TestAssetLifecycle(unittest.TestCase):
         self.assertEqual(graph.value(LEND.DwdUserInfo_age_Private, SH.maxCount), Literal(0))
         for suffix in ("Required", "Enum", "NonNegative"):
             self.assertNotIn((LEND[f"DwdUserInfo_age_{suffix}"], None, None), graph)
-        mappings["business_period"]["as_of"] = old_date
         override = build_core_shapes_graph(mappings, as_of="2027-01-16")
         self.assertEqual(override.value(date_shape, SH.maxInclusive), Literal("2027-01-16"))
         with self.assertRaisesRegex(ValueError, "约束的 RDF 语义不一致"):

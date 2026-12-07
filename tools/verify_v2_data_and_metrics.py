@@ -19,6 +19,7 @@ if __package__:
 else:
     from generate_lending_data_v2 import AS_OF, END_DATE, REGIME_ADJUSTMENTS, SCHEMA, SCHEMA_METADATA, START_DATE, generate_database
 
+from metric_governance_v2 import metric_sql_parameters
 from project_paths import DB_V2_PATH, METRIC_REFERENCE_V2_PATH
 
 
@@ -686,6 +687,7 @@ EXPECTED_METRIC_IDS = {
 
 def verify_metrics(conn, catalog_path=METRIC_REFERENCE_V2_PATH):
     catalog = json.loads(Path(catalog_path).read_text())
+    params = metric_sql_parameters(catalog["business_period"])
     metrics = catalog["metrics"]
     require(len(metrics) == 95, "参考指标数必须为 95")
     require(Counter(item["metric_type"] for item in metrics) == {"atomic": 52, "composite": 43},
@@ -710,7 +712,7 @@ def verify_metrics(conn, catalog_path=METRIC_REFERENCE_V2_PATH):
         if item["conflict_group"]:
             require(item["conflict_group"] in CONFLICT_GROUPS, f"{label} 冲突分组无效")
             conflicts[item["conflict_group"]] += 1
-        result = conn.execute(item["reference_sql"]).fetchall()
+        result = conn.execute(item["reference_sql"], params).fetchall()
         require(len(result) == 1 and len(result[0]) == 1, f"{label} 未返回单值")
         value = result[0][0]
         require(isinstance(value, (int, float)) and math.isfinite(value) and value > 0, f"{label} 返回非正数或无效数值 {value}")

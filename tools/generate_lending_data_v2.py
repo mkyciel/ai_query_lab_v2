@@ -16,13 +16,13 @@ from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from project_paths import DB_V2_PATH
+from project_paths import DB_V2_PATH, DEFAULT_AS_OF
 
 SEED = 20261203
 START_DATE = date(2025, 1, 1)
 END_DATE = date(2026, 12, 31)
 PENDING_START = END_DATE.replace(month=11, day=1)
-AS_OF = date(2027, 1, 15)
+AS_OF = date.fromisoformat(DEFAULT_AS_OF)
 OPEN_END = date(9999, 12, 31)
 CHANNELS = ("app", "h5", "mini_program", "partner_api")
 CHANNEL_WEIGHTS = (26, 19, 12, 43)

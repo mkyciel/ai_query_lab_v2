@@ -2,8 +2,7 @@
   "version": "2.0",
   "business_period": {
     "start_date": "2025-01-01",
-    "end_date": "2026-12-31",
-    "as_of": "2027-01-15"
+    "end_date": "2026-12-31"
   },
   "domains": [
     {

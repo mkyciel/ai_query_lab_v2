@@ -2,8 +2,7 @@
   "version": "2.0",
   "business_period": {
     "start_date": "2025-01-01",
-    "end_date": "2026-12-31",
-    "as_of": "2027-01-15"
+    "end_date": "2026-12-31"
   },
   "conflict_groups": {
     "delinquency_grain": "资金财务按未偿分期本金，资产风控按在贷借款笔数",
@@ -39,7 +38,8 @@
       "measure_expr": "*",
       "source_table": "dwd_user_info",
       "reference_sql": "SELECT COUNT(*) FROM dwd_user_info",
-      "reference_value": 6000
+      "reference_value": 6000,
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "mkt_ad_impression_cnt",
@@ -61,7 +61,8 @@
       "measure_expr": "impressions",
       "source_table": "dws_mkt_channel_cost_daily",
       "reference_sql": "SELECT SUM(impressions) FROM dws_mkt_channel_cost_daily",
-      "reference_value": 3982882
+      "reference_value": 3982882,
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "mkt_ad_click_cnt",
@@ -83,7 +84,8 @@
       "measure_expr": "clicks",
       "source_table": "dws_mkt_channel_cost_daily",
       "reference_sql": "SELECT SUM(clicks) FROM dws_mkt_channel_cost_daily",
-      "reference_value": 279566
+      "reference_value": 279566,
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "mkt_ad_click_rate",
@@ -108,7 +110,8 @@
       ],
       "numerator_id": "mkt_ad_click_cnt",
       "reference_sql": "SELECT 1.0 * SUM(clicks) / NULLIF(SUM(impressions), 0)\nFROM dws_mkt_channel_cost_daily",
-      "reference_value": 0.07019188617689402
+      "reference_value": 0.07019188617689402,
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "mkt_acq_cost_amt",
@@ -130,7 +133,8 @@
       "measure_expr": "total_cost",
       "source_table": "dws_mkt_channel_cost_daily",
       "reference_sql": "SELECT SUM(total_cost) FROM dws_mkt_channel_cost_daily",
-      "reference_value": 4365566.92
+      "reference_value": 4365566.92,
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "mkt_ad_reg_user_cnt",
@@ -152,7 +156,8 @@
       "measure_expr": "registered_users",
       "source_table": "dws_mkt_channel_cost_daily",
       "reference_sql": "SELECT SUM(registered_users) FROM dws_mkt_channel_cost_daily",
-      "reference_value": 6000
+      "reference_value": 6000,
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "mkt_reg_cost_avg_amt",
@@ -176,7 +181,8 @@
       ],
       "formula": "ROUND(1.0 * {mkt_acq_cost_amt} / NULLIF({mkt_ad_reg_user_cnt}, 0), 2)",
       "reference_sql": "SELECT ROUND(SUM(total_cost) / NULLIF(SUM(registered_users), 0), 2)\nFROM dws_mkt_channel_cost_daily",
-      "reference_value": 727.59
+      "reference_value": 727.59,
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "mkt_coupon_grant_cnt",
@@ -198,7 +204,8 @@
       "measure_expr": "*",
       "source_table": "dwd_mkt_coupon_grant",
       "reference_sql": "SELECT COUNT(*) FROM dwd_mkt_coupon_grant",
-      "reference_value": 9000
+      "reference_value": 9000,
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "mkt_coupon_redeem_cnt",
@@ -222,7 +229,8 @@
       "measure_expr": "*",
       "source_table": "dwd_mkt_coupon_grant",
       "reference_sql": "SELECT COUNT(*) FROM dwd_mkt_coupon_grant WHERE coupon_status = 'redeemed'",
-      "reference_value": 657
+      "reference_value": 657,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "mkt_coupon_redeem_rate",
@@ -247,7 +255,8 @@
       ],
       "numerator_id": "mkt_coupon_redeem_cnt",
       "reference_sql": "SELECT AVG(1.0 * (coupon_status = 'redeemed')) FROM dwd_mkt_coupon_grant",
-      "reference_value": 0.073
+      "reference_value": 0.073,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "mkt_campaign_loan_suc_user_cnt",
@@ -272,7 +281,8 @@
       "measure_expr": "user_id",
       "source_table": "dwd_loan_application",
       "reference_sql": "SELECT COUNT(DISTINCT user_id) FROM dwd_loan_application\nWHERE loan_status = 'disbursed' AND campaign_id IS NOT NULL",
-      "reference_value": 765
+      "reference_value": 765,
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "credit_to_loan_user_rate",
@@ -298,7 +308,8 @@
         "loan_suc_user_cnt"
       ],
       "reference_sql": "SELECT 1.0 * COUNT(DISTINCT l.user_id) / NULLIF(COUNT(DISTINCT c.user_id), 0)\nFROM dwd_credit_application c\nLEFT JOIN dwd_loan_application l ON l.credit_apply_id = c.credit_apply_id AND l.loan_status = 'disbursed'\nWHERE c.credit_status = 'approved'",
-      "reference_value": 0.923863162286191
+      "reference_value": 0.923863162286191,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "credit_apply_user_cnt",
@@ -320,7 +331,8 @@
       "measure_expr": "user_id",
       "base_where": [],
       "reference_sql": "SELECT COUNT(DISTINCT user_id) FROM dwd_credit_application",
-      "reference_value": 5200
+      "reference_value": 5200,
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "credit_audit_user_cnt",
@@ -344,7 +356,8 @@
         "credit_status IN ('approved', 'rejected')"
       ],
       "reference_sql": "SELECT COUNT(DISTINCT user_id) FROM dwd_credit_application WHERE credit_status IN ('approved', 'rejected')",
-      "reference_value": 5040
+      "reference_value": 5040,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "credit_suc_user_cnt",
@@ -368,7 +381,8 @@
         "credit_status = 'approved'"
       ],
       "reference_sql": "SELECT COUNT(DISTINCT user_id) FROM dwd_credit_application WHERE credit_status = 'approved'",
-      "reference_value": 4794
+      "reference_value": 4794,
+      "as_of_mode": "current_only"
     },
     {
       "domain": "授信准入",
@@ -395,7 +409,8 @@
       "aliases": [
         "授信审核率"
       ],
-      "reference_value": 0.9692307692307692
+      "reference_value": 0.9692307692307692,
+      "as_of_mode": "current_only"
     },
     {
       "domain": "授信准入",
@@ -422,7 +437,8 @@
       "aliases": [
         "授信审批通过率"
       ],
-      "reference_value": 0.9511904761904761
+      "reference_value": 0.9511904761904761,
+      "as_of_mode": "current_only"
     },
     {
       "domain": "授信准入",
@@ -449,7 +465,8 @@
       "aliases": [
         "授信通过率"
       ],
-      "reference_value": 0.921923076923077
+      "reference_value": 0.921923076923077,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "credit_apply_order_cnt",
@@ -471,7 +488,8 @@
       "measure_expr": "*",
       "source_table": "dwd_credit_application",
       "reference_sql": "SELECT COUNT(*) FROM dwd_credit_application",
-      "reference_value": 14062
+      "reference_value": 14062,
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "credit_audit_order_cnt",
@@ -495,7 +513,8 @@
       "measure_expr": "*",
       "source_table": "dwd_credit_application",
       "reference_sql": "SELECT COUNT(*) FROM dwd_credit_application WHERE credit_status IN ('approved', 'rejected')",
-      "reference_value": 13474
+      "reference_value": 13474,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "credit_suc_order_cnt",
@@ -519,7 +538,8 @@
       "measure_expr": "*",
       "source_table": "dwd_credit_application",
       "reference_sql": "SELECT COUNT(*) FROM dwd_credit_application WHERE credit_status = 'approved'",
-      "reference_value": 11049
+      "reference_value": 11049,
+      "as_of_mode": "current_only"
     },
     {
       "domain": "授信准入",
@@ -546,7 +566,8 @@
       "aliases": [
         "授信审核率"
       ],
-      "reference_value": 0.9581851799175082
+      "reference_value": 0.9581851799175082,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "credit_audit_suc_order_rate",
@@ -573,7 +594,8 @@
       ],
       "numerator_id": "credit_suc_order_cnt",
       "reference_sql": "SELECT 1.0 * COUNT(CASE WHEN credit_status = 'approved' THEN 1 END) / NULLIF(COUNT(*), 0) FROM dwd_credit_application WHERE credit_status IN ('approved', 'rejected')",
-      "reference_value": 0.8200237494433724
+      "reference_value": 0.8200237494433724,
+      "as_of_mode": "current_only"
     },
     {
       "domain": "授信准入",
@@ -600,7 +622,8 @@
       "aliases": [
         "授信通过率"
       ],
-      "reference_value": 0.7857346038970274
+      "reference_value": 0.7857346038970274,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "credit_suc_amt",
@@ -626,7 +649,8 @@
       "measure_expr": "approved_amount",
       "source_table": "dwd_credit_application",
       "reference_sql": "SELECT SUM(approved_amount) FROM dwd_credit_application WHERE credit_status = 'approved'",
-      "reference_value": 155333900.0
+      "reference_value": 155333900.0,
+      "as_of_mode": "current_only"
     },
     {
       "department_owner": "授信风控",
@@ -654,7 +678,8 @@
       ],
       "formula": "ROUND(1.0 * {credit_suc_amt} / NULLIF({credit_suc_order_cnt}, 0), 2)",
       "reference_sql": "SELECT ROUND(AVG(approved_amount), 2) FROM dwd_credit_application WHERE credit_status = 'approved'",
-      "reference_value": 14058.64
+      "reference_value": 14058.64,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "credit_to_loan_order_rate",
@@ -680,7 +705,8 @@
         "loan_suc_order_cnt"
       ],
       "reference_sql": "SELECT AVG(1.0 * EXISTS (\n    SELECT 1 FROM dwd_loan_application l\n    WHERE l.credit_apply_id = c.credit_apply_id AND l.loan_status = 'disbursed'\n))\nFROM dwd_credit_application c WHERE c.credit_status = 'approved'",
-      "reference_value": 0.7765408634265545
+      "reference_value": 0.7765408634265545,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "credit_high_risk_apply_rate",
@@ -705,7 +731,8 @@
         "credit_apply_order_cnt"
       ],
       "reference_sql": "SELECT AVG(1.0 * (h.risk_level IN ('C', 'D')))\nFROM dwd_credit_application c\nJOIN dwd_user_risk_level_hist h ON h.user_id = c.user_id\n  AND date(c.apply_time) >= h.valid_from AND date(c.apply_time) < h.valid_to",
-      "reference_value": 0.42305504195704735
+      "reference_value": 0.42305504195704735,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "credit_high_risk_curr_rate",
@@ -730,7 +757,8 @@
         "credit_apply_order_cnt"
       ],
       "reference_sql": "SELECT AVG(1.0 * (u.risk_level IN ('C', 'D')))\nFROM dwd_credit_application c JOIN dwd_user_info u ON c.user_id = u.user_id",
-      "reference_value": 0.4606030436637747
+      "reference_value": 0.4606030436637747,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "loan_apply_user_cnt",
@@ -752,7 +780,8 @@
       "measure_expr": "user_id",
       "base_where": [],
       "reference_sql": "SELECT COUNT(DISTINCT user_id) FROM dwd_loan_application",
-      "reference_value": 4658
+      "reference_value": 4658,
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "loan_audit_user_cnt",
@@ -776,7 +805,8 @@
         "decision_status IN ('approved', 'rejected')"
       ],
       "reference_sql": "SELECT COUNT(DISTINCT user_id) FROM dwd_loan_application WHERE decision_status IN ('approved', 'rejected')",
-      "reference_value": 4545
+      "reference_value": 4545,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "loan_audit_suc_user_cnt",
@@ -800,7 +830,8 @@
         "decision_status = 'approved'"
       ],
       "reference_sql": "SELECT COUNT(DISTINCT user_id) FROM dwd_loan_application WHERE decision_status = 'approved'",
-      "reference_value": 4503
+      "reference_value": 4503,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "loan_suc_user_cnt",
@@ -824,7 +855,8 @@
         "loan_status = 'disbursed'"
       ],
       "reference_sql": "SELECT COUNT(DISTINCT user_id) FROM dwd_loan_application WHERE loan_status = 'disbursed'",
-      "reference_value": 4429
+      "reference_value": 4429,
+      "as_of_mode": "point_in_time"
     },
     {
       "domain": "放款规模",
@@ -851,7 +883,8 @@
       "aliases": [
         "借款审核率"
       ],
-      "reference_value": 0.9757406612279949
+      "reference_value": 0.9757406612279949,
+      "as_of_mode": "current_only"
     },
     {
       "domain": "放款规模",
@@ -878,7 +911,8 @@
       "aliases": [
         "借款审核通过率"
       ],
-      "reference_value": 0.9907590759075907
+      "reference_value": 0.9907590759075907,
+      "as_of_mode": "current_only"
     },
     {
       "domain": "放款规模",
@@ -906,7 +940,8 @@
         "借款通过率",
         "放款通过率"
       ],
-      "reference_value": 0.950837269214255
+      "reference_value": 0.950837269214255,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "loan_apply_order_cnt",
@@ -928,7 +963,8 @@
       "measure_expr": "*",
       "source_table": "dwd_loan_application",
       "reference_sql": "SELECT COUNT(*) FROM dwd_loan_application",
-      "reference_value": 12271
+      "reference_value": 12271,
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "loan_audit_order_cnt",
@@ -952,7 +988,8 @@
         "decision_status IN ('approved', 'rejected')"
       ],
       "reference_sql": "SELECT COUNT(*) FROM dwd_loan_application WHERE decision_status IN ('approved', 'rejected')",
-      "reference_value": 11740
+      "reference_value": 11740,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "loan_audit_suc_order_cnt",
@@ -976,7 +1013,8 @@
         "decision_status = 'approved'"
       ],
       "reference_sql": "SELECT COUNT(*) FROM dwd_loan_application WHERE decision_status = 'approved'",
-      "reference_value": 11196
+      "reference_value": 11196,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "loan_suc_order_cnt",
@@ -1000,7 +1038,8 @@
       "measure_expr": "*",
       "source_table": "dwd_loan_application",
       "reference_sql": "SELECT COUNT(*) FROM dwd_loan_application WHERE loan_status = 'disbursed'",
-      "reference_value": 10408
+      "reference_value": 10408,
+      "as_of_mode": "point_in_time"
     },
     {
       "domain": "放款规模",
@@ -1027,7 +1066,8 @@
       "aliases": [
         "借款审核率"
       ],
-      "reference_value": 0.9567272430934725
+      "reference_value": 0.9567272430934725,
+      "as_of_mode": "current_only"
     },
     {
       "domain": "放款规模",
@@ -1054,7 +1094,8 @@
       "aliases": [
         "借款审核通过率"
       ],
-      "reference_value": 0.9536626916524702
+      "reference_value": 0.9536626916524702,
+      "as_of_mode": "current_only"
     },
     {
       "domain": "放款规模",
@@ -1082,7 +1123,8 @@
         "放款通过率",
         "借款通过率"
       ],
-      "reference_value": 0.8481786325482846
+      "reference_value": 0.8481786325482846,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "loan_suc_amt",
@@ -1108,7 +1150,8 @@
       "measure_expr": "disbursed_amount",
       "source_table": "dwd_loan_application",
       "reference_sql": "SELECT SUM(disbursed_amount) FROM dwd_loan_application WHERE loan_status = 'disbursed'",
-      "reference_value": 64752500.0
+      "reference_value": 64752500.0,
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "loan_net_arrival_amt",
@@ -1132,7 +1175,8 @@
       "measure_expr": "actual_transfer_amt",
       "source_table": "dwd_loan_application",
       "reference_sql": "SELECT SUM(actual_transfer_amt) FROM dwd_loan_application WHERE loan_status = 'disbursed'",
-      "reference_value": 64201354.55
+      "reference_value": 64201354.55,
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "loan_avg_amt",
@@ -1158,7 +1202,8 @@
       ],
       "formula": "ROUND(1.0 * {loan_suc_amt} / NULLIF({loan_suc_order_cnt}, 0), 2)",
       "reference_sql": "SELECT ROUND(AVG(disbursed_amount), 2) FROM dwd_loan_application WHERE loan_status = 'disbursed'",
-      "reference_value": 6221.42
+      "reference_value": 6221.42,
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "loan_first_user_cnt",
@@ -1183,7 +1228,8 @@
       "measure_expr": "*",
       "source_table": "dwd_loan_application",
       "reference_sql": "SELECT COUNT(*) FROM dwd_loan_application WHERE loan_status = 'disbursed' AND is_first_loan = 1",
-      "reference_value": 4429
+      "reference_value": 4429,
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "risk_open_principal_amt",
@@ -1207,7 +1253,8 @@
       "measure_expr": "principal_due - paid_principal",
       "source_table": "dwd_repay_schedule",
       "reference_sql": "SELECT ROUND(SUM(principal_due - paid_principal), 2) FROM dwd_repay_schedule",
-      "reference_value": 10862649.17
+      "reference_value": 10862649.17,
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "risk_overdue_principal_amt",
@@ -1231,7 +1278,8 @@
       "measure_expr": "principal_due - paid_principal",
       "source_table": "dwd_repay_schedule",
       "reference_sql": "SELECT SUM(principal_due - paid_principal) FROM dwd_repay_schedule WHERE overdue_days > 0",
-      "reference_value": 2936230.76
+      "reference_value": 2936230.76,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "risk_m1_overdue_amt",
@@ -1253,7 +1301,8 @@
       "measure_expr": "CASE WHEN overdue_days > 30 THEN principal_due - paid_principal ELSE 0 END",
       "source_table": "dwd_repay_schedule",
       "reference_sql": "SELECT SUM(CASE WHEN overdue_days > 30 THEN principal_due - paid_principal ELSE 0 END) FROM dwd_repay_schedule",
-      "reference_value": 2824587.48
+      "reference_value": 2824587.48,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "risk_m3_overdue_amt",
@@ -1275,7 +1324,8 @@
       "measure_expr": "CASE WHEN overdue_days > 90 THEN principal_due - paid_principal ELSE 0 END",
       "source_table": "dwd_repay_schedule",
       "reference_sql": "SELECT SUM(CASE WHEN overdue_days > 90 THEN principal_due - paid_principal ELSE 0 END) FROM dwd_repay_schedule",
-      "reference_value": 2271864.85
+      "reference_value": 2271864.85,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "risk_m1_amt_rate",
@@ -1303,7 +1353,8 @@
       ],
       "numerator_id": "risk_m1_overdue_amt",
       "reference_sql": "SELECT SUM(CASE WHEN overdue_days > 30 THEN principal_due - paid_principal ELSE 0 END)\n     / NULLIF(SUM(principal_due - paid_principal), 0)\nFROM dwd_repay_schedule",
-      "reference_value": 0.26002749750961535
+      "reference_value": 0.26002749750961535,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "risk_m1_order_rate",
@@ -1329,7 +1380,8 @@
         "risk_m1_overdue_amt"
       ],
       "reference_sql": "WITH open_loan AS (\n    SELECT loan_apply_id, MAX(overdue_days) AS max_dpd\n    FROM dwd_repay_schedule WHERE principal_due - paid_principal > 0\n    GROUP BY loan_apply_id\n)\nSELECT AVG(1.0 * (max_dpd > 30)) FROM open_loan",
-      "reference_value": 0.4828425407641762
+      "reference_value": 0.4828425407641762,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "risk_m3_amt_rate",
@@ -1357,7 +1409,8 @@
       ],
       "numerator_id": "risk_m3_overdue_amt",
       "reference_sql": "SELECT SUM(CASE WHEN overdue_days > 90 THEN principal_due - paid_principal ELSE 0 END)\n     / NULLIF(SUM(principal_due - paid_principal), 0)\nFROM dwd_repay_schedule",
-      "reference_value": 0.20914463999024652
+      "reference_value": 0.20914463999024652,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "risk_m3_order_rate",
@@ -1383,7 +1436,8 @@
         "risk_m3_overdue_amt"
       ],
       "reference_sql": "WITH open_loan AS (\n    SELECT loan_apply_id, MAX(overdue_days) AS max_dpd\n    FROM dwd_repay_schedule WHERE principal_due - paid_principal > 0\n    GROUP BY loan_apply_id\n)\nSELECT AVG(1.0 * (max_dpd > 90)) FROM open_loan",
-      "reference_value": 0.41859333171087854
+      "reference_value": 0.41859333171087854,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "risk_fpd7_order_rate",
@@ -1408,8 +1462,9 @@
       "depends_on": [
         "loan_suc_order_cnt"
       ],
-      "reference_sql": "SELECT AVG(1.0 * (p.overdue_days > 7))\nFROM dwd_loan_application l JOIN dwd_repay_schedule p ON l.loan_apply_id = p.loan_apply_id\nWHERE l.loan_status = 'disbursed' AND p.installment_no = 1 AND p.due_date < date('2027-01-15', '-7 days')",
-      "reference_value": 0.163441905687895
+      "reference_sql": "SELECT AVG(1.0 * (p.overdue_days > 7))\nFROM dwd_loan_application l JOIN dwd_repay_schedule p ON l.loan_apply_id = p.loan_apply_id\nWHERE l.loan_status = 'disbursed' AND p.installment_no = 1 AND p.due_date < date(:as_of, '-7 days')",
+      "reference_value": 0.163441905687895,
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "risk_fpd30_amt_rate",
@@ -1434,8 +1489,9 @@
       "depends_on": [
         "loan_suc_amt"
       ],
-      "reference_sql": "SELECT SUM(CASE WHEN p.overdue_days > 30 THEN l.disbursed_amount ELSE 0 END) / NULLIF(SUM(l.disbursed_amount), 0)\nFROM dwd_loan_application l JOIN dwd_repay_schedule p ON l.loan_apply_id = p.loan_apply_id\nWHERE l.loan_status = 'disbursed' AND p.installment_no = 1 AND p.due_date < date('2027-01-15', '-30 days')",
-      "reference_value": 0.07492808256313108
+      "reference_sql": "SELECT SUM(CASE WHEN p.overdue_days > 30 THEN l.disbursed_amount ELSE 0 END) / NULLIF(SUM(l.disbursed_amount), 0)\nFROM dwd_loan_application l JOIN dwd_repay_schedule p ON l.loan_apply_id = p.loan_apply_id\nWHERE l.loan_status = 'disbursed' AND p.installment_no = 1 AND p.due_date < date(:as_of, '-30 days')",
+      "reference_value": 0.07492808256313108,
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "risk_ever_overdue_order_rate",
@@ -1457,8 +1513,9 @@
       "depends_on": [
         "loan_suc_order_cnt"
       ],
-      "reference_sql": "WITH loan_history AS (\n    SELECT l.loan_apply_id, MIN(p.due_date) first_due, MAX(p.overdue_days) max_dpd\n    FROM dwd_loan_application l JOIN dwd_repay_schedule p ON l.loan_apply_id = p.loan_apply_id\n    WHERE l.loan_status = 'disbursed' GROUP BY l.loan_apply_id\n)\nSELECT AVG(1.0 * (max_dpd > 0)) FROM loan_history WHERE first_due < '2027-01-15'",
-      "reference_value": 0.6192229435132255
+      "reference_sql": "WITH loan_history AS (\n    SELECT l.loan_apply_id, MIN(p.due_date) first_due, MAX(p.overdue_days) max_dpd\n    FROM dwd_loan_application l JOIN dwd_repay_schedule p ON l.loan_apply_id = p.loan_apply_id\n    WHERE l.loan_status = 'disbursed' GROUP BY l.loan_apply_id\n)\nSELECT AVG(1.0 * (max_dpd > 0)) FROM loan_history WHERE first_due < :as_of",
+      "reference_value": 0.6192229435132255,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "risk_roll_m0_m1_rate",
@@ -1483,8 +1540,9 @@
         "loan_suc_order_cnt",
         "risk_open_principal_amt"
       ],
-      "reference_sql": "WITH RECURSIVE months(month_start) AS (\n    VALUES ('2025-01-01') UNION ALL\n    SELECT date(month_start, '+1 month') FROM months WHERE month_start < '2026-12-01'\n), cuts AS (\n    SELECT date(month_start, '+1 month', '-1 day') AS observed FROM months\n), open_loans AS (\n    SELECT c.observed, l.loan_apply_id,\n           MAX(0, MAX(julianday(c.observed) - julianday(CASE\n               WHEN p.extension_date > c.observed THEN p.original_due_date ELSE p.due_date END))) AS age\n    FROM cuts c\n    JOIN dwd_loan_application l ON l.disbursement_time < date(c.observed, '+1 day')\n    JOIN dwd_repay_schedule p ON l.loan_apply_id = p.loan_apply_id\n    WHERE (p.paid_date IS NULL OR p.paid_date > c.observed)\n    GROUP BY c.observed, l.loan_apply_id\n)\nSELECT AVG(CASE WHEN next.age BETWEEN 31 AND 60 THEN 1.0 ELSE 0.0 END)\nFROM open_loans prev\nLEFT JOIN open_loans next ON next.loan_apply_id = prev.loan_apply_id\n AND next.observed = date(prev.observed, 'start of month', '+2 months', '-1 day')\nWHERE prev.observed < '2026-12-31' AND prev.age BETWEEN 0 AND 30",
-      "reference_value": 0.03909982611044519
+      "reference_sql": "WITH RECURSIVE months(month_start) AS (\n    VALUES (:period_start) UNION ALL\n    SELECT date(month_start, '+1 month') FROM months WHERE month_start < date(:period_end, 'start of month')\n), cuts AS (\n    SELECT date(month_start, '+1 month', '-1 day') AS observed FROM months\n), open_loans AS (\n    SELECT c.observed, l.loan_apply_id,\n           MAX(0, MAX(julianday(c.observed) - julianday(CASE\n               WHEN p.extension_date > c.observed THEN p.original_due_date ELSE p.due_date END))) AS age\n    FROM cuts c\n    JOIN dwd_loan_application l ON l.disbursement_time < date(c.observed, '+1 day')\n    JOIN dwd_repay_schedule p ON l.loan_apply_id = p.loan_apply_id\n    WHERE (p.paid_date IS NULL OR p.paid_date > c.observed)\n    GROUP BY c.observed, l.loan_apply_id\n)\nSELECT AVG(CASE WHEN next.age BETWEEN 31 AND 60 THEN 1.0 ELSE 0.0 END)\nFROM open_loans prev\nLEFT JOIN open_loans next ON next.loan_apply_id = prev.loan_apply_id\n AND next.observed = date(prev.observed, 'start of month', '+2 months', '-1 day')\nWHERE prev.observed < :period_end AND prev.age BETWEEN 0 AND 30",
+      "reference_value": 0.03909982611044519,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "risk_roll_m1_m2_rate",
@@ -1509,8 +1567,9 @@
         "loan_suc_order_cnt",
         "risk_m1_overdue_amt"
       ],
-      "reference_sql": "WITH RECURSIVE months(month_start) AS (\n    VALUES ('2025-01-01') UNION ALL\n    SELECT date(month_start, '+1 month') FROM months WHERE month_start < '2026-12-01'\n), cuts AS (\n    SELECT date(month_start, '+1 month', '-1 day') AS observed FROM months\n), open_loans AS (\n    SELECT c.observed, l.loan_apply_id,\n           MAX(0, MAX(julianday(c.observed) - julianday(CASE\n               WHEN p.extension_date > c.observed THEN p.original_due_date ELSE p.due_date END))) AS age\n    FROM cuts c\n    JOIN dwd_loan_application l ON l.disbursement_time < date(c.observed, '+1 day')\n    JOIN dwd_repay_schedule p ON l.loan_apply_id = p.loan_apply_id\n    WHERE (p.paid_date IS NULL OR p.paid_date > c.observed)\n    GROUP BY c.observed, l.loan_apply_id\n)\nSELECT AVG(CASE WHEN next.age BETWEEN 61 AND 90 THEN 1.0 ELSE 0.0 END)\nFROM open_loans prev\nLEFT JOIN open_loans next ON next.loan_apply_id = prev.loan_apply_id\n AND next.observed = date(prev.observed, 'start of month', '+2 months', '-1 day')\nWHERE prev.observed < '2026-12-31' AND prev.age BETWEEN 31 AND 60",
-      "reference_value": 0.8429276315789473
+      "reference_sql": "WITH RECURSIVE months(month_start) AS (\n    VALUES (:period_start) UNION ALL\n    SELECT date(month_start, '+1 month') FROM months WHERE month_start < date(:period_end, 'start of month')\n), cuts AS (\n    SELECT date(month_start, '+1 month', '-1 day') AS observed FROM months\n), open_loans AS (\n    SELECT c.observed, l.loan_apply_id,\n           MAX(0, MAX(julianday(c.observed) - julianday(CASE\n               WHEN p.extension_date > c.observed THEN p.original_due_date ELSE p.due_date END))) AS age\n    FROM cuts c\n    JOIN dwd_loan_application l ON l.disbursement_time < date(c.observed, '+1 day')\n    JOIN dwd_repay_schedule p ON l.loan_apply_id = p.loan_apply_id\n    WHERE (p.paid_date IS NULL OR p.paid_date > c.observed)\n    GROUP BY c.observed, l.loan_apply_id\n)\nSELECT AVG(CASE WHEN next.age BETWEEN 61 AND 90 THEN 1.0 ELSE 0.0 END)\nFROM open_loans prev\nLEFT JOIN open_loans next ON next.loan_apply_id = prev.loan_apply_id\n AND next.observed = date(prev.observed, 'start of month', '+2 months', '-1 day')\nWHERE prev.observed < :period_end AND prev.age BETWEEN 31 AND 60",
+      "reference_value": 0.8429276315789473,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "risk_vintage_mob3_m1_amt",
@@ -1534,7 +1593,8 @@
         "mob = 3"
       ],
       "reference_sql": "SELECT SUM(m1_plus_principal) FROM dws_risk_vintage_monthly WHERE mob = 3",
-      "reference_value": 1296016.28
+      "reference_value": 1296016.28,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "risk_vintage_mob3_loan_amt",
@@ -1558,7 +1618,8 @@
         "mob = 3"
       ],
       "reference_sql": "SELECT SUM(disbursed_amt) FROM dws_risk_vintage_monthly WHERE mob = 3",
-      "reference_value": 59325100.0
+      "reference_value": 59325100.0,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "risk_vintage_mob3_m1_rate",
@@ -1585,7 +1646,8 @@
       "reference_sql": "SELECT 1.0 * SUM(m1_plus_principal) / NULLIF(SUM(disbursed_amt), 0) FROM dws_risk_vintage_monthly WHERE mob = 3",
       "numerator_id": "risk_vintage_mob3_m1_amt",
       "denominator_id": "risk_vintage_mob3_loan_amt",
-      "reference_value": 0.021846002450901895
+      "reference_value": 0.021846002450901895,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "risk_vintage_mob6_m1_amt",
@@ -1609,7 +1671,8 @@
         "mob = 6"
       ],
       "reference_sql": "SELECT SUM(m1_plus_principal) FROM dws_risk_vintage_monthly WHERE mob = 6",
-      "reference_value": 2183509.44
+      "reference_value": 2183509.44,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "risk_vintage_mob6_loan_amt",
@@ -1633,7 +1696,8 @@
         "mob = 6"
       ],
       "reference_sql": "SELECT SUM(disbursed_amt) FROM dws_risk_vintage_monthly WHERE mob = 6",
-      "reference_value": 51268400.0
+      "reference_value": 51268400.0,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "risk_vintage_mob6_m1_rate",
@@ -1660,7 +1724,8 @@
       "reference_sql": "SELECT 1.0 * SUM(m1_plus_principal) / NULLIF(SUM(disbursed_amt), 0) FROM dws_risk_vintage_monthly WHERE mob = 6",
       "numerator_id": "risk_vintage_mob6_m1_amt",
       "denominator_id": "risk_vintage_mob6_loan_amt",
-      "reference_value": 0.04258977147716722
+      "reference_value": 0.04258977147716722,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "repay_principal_amt",
@@ -1682,7 +1747,8 @@
       "measure_expr": "paid_principal",
       "source_table": "dwd_repay_schedule",
       "reference_sql": "SELECT SUM(paid_principal) FROM dwd_repay_schedule",
-      "reference_value": 53889850.83
+      "reference_value": 53889850.83,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "repay_ontime_inst_cnt",
@@ -1703,11 +1769,12 @@
       "aggregation": "COUNT",
       "measure_expr": "*",
       "base_where": [
-        "due_date <= '2027-01-15'",
+        "due_date <= :as_of",
         "paid_date <= due_date"
       ],
-      "reference_sql": "SELECT COUNT(*) FROM dwd_repay_schedule WHERE due_date <= '2027-01-15' AND paid_date <= due_date",
-      "reference_value": 54198
+      "reference_sql": "SELECT COUNT(*) FROM dwd_repay_schedule WHERE due_date <= :as_of AND paid_date <= due_date",
+      "reference_value": 54198,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "repay_due_inst_cnt",
@@ -1728,10 +1795,11 @@
       "aggregation": "COUNT",
       "measure_expr": "*",
       "base_where": [
-        "due_date <= '2027-01-15'"
+        "due_date <= :as_of"
       ],
-      "reference_sql": "SELECT COUNT(*) FROM dwd_repay_schedule WHERE due_date <= '2027-01-15'",
-      "reference_value": 67731
+      "reference_sql": "SELECT COUNT(*) FROM dwd_repay_schedule WHERE due_date <= :as_of",
+      "reference_value": 67731,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "repay_ontime_inst_rate",
@@ -1753,10 +1821,11 @@
         "repay_ontime_inst_cnt",
         "repay_due_inst_cnt"
       ],
-      "reference_sql": "SELECT 1.0 * COUNT(CASE WHEN paid_date <= due_date THEN 1 END) / NULLIF(COUNT(*), 0) FROM dwd_repay_schedule WHERE due_date <= '2027-01-15'",
+      "reference_sql": "SELECT 1.0 * COUNT(CASE WHEN paid_date <= due_date THEN 1 END) / NULLIF(COUNT(*), 0) FROM dwd_repay_schedule WHERE due_date <= :as_of",
       "numerator_id": "repay_ontime_inst_cnt",
       "denominator_id": "repay_due_inst_cnt",
-      "reference_value": 0.800194888603446
+      "reference_value": 0.800194888603446,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "repay_early_settle_order_rate",
@@ -1781,8 +1850,9 @@
         "loan_suc_order_cnt",
         "repay_early_settle_amt"
       ],
-      "reference_sql": "SELECT AVG(1.0 * (e.loan_apply_id IS NOT NULL))\nFROM dwd_loan_application l JOIN dim_loan_product cfg ON l.product_id = cfg.product_id\nJOIN dwd_repay_schedule p ON p.loan_apply_id = l.loan_apply_id AND p.installment_no = 1\nLEFT JOIN dwd_repay_early_settlement e ON e.loan_apply_id = l.loan_apply_id AND e.settlement_status = 'completed'\nWHERE l.loan_status = 'disbursed' AND cfg.allow_early_settle = 1 AND p.due_date <= '2027-01-15'",
-      "reference_value": 0.12129934210526316
+      "reference_sql": "SELECT AVG(1.0 * (e.loan_apply_id IS NOT NULL))\nFROM dwd_loan_application l JOIN dim_loan_product cfg ON l.product_id = cfg.product_id\nJOIN dwd_repay_schedule p ON p.loan_apply_id = l.loan_apply_id AND p.installment_no = 1\nLEFT JOIN dwd_repay_early_settlement e ON e.loan_apply_id = l.loan_apply_id AND e.settlement_status = 'completed'\nWHERE l.loan_status = 'disbursed' AND cfg.allow_early_settle = 1 AND p.due_date <= :as_of",
+      "reference_value": 0.12129934210526316,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "repay_early_settle_amt",
@@ -1806,7 +1876,8 @@
       "measure_expr": "total_settled_amt",
       "source_table": "dwd_repay_early_settlement",
       "reference_sql": "SELECT SUM(total_settled_amt) FROM dwd_repay_early_settlement WHERE settlement_status = 'completed'",
-      "reference_value": 3366524.95
+      "reference_value": 3366524.95,
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "repay_extension_order_rate",
@@ -1831,8 +1902,9 @@
         "loan_suc_order_cnt",
         "repay_extension_amt"
       ],
-      "reference_sql": "SELECT AVG(1.0 * (e.loan_apply_id IS NOT NULL))\nFROM dwd_loan_application l JOIN dim_loan_product cfg ON l.product_id = cfg.product_id\nJOIN dwd_repay_schedule p ON p.loan_apply_id = l.loan_apply_id AND p.installment_no = 1\nLEFT JOIN dwd_repay_loan_extension e ON e.loan_apply_id = l.loan_apply_id AND e.extension_status = 'effective'\nWHERE l.loan_status = 'disbursed' AND cfg.allow_extension = 1 AND p.due_date <= '2027-01-15'",
-      "reference_value": 0.07216609303874764
+      "reference_sql": "SELECT AVG(1.0 * (e.loan_apply_id IS NOT NULL))\nFROM dwd_loan_application l JOIN dim_loan_product cfg ON l.product_id = cfg.product_id\nJOIN dwd_repay_schedule p ON p.loan_apply_id = l.loan_apply_id AND p.installment_no = 1\nLEFT JOIN dwd_repay_loan_extension e ON e.loan_apply_id = l.loan_apply_id AND e.extension_status = 'effective'\nWHERE l.loan_status = 'disbursed' AND cfg.allow_extension = 1 AND p.due_date <= :as_of",
+      "reference_value": 0.07216609303874764,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "repay_extension_amt",
@@ -1856,7 +1928,8 @@
       "measure_expr": "extended_principal",
       "source_table": "dwd_repay_loan_extension",
       "reference_sql": "SELECT SUM(extended_principal) FROM dwd_repay_loan_extension WHERE extension_status = 'effective'",
-      "reference_value": 1911352.96
+      "reference_value": 1911352.96,
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "coll_entry_principal_amt",
@@ -1878,7 +1951,8 @@
       "measure_expr": "entry_principal",
       "source_table": "dwd_coll_case",
       "reference_sql": "SELECT SUM(entry_principal) FROM dwd_coll_case",
-      "reference_value": 4593848.16
+      "reference_value": 4593848.16,
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "coll_recovered_principal_amt",
@@ -1900,7 +1974,8 @@
       "measure_expr": "recovered_principal",
       "source_table": "dwd_coll_case",
       "reference_sql": "SELECT SUM(recovered_principal) FROM dwd_coll_case",
-      "reference_value": 2038779.78
+      "reference_value": 2038779.78,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "coll_recovery_amt_rate",
@@ -1927,7 +2002,8 @@
       ],
       "numerator_id": "coll_recovered_principal_amt",
       "reference_sql": "SELECT SUM(recovered_principal) / NULLIF(SUM(entry_principal), 0) FROM dwd_coll_case",
-      "reference_value": 0.4438065232003663
+      "reference_value": 0.4438065232003663,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "coll_recovered_case_cnt",
@@ -1952,7 +2028,8 @@
         "close_flag = 1"
       ],
       "reference_sql": "SELECT COUNT(*) FROM dwd_coll_case WHERE case_status = 'recovered' AND close_flag = 1",
-      "reference_value": 1900
+      "reference_value": 1900,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "coll_entry_case_cnt",
@@ -1974,7 +2051,8 @@
       "measure_expr": "*",
       "base_where": [],
       "reference_sql": "SELECT COUNT(*) FROM dwd_coll_case",
-      "reference_value": 5403
+      "reference_value": 5403,
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "coll_recovery_case_rate",
@@ -2001,7 +2079,8 @@
         "coll_recovered_case_cnt",
         "coll_entry_case_cnt"
       ],
-      "reference_value": 0.3516564871367759
+      "reference_value": 0.3516564871367759,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "coll_entry_order_rate",
@@ -2025,8 +2104,9 @@
         "loan_suc_order_cnt",
         "coll_entry_principal_amt"
       ],
-      "reference_sql": "WITH entered AS (SELECT DISTINCT loan_apply_id FROM dwd_coll_case)\nSELECT AVG(1.0 * (e.loan_apply_id IS NOT NULL))\nFROM dwd_loan_application l JOIN dwd_repay_schedule p ON l.loan_apply_id = p.loan_apply_id\nLEFT JOIN entered e ON l.loan_apply_id = e.loan_apply_id\nWHERE l.loan_status = 'disbursed' AND p.installment_no = 1 AND p.due_date < date('2027-01-15', '-30 days')",
-      "reference_value": 0.20619170470331416
+      "reference_sql": "WITH entered AS (SELECT DISTINCT loan_apply_id FROM dwd_coll_case)\nSELECT AVG(1.0 * (e.loan_apply_id IS NOT NULL))\nFROM dwd_loan_application l JOIN dwd_repay_schedule p ON l.loan_apply_id = p.loan_apply_id\nLEFT JOIN entered e ON l.loan_apply_id = e.loan_apply_id\nWHERE l.loan_status = 'disbursed' AND p.installment_no = 1 AND p.due_date < date(:as_of, '-30 days')",
+      "reference_value": 0.20619170470331416,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "coll_ptp_kept_cnt",
@@ -2047,11 +2127,12 @@
       "aggregation": "COUNT",
       "measure_expr": "*",
       "base_where": [
-        "promise_due_date <= '2027-01-15'",
+        "promise_due_date <= :as_of",
         "ptp_status = 'kept'"
       ],
-      "reference_sql": "SELECT COUNT(*) FROM dwd_coll_ptp WHERE promise_due_date <= '2027-01-15' AND ptp_status = 'kept'",
-      "reference_value": 1469
+      "reference_sql": "SELECT COUNT(*) FROM dwd_coll_ptp WHERE promise_due_date <= :as_of AND ptp_status = 'kept'",
+      "reference_value": 1469,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "coll_ptp_mature_cnt",
@@ -2072,11 +2153,12 @@
       "aggregation": "COUNT",
       "measure_expr": "*",
       "base_where": [
-        "promise_due_date <= '2027-01-15'",
+        "promise_due_date <= :as_of",
         "ptp_status IN ('kept', 'partial', 'broken')"
       ],
-      "reference_sql": "SELECT COUNT(*) FROM dwd_coll_ptp WHERE promise_due_date <= '2027-01-15' AND ptp_status IN ('kept', 'partial', 'broken')",
-      "reference_value": 4074
+      "reference_sql": "SELECT COUNT(*) FROM dwd_coll_ptp WHERE promise_due_date <= :as_of AND ptp_status IN ('kept', 'partial', 'broken')",
+      "reference_value": 4074,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "coll_ptp_kept_rate",
@@ -2095,7 +2177,7 @@
         "dwd_coll_ptp"
       ],
       "conflict_group": null,
-      "reference_sql": "SELECT 1.0 * COUNT(CASE WHEN ptp_status = 'kept' THEN 1 END) / NULLIF(COUNT(*), 0) FROM dwd_coll_ptp WHERE promise_due_date <= '2027-01-15' AND ptp_status IN ('kept', 'partial', 'broken')",
+      "reference_sql": "SELECT 1.0 * COUNT(CASE WHEN ptp_status = 'kept' THEN 1 END) / NULLIF(COUNT(*), 0) FROM dwd_coll_ptp WHERE promise_due_date <= :as_of AND ptp_status IN ('kept', 'partial', 'broken')",
       "compose_mode": "ratio",
       "numerator_id": "coll_ptp_kept_cnt",
       "denominator_id": "coll_ptp_mature_cnt",
@@ -2103,7 +2185,8 @@
         "coll_ptp_kept_cnt",
         "coll_ptp_mature_cnt"
       ],
-      "reference_value": 0.3605792832596956
+      "reference_value": 0.3605792832596956,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "coll_call_connected_cnt",
@@ -2129,7 +2212,8 @@
         "connected_flag = 1"
       ],
       "reference_sql": "SELECT COUNT(*) FROM dwd_coll_action WHERE contact_channel = 'phone' AND action_status = 'completed' AND connected_flag = 1",
-      "reference_value": 9785
+      "reference_value": 9785,
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "coll_call_completed_cnt",
@@ -2154,7 +2238,8 @@
         "action_status = 'completed'"
       ],
       "reference_sql": "SELECT COUNT(*) FROM dwd_coll_action WHERE contact_channel = 'phone' AND action_status = 'completed'",
-      "reference_value": 17308
+      "reference_value": 17308,
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "coll_call_connect_rate",
@@ -2179,7 +2264,8 @@
         "coll_call_connected_cnt",
         "coll_call_completed_cnt"
       ],
-      "reference_value": 0.5653455049688005
+      "reference_value": 0.5653455049688005,
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "rev_loan_weighted_rate_amt",
@@ -2203,7 +2289,8 @@
       "measure_expr": "disbursed_amount * annual_interest_rate",
       "source_table": "dwd_loan_application",
       "reference_sql": "SELECT SUM(disbursed_amount * annual_interest_rate) FROM dwd_loan_application WHERE loan_status = 'disbursed'",
-      "reference_value": 9616632.2
+      "reference_value": 9616632.2,
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "rev_loan_weighted_annual_rate",
@@ -2228,7 +2315,8 @@
       ],
       "numerator_id": "rev_loan_weighted_rate_amt",
       "reference_sql": "SELECT SUM(disbursed_amount * annual_interest_rate) / NULLIF(SUM(disbursed_amount), 0)\nFROM dwd_loan_application WHERE loan_status = 'disbursed'",
-      "reference_value": 0.1485136820972163
+      "reference_value": 0.1485136820972163,
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "rev_upfront_fee_amt",
@@ -2252,7 +2340,8 @@
       "measure_expr": "upfront_fee",
       "source_table": "dwd_loan_application",
       "reference_sql": "SELECT SUM(upfront_fee) FROM dwd_loan_application WHERE loan_status = 'disbursed'",
-      "reference_value": 551145.45
+      "reference_value": 551145.45,
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "rev_repay_charge_amt",
@@ -2274,7 +2363,8 @@
       "measure_expr": "paid_interest + paid_fee + paid_penalty",
       "source_table": "dwd_repay_schedule",
       "reference_sql": "SELECT SUM(paid_interest + paid_fee + paid_penalty) FROM dwd_repay_schedule",
-      "reference_value": 3377737.76
+      "reference_value": 3377737.76,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "rev_settle_penalty_amt",
@@ -2298,7 +2388,8 @@
       "measure_expr": "early_settle_penalty",
       "source_table": "dwd_repay_early_settlement",
       "reference_sql": "SELECT SUM(early_settle_penalty) FROM dwd_repay_early_settlement WHERE settlement_status = 'completed'",
-      "reference_value": 44249.09
+      "reference_value": 44249.09,
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "rev_coupon_subsidy_amt",
@@ -2322,7 +2413,8 @@
       "measure_expr": "actual_subsidy_amt",
       "source_table": "dwd_mkt_coupon_grant",
       "reference_sql": "SELECT SUM(actual_subsidy_amt) FROM dwd_mkt_coupon_grant WHERE coupon_status = 'redeemed'",
-      "reference_value": 26678.11
+      "reference_value": 26678.11,
+      "as_of_mode": "point_in_time"
     },
     {
       "metric_id": "rev_all_in_charge_rate",
@@ -2354,7 +2446,8 @@
       ],
       "formula": "1.0 * ({rev_upfront_fee_amt} + {rev_repay_charge_amt} + {rev_settle_penalty_amt} - {rev_coupon_subsidy_amt}) / NULLIF({loan_suc_amt}, 0)",
       "reference_sql": "WITH funded AS (\n    SELECT SUM(disbursed_amount) AS amount, SUM(upfront_fee) AS upfront\n    FROM dwd_loan_application WHERE loan_status = 'disbursed'\n), repayment AS (\n    SELECT SUM(paid_interest + paid_fee + paid_penalty) AS collected FROM dwd_repay_schedule\n), settlement AS (\n    SELECT SUM(early_settle_penalty) AS collected FROM dwd_repay_early_settlement WHERE settlement_status = 'completed'\n), subsidy AS (\n    SELECT SUM(actual_subsidy_amt) AS redeemed FROM dwd_mkt_coupon_grant WHERE coupon_status = 'redeemed'\n)\nSELECT (funded.upfront + repayment.collected + settlement.collected - subsidy.redeemed) / NULLIF(funded.amount, 0)\nFROM funded, repayment, settlement, subsidy",
-      "reference_value": 0.06094674630323153
+      "reference_value": 0.06094674630323153,
+      "as_of_mode": "current_only"
     },
     {
       "metric_id": "rev_coupon_subsidy_rate",
@@ -2380,7 +2473,8 @@
       ],
       "numerator_id": "rev_coupon_subsidy_amt",
       "reference_sql": "SELECT (SELECT SUM(actual_subsidy_amt) FROM dwd_mkt_coupon_grant WHERE coupon_status = 'redeemed')\n     / NULLIF((SELECT SUM(disbursed_amount) FROM dwd_loan_application WHERE loan_status = 'disbursed'), 0)",
-      "reference_value": 0.00041200123547353385
+      "reference_value": 0.00041200123547353385,
+      "as_of_mode": "current_only"
     }
   ]
 }

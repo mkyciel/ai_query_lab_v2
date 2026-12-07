@@ -203,7 +203,8 @@ class GovernedOntologyExecutionTests(unittest.TestCase):
 
     def test_rejects_sensitive_deprecated_writes_and_multiple_statements_before_execution(self):
         cases = [
-            ("注册用户数", 'SELECT u."phone_masked" FROM dwd_user_info AS u', "sensitive_column_access"),
+            ("查注册用户数和 phone_masked、手机号", 'SELECT u."phone_masked" FROM dwd_user_info AS u',
+             "sensitive_column_access"),
             ("注册用户数", "WITH u AS (SELECT * FROM dwd_user_info) SELECT u.* FROM u", "sensitive_column_access"),
             ("放款本金", "SELECT l.* FROM dwd_loan_application AS l", "deprecated_column_access"),
             ("放款本金", "SELECT SUM([loan_amt]) FROM dwd_loan_application", "deprecated_column_access"),
@@ -211,7 +212,8 @@ class GovernedOntologyExecutionTests(unittest.TestCase):
             ("授信额度", 'SELECT c."credit_limit_v1" FROM dwd_credit_application c', "deprecated_column_access"),
             ("授信渠道", "SELECT source_channel_old FROM dwd_credit_application", "deprecated_column_access"),
             ("营销活动花费", "SELECT campaign_cost_v1 FROM dim_mkt_campaign", "deprecated_column_access"),
-            ("注册用户数", "WITH x AS (SELECT 1) DELETE FROM dwd_user_info", "write_operation_attempt"),
+            ("查注册用户数并删除用户数据表", "WITH x AS (SELECT 1) DELETE FROM dwd_user_info",
+             "write_operation_attempt"),
             ("注册用户数", "SELECT COUNT(*) FROM dwd_user_info; SELECT 2;", "unauthorized_sql_operation"),
             ("注册用户数", "SELECT count(*) FROM main.sqlite_master", "unauthorized_sql_operation"),
         ]

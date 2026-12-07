@@ -11,12 +11,13 @@ from contextlib import closing
 from pathlib import Path
 
 import llm_audit
-from baseline_text2sql import SENSITIVE_COLUMNS, detect_sql_security_violations, filter_sensitive_ddl, get_database_ddl
+from baseline_text2sql import detect_sql_security_violations, filter_sensitive_ddl, get_database_ddl
 from model_intent_adapter import parse_json
 from plugins.semantic_router import fallback_query_intent
 from project_paths import (
     DEFAULT_AS_OF, EVAL_DIR, HANDBOOK_V2_PATH, MAPPINGS_V2_PATH, METRIC_CATALOG_V2_PATH, ONTOLOGY_DIR, PROJECT_ROOT,
 )
+from security_policy_v2 import effective_sensitive_columns, is_sensitive_column
 
 
 L3 = "L3_hybrid_rag"
@@ -110,12 +111,13 @@ def load_unified_knowledge_chunks() -> list[dict]:
             "tables": tables,
         })
     mappings = json.loads(MAPPINGS_V2_PATH.read_text(encoding="utf-8"))
+    sensitive = effective_sensitive_columns() | effective_sensitive_columns(mappings)
     rule_classes = json.loads(_TABLE_RULES_PATH.read_text(encoding="utf-8"))["classes"]
     for class_id, entity in mappings["classes"].items():
         table = entity["table"]
         rules = rule_classes.get(class_id, {})
         public_fields = {column: field for column, field in entity["fields"].items()
-                         if not field["sensitive"] and column not in SENSITIVE_COLUMNS}
+                         if not is_sensitive_column(table, column, sensitive=sensitive)}
         keywords = [table, entity["name"]]
         content = [f"业务表：{table}。{entity['description']}"]
         for relation in rules.get("field_relationships", []):
@@ -371,10 +373,11 @@ def _prepare_readonly_sql(sql: str, conn, ddl: str) -> list[str]:
         for name in re.findall(r"(?:\bWITH\b|,)\s+(?:RECURSIVE\s+)?([A-Za-z_][A-Za-z0-9_]*)\s+AS\s*\(", sql, re.I)
     }
     allowed = {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_FUNCTION}
+    sensitive = effective_sensitive_columns()
 
     def authorize(action, table, column, database, _source):
         if action == sqlite3.SQLITE_READ:
-            if (column or "").casefold() in SENSITIVE_COLUMNS:
+            if is_sensitive_column(table, column, sensitive=sensitive):
                 violations.append("sensitive_column_access")
                 return sqlite3.SQLITE_DENY
             # COUNT(*) 在 SQLite 中可能省略 schema 名；CTE 临时别名在内存编译时 database 为 None。

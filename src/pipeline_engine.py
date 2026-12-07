@@ -370,7 +370,7 @@ def run_query(question: str, plugins: PluginConfig, as_of: str = DEFAULT_AS_OF, 
             decision, context = assess_guardrails(
                 question, relative_times=relative_times,
                 semantic_intent=semantic_intent if method != "fallback" else None,
-                use_policy_context=policy_only,
+                use_policy_context=policy_only, as_of=as_of,
             )
         except (OSError, ValueError, KeyError, TypeError, re.error):
             decision = {"route_layer": L4, "status": "error", "answer_text": "前置护栏规则无法加载或解析"}
@@ -397,7 +397,7 @@ def run_query(question: str, plugins: PluginConfig, as_of: str = DEFAULT_AS_OF, 
                          _caller_with_context(caller, guidance, time_descriptions, data_branch=hybrid),
                          _caller_with_context(llm_caller if llm_caller is not None else model_caller,
                                               guidance, time_descriptions, data_branch=hybrid), semantic_intent)
-        if policy_only or hybrid:
+        if (policy_only or hybrid) and not response.get("unsupported_as_of"):
             _answer_policy(response, as_of, _caller_with_context(caller, guidance, time_descriptions), hybrid=hybrid)
         if uses_default and not hybrid and response["status"] == "ok":
             response["answer_text"] += f"\n\n默认口径为{default_metric['name']}。{default_metric['calculation']}"
@@ -515,6 +515,10 @@ def _route_query(response: dict, routes: list, as_of: str, agent_enabled: bool, 
                 _append_step(trace, layer, layer_start, status=status, matched=result["matched"],
                              reason=result.get("reason", "已匹配并执行治理口径"), details=details, calls=calls, **step)
                 violations.clear()
+                if result.get("stop_routing"):
+                    response.update(route_layer=L1, status="unanswered", generated_sql=None, value=None, rows=None,
+                                    answer_text=result["answer_text"], unsupported_as_of=True)
+                    return
                 if result["matched"]:
                     response.update(
                         route_layer=layer, status="ok",

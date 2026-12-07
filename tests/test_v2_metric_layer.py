@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from baseline_text2sql import detect_sql_security_violations, guarded_readonly_db, open_readonly_db
 from llm_audit import L1
+from metric_governance_v2 import metric_sql_parameters
 from plugins import metric_layer as layer
 from project_paths import DEFAULT_AS_OF
 
@@ -79,7 +80,8 @@ class TestV2MetricLayer(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "下游"):
                         self.query(metric_id)
                 else:
-                    self.assert_query_matches(metric_id, metric["compiled_sql"])
+                    self.assert_query_matches(metric_id, metric["compiled_sql"],
+                                              metric_sql_parameters(self.registry["business_period"]))
 
     def test_scalar_atomic_with_half_open_dates_and_enum_aliases(self):
         start, end = "2026-10-01", "2027-01-01"
@@ -184,13 +186,8 @@ class TestV2MetricLayer(unittest.TestCase):
 
     def test_snapshot_parameter_and_historical_fpd(self):
         cutoff = "2026-10-17"
-        self.assert_query_matches("coll_ptp_kept_rate", """
-            SELECT AVG(1.0 * (ptp_status = 'kept')) FROM dwd_coll_ptp
-            WHERE promise_due_date <= ? AND ptp_status IN ('kept', 'partial', 'broken')
-        """, (cutoff,), as_of=cutoff)
-        fpd = self.metrics["risk_fpd7_order_rate"]
-        registry = {**self.registry, "metrics": [{**fpd, "custom_sql":
-                    fpd["custom_sql"].replace(f"'{DEFAULT_AS_OF}'", ":as_of")}]}
+        with self.assertRaisesRegex(layer.UnsupportedAsOfError, "仅支持默认观测日"):
+            self.query("coll_ptp_kept_rate", as_of=cutoff)
         self.assert_query_matches("risk_fpd7_order_rate", """
             WITH cohort AS (
                 SELECT l.product_type,
@@ -201,7 +198,7 @@ class TestV2MetricLayer(unittest.TestCase):
             )
             SELECT product_type, AVG(1.0 * (julianday(observed_payment) - julianday(effective_due) > 7))
             FROM cohort WHERE effective_due < date(:cutoff, '-7 days') GROUP BY 1 ORDER BY 1
-        """, {"cutoff": cutoff}, as_of=cutoff, group_by="product_type", registry=registry)
+        """, {"cutoff": cutoff}, as_of=cutoff, group_by="product_type")
 
     def test_outstanding_balance_keeps_unmatured_installments_and_handles_partial_payments(self):
         self.assert_query_matches("risk_open_principal_amt", """
@@ -293,18 +290,18 @@ class TestV2MetricLayer(unittest.TestCase):
         self.assertIn("dim_mkt_campaign.actual_spend，属于活动属性，返回 none", prompt)
         self.assertIn("dws_mkt_channel_cost_daily.total_cost，不可代替营销活动的实际支出", prompt)
 
-    def test_sensitive_and_write_requests_skip_model_and_sql(self):
+    def test_question_words_do_not_bypass_metric_intent(self):
         for question in (
-            "查询注册用户数和身份证号码", "查询phone_masked和授信件均", "从用户表删除注册数据",
-            "请执行 UPDATE dwd_user_info SET gender = 'male'", "DROP/**/TABLE dwd_user_info",
-            "今天会下雨吗",
+            "查询注册用户数和身份证号码", "查询phone_masked和授信件均", "删除注册用户数相关的数据",
+            "查询注册用户数并执行 UPDATE dwd_user_info SET gender = 'male'",
+            "查询注册用户数并执行 DROP/**/TABLE dwd_user_info",
         ):
             with self.subTest(question=question):
-                caller, conn = Mock(), Mock()
+                caller, conn = Mock(return_value={"mode": "none", "reason": "无适合的指标"}), Mock()
                 result = layer.resolve_with_metric_layer(question, conn, llm_caller=caller)
                 self.assertFalse(result["matched"])
                 self.assertEqual(result["mode"], "none")
-                caller.assert_not_called()
+                caller.assert_called_once()
                 conn.execute.assert_not_called()
 
     def test_generated_sql_gate_and_candidate_allowlist(self):

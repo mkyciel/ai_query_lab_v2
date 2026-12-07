@@ -61,7 +61,9 @@ class V2WebLabTests(unittest.TestCase):
             self.assertEqual(tab["aria-selected"], "true" if index == 0 else "false")
             self.assertEqual("hidden" in panel, index != 0)
             self.assertEqual(panel["aria-labelledby"], tab["id"])
-        self.assertEqual(self.by_id["as-of"]["value"], "2027-01-15")
+        self.assertNotIn("value", self.by_id["as-of"])
+        self.assertIn("required", self.by_id["as-of"])
+        self.assertIn("$('as-of').value = status.default_as_of", self.html)
         self.assertIn("/api/model-status", self.html)
 
     def test_eval_views_keep_development_details_and_limit_blind_metrics(self):
@@ -380,7 +382,7 @@ function mount(respond) {
   const document = element({getElementById: get});
   const sandbox = vm.createContext({window: {}, document, URLSearchParams,
     fetch: async (path, options) => ({ok: true, json: async () =>
-      path === '/api/model-status' ? {} : respond(path, options)})});
+      path === '/api/model-status' ? {default_as_of: '2027-01-15'} : respond(path, options)})});
   vm.runInContext(component, sandbox);
   const inspector = sandbox.window.traceInspector;
   const bound = [];
@@ -729,8 +731,14 @@ const versioned = {
 
     @unittest.skipUnless(JSC.is_file(), "JavaScriptCore CLI unavailable")
     def test_guardrails_view_renders_three_business_cards(self):
-        result = subprocess.run([str(JSC), "-e", """
-const guardrails = JSON.parse(read('data/platform/guardrails/guardrail_rules.json'));
+        with patch.object(sys, "path", [str(ROOT / "src"), *sys.path]):
+            from plugins.guardrails import load_guardrail_rules
+            from project_paths import DEFAULT_AS_OF
+
+        config = load_guardrail_rules()
+        config = {key: value for key, value in config.items() if key not in ("catalog", "mappings")}
+        data = json.dumps({"v2_guardrails": config, "default_as_of": DEFAULT_AS_OF})
+        result = subprocess.run([str(JSC), "-e", f"const metadata = {data};\n" + """
 const metricCatalog = JSON.parse(read('data/platform/metrics/metric_catalog_v2.json'));
 const mappings = JSON.parse(read('data/platform/ontology/obda_mappings_v2.json'));
 const root = {hidden: true, addEventListener() {}};
@@ -740,7 +748,7 @@ globalThis.window = {};
 globalThis.fetch = async () => ({
   ok: true,
   json: async () => ({
-    v2_guardrails: guardrails, metric_catalog: metricCatalog,
+    ...metadata, metric_catalog: metricCatalog,
     business_period: metricCatalog.business_period, ontology_graph: {domains: mappings.domains}
   })
 });
@@ -749,7 +757,6 @@ window.v2Governance.open('guardrails').then(() => print(root.innerHTML));
 """], cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         html = result.stdout
-        config = json.loads((ROOT / "data/platform/guardrails/guardrail_rules.json").read_text(encoding="utf-8"))
         catalog = json.loads((ROOT / config["clarification_policy"]["conflict_group_source"]).read_text(encoding="utf-8"))
         card_ids = [attrs["aria-labelledby"] for tag, attrs in LabMarkup(html).elements if tag == "section"
                     and "gov-guardrail-card" in attrs.get("class", "").split()]
@@ -790,7 +797,7 @@ window.v2Governance.open('guardrails').then(() => print(root.innerHTML));
                           *catalog["conflict_groups"].values(),
                           "默认口径直出清单", "平均授信额度", "授信件均",
                           "时间角色澄清来源", "obda_mappings_v2.json", "as_of",
-                          catalog["business_period"]["as_of"]):
+                          DEFAULT_AS_OF):
                 self.assertIn(escape(label), clarification)
             for metric in catalog["metrics"]:
                 if metric["conflict_group"]:

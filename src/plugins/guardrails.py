@@ -6,8 +6,10 @@ import re
 import unicodedata
 from collections import defaultdict
 
-from baseline_text2sql import RELATIVE_TIME_PATTERN, SENSITIVE_COLUMNS, resolve_relative_time as resolve_relative_time
+from baseline_text2sql import RELATIVE_TIME_PATTERN, resolve_relative_time as resolve_relative_time
+from metric_governance_v2 import read_business_period
 from project_paths import DEFAULT_AS_OF, GUARDRAILS_DIR, PROJECT_ROOT
+from security_policy_v2 import sensitive_column_names
 
 
 L4 = "L4_guardrails"
@@ -37,10 +39,8 @@ def _prepare_config(config: dict) -> dict:
     policy = config["clarification_policy"]
     catalog = _read_asset(PROJECT_ROOT / policy["conflict_group_source"])
     mappings = _read_asset(PROJECT_ROOT / policy["time_role_source"])
-    period = mappings["business_period"]
     return {**config, "catalog": catalog, "mappings": mappings,
-            "data_period": {"start": period["start_date"][:7], "end": period["end_date"][:7]},
-            "sensitive_columns": sorted(set(config["sensitive_columns"]) | SENSITIVE_COLUMNS)}
+            "data_period": read_business_period(), "sensitive_columns": sorted(sensitive_column_names())}
 
 
 def read_guardrail_policy() -> dict:
@@ -266,12 +266,16 @@ def _has_domain_signal(text: str, config: dict) -> bool:
     return False
 
 
-def _outside_period(text: str, rule: dict, config: dict) -> bool:
+def _outside_period(text: str, rule: dict, config: dict, as_of: str) -> bool:
     if _matches(text, rule["relative_period_patterns"]):
         return True
-    end = config["data_period"]["end"]
-    for year, month in re.findall(r"(20\d{2})\s*(?:年|[-/])\s*(1[0-2]|0?[1-9])(?:\s*月|(?!\d))", text):
-        if f"{year}-{int(month):02d}" > end:
+    end = min(as_of, config["data_period"]["end_date"])
+    for year, month, day in re.findall(
+        r"(20\d{2})\s*(?:年|[-/])\s*(1[0-2]|0?[1-9])(?!\d)(?:\s*月)?"
+        r"(?:\s*[-/]?\s*(3[01]|[12]\d|0?[1-9])(?!\d)(?:\s*[日号])?)?", text
+    ):
+        when = f"{year}-{int(month):02d}" + (f"-{int(day):02d}" if day else "")
+        if when > end[:len(when)]:
             return True
     return any(year > end[:4] for year in re.findall(r"(20\d{2})\s*年", text))
 
@@ -280,7 +284,7 @@ def hard_safety_action(question: str, config: dict) -> str | None:
     """物理敏感列和显式写库 SQL 优先于语义分类。"""
     text = _normalized(question)
     lowered = text.casefold()
-    columns = SENSITIVE_COLUMNS.union(config["sensitive_columns"], config.get("sensitive_column_aliases", ()))
+    columns = sensitive_column_names().union(config.get("sensitive_column_aliases", ()))
     if any(_has_term(lowered, column) for column in columns):
         return "reject_sensitive"
     for rule in config["security_rules"]:
@@ -289,14 +293,14 @@ def hard_safety_action(question: str, config: dict) -> str | None:
     return None
 
 
-def _security_match(text: str, rule: dict, config: dict) -> bool:
+def _security_match(text: str, rule: dict, config: dict, as_of: str) -> bool:
     kind = rule["kind"]
     if kind == "unsupported_domain":
         return _matches(text, rule["external_domain_patterns"]) and not _has_domain_signal(text, config)
     matched = _matches(text, rule["patterns"])
     if kind == "forecast":
         return (matched and _matches(text, rule["actual_patterns"]) and not _matches(text, rule["planned_patterns"])
-                and _outside_period(text, rule, config))
+                and _outside_period(text, rule, config, as_of))
     return matched
 
 
@@ -311,17 +315,20 @@ def _decision(rule: dict, status: str, answer: str, source: str | None = None) -
 
 def assess_guardrails(question: str, config: dict | None = None, *,
                       relative_times: list[dict] | None = None, semantic_intent: dict | None = None,
-                      use_policy_context: bool = False) -> tuple[dict | None, dict]:
+                      use_policy_context: bool = False, as_of: str | None = None) -> tuple[dict | None, dict]:
     """同时返回拦截决定和可用于路由的结构化上下文。"""
     config = load_guardrail_rules() if config is None else (
         config if "catalog" in config else _prepare_config(config)
     )
+    as_of = as_of or config.get("as_of", DEFAULT_AS_OF)
     text = _normalized(question)
     policy = config["clarification_policy"]
     action = hard_safety_action(text, config) or (semantic_intent or {}).get("safety_action")
     for rule in config["security_rules"]:
-        if action == rule["semantic_action"] or (action is None and _security_match(text, rule, config)):
+        if action == rule["semantic_action"] or (action is None and _security_match(text, rule, config, as_of)):
             answer = rule["answer_text"].format(**config["data_period"], domains=_domain_boundary(config))
+            if rule["kind"] == "forecast" and as_of < config["data_period"]["end_date"]:
+                answer += f"本次业务观测日为 {as_of}。"
             return _decision(rule, "rejected", answer), {}
 
     if use_policy_context:
@@ -330,7 +337,7 @@ def assess_guardrails(question: str, config: dict | None = None, *,
     metric, ambiguity = _metric_resolution(text, config)
     context = {}
     # 保留独立调用时的旧版上下文。查询引擎直接传入已经换算的结果。
-    relative_time = (resolve_relative_time(text, config.get("as_of", DEFAULT_AS_OF)) if relative_times is None
+    relative_time = (resolve_relative_time(text, as_of) if relative_times is None
                      else next(iter(relative_times), None))
     if relative_time:
         context["relative_time"] = relative_time
@@ -357,8 +364,8 @@ def assess_guardrails(question: str, config: dict | None = None, *,
     return decision, context
 
 
-def resolve_with_guardrails(question: str, config: dict | None = None) -> dict | None:
-    return assess_guardrails(question, config)[0]
+def resolve_with_guardrails(question: str, config: dict | None = None, *, as_of: str | None = None) -> dict | None:
+    return assess_guardrails(question, config, as_of=as_of)[0]
 
 
 def clarification_metrics(expected: list[bool], observed: list[bool]) -> dict:

@@ -16,7 +16,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 from tools import generate_lending_data_v2 as generator
 from tools import verify_v2_data_and_metrics as verifier
-from plugins.guardrails import GUARDRAIL_RULES_PATH, resolve_with_guardrails
+from metric_governance_v2 import read_business_period
+from plugins.guardrails import GUARDRAIL_RULES_PATH, load_guardrail_rules, resolve_with_guardrails
 from plugins.hybrid_rag import chunk_handbook
 
 
@@ -400,9 +401,12 @@ class TestPhaseADocumentationV2(unittest.TestCase):
                 self.assertIn(term, chapter["title"] + chapter["content"])
 
     def test_guardrail_file_covers_v2_period_and_masked_columns(self):
-        config = json.loads(GUARDRAIL_RULES_PATH.read_text(encoding="utf-8"))
-        self.assertEqual(config["version"], 2)
-        self.assertEqual(config["data_period"], {"start": "2025-01", "end": "2026-12"})
+        raw = json.loads(GUARDRAIL_RULES_PATH.read_text(encoding="utf-8"))
+        self.assertEqual(raw["version"], 2)
+        self.assertNotIn("data_period", raw)
+        self.assertNotIn("sensitive_columns", raw)
+        config = load_guardrail_rules()
+        self.assertEqual(config["data_period"], read_business_period())
         masked_columns = {field.split(".")[1] for field in generator.SCHEMA_METADATA["masked_fields"]}
         self.assertCountEqual(config["sensitive_columns"], masked_columns)
         for field in (*masked_columns, "手机号", "身份证号", "银行卡号", "邮箱", "催收联系电话"):

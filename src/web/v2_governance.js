@@ -1461,7 +1461,7 @@
   function renderPhysical() {
     const data = state.data;
     const period = data.business_period;
-    viewPanel('v2 物理表与字段', `业务周期 ${esc(period.start_date)} 至 ${esc(period.end_date)} · 观测日 ${esc(period.as_of)}`,
+    viewPanel('v2 物理表与字段', `业务周期 ${esc(period.start_date)} 至 ${esc(period.end_date)} · 观测日 ${esc(data.default_as_of)}`,
       `<div class="gov-kpis">${kpi('物理表', data.physical_tables.length)}${kpi('字段', data.data_dictionary.field_count)}
         ${kpi('物理外键', data.physical_relations.length)}</div>
       <div class="gov-overview-list">${data.ontology_graph.nodes.map(node => `<details><summary><strong>${esc(node.name)}</strong>
@@ -1518,7 +1518,7 @@
     const metricsById = byMetric();
     const domains = (state.data.ontology_graph?.domains ?? []).map(domain => domain.name).filter(Boolean).join('、')
       || (metrics.domains ?? []).join('、');
-    const asOf = state.data.business_period?.[policy.relative_time_anchor] ?? '—';
+    const asOf = state.data.default_as_of ?? '—';
     const fallbackFields = {
       patterns: '问句特征', external_domain_patterns: '外部业务特征', relative_period_patterns: '相对时间特征',
       planned_patterns: '计划数据特征', actual_patterns: '实际经营结果特征'

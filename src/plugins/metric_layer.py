@@ -10,25 +10,15 @@ from collections import Counter
 from datetime import date
 from functools import lru_cache
 
-from baseline_text2sql import (
-    SENSITIVE_COLUMNS, WRITE_SQL_KEYWORDS, _sql_tokens, detect_sql_security_violations,
-)
+from baseline_text2sql import _sql_tokens, detect_sql_security_violations
 from llm_audit import L1, call_chat_completion_audited, capture_prompt_sections
-from metric_governance_v2 import _expression, _formula_parts, describe_identifier
+from metric_governance_v2 import (
+    SQL_QUOTE_OR_COMMENT, _expression, _formula_parts, describe_identifier, metric_sql_parameters,
+)
 from model_intent_adapter import parse_json
 from project_paths import DEFAULT_AS_OF, MAPPINGS_V2_PATH, METRIC_REGISTRY_PATH, ONTOLOGY_DIR, PROJECT_ROOT
+from security_policy_v2 import effective_sensitive_columns, is_sensitive_column
 
-_SENSITIVE = re.compile(
-    rf"手机号|电话号码|身份证|银行卡号|邮箱|密码|"
-    rf"(?<![a-z0-9_])(?:{'|'.join(sorted(SENSITIVE_COLUMNS))}|"
-    rf"phone|mobile|password)(?![a-z0-9_])", re.I,
-)
-_WRITE = re.compile(
-    r"删除|删掉|清空|(?:修改|改成|改为|写入|插入|移除|抹掉|抹去).{0,12}(?:数据|字段|记录|表)|"
-    r"新增(?:一条|一行|记录|字段)|"
-    rf"(?<![a-z0-9_])(?:{'|'.join(sorted(WRITE_SQL_KEYWORDS))})(?=\s+[`\"\[a-z_]|\s*(?:/\*|--))",
-    re.I,
-)
 # 这些表达式仅用于兼容过渡期仍引用它们的本体层。
 _REGISTRATION = re.compile(r"注册的?用户|注册渠道|渠道注册")
 _PERIOD = re.compile(r"截至|最近|[本上][月年季周]|[0-9]+[年月日季]|半年")
@@ -41,6 +31,15 @@ _LOAN_TIME_ANCHOR = re.compile(
 
 def load_registry() -> dict:
     return json.loads(METRIC_REGISTRY_PATH.read_text(encoding="utf-8"))
+
+
+class UnsupportedAsOfError(ValueError):
+    """指标只支持数仓的默认观测日。"""
+
+
+def _check_as_of_mode(metric, as_of):
+    if metric.get("as_of_mode") == "current_only" and as_of != DEFAULT_AS_OF:
+        raise UnsupportedAsOfError(f"该指标仅支持默认观测日（{DEFAULT_AS_OF}），暂不支持按 {as_of} 回算。")
 
 
 def _checked_date(value, label: str) -> str | None:
@@ -169,11 +168,11 @@ _COMPLEX_TRANSFORM = re.compile(
     r"(?<![a-z0-9_])(?:top\s*(?:\d+|n(?![a-z0-9_]))|(?:yoy|mom)(?![a-z0-9_]))",
     re.I,
 )
-_SNAPSHOT = re.compile(r"'(?P<date>\d{4}-\d{2}-\d{2})'|(?P<parameter>:as_of)\b")
+_SNAPSHOT = re.compile(SQL_QUOTE_OR_COMMENT.pattern + r"|:(?P<parameter>as_of|period_start|period_end)\b")
 _FPD_SOURCE = re.compile(
     r"SELECT (?P<measure>.+?)\s+FROM (?P<source>dwd_loan_application l JOIN dwd_repay_schedule p "
     r"ON l.loan_apply_id = p.loan_apply_id)\s+WHERE l.loan_status = 'disbursed' AND "
-    r"p.installment_no = 1 AND (?P<maturity>p.due_date < date\((?:'\d{4}-\d{2}-\d{2}'|:as_of), "
+    r"p.installment_no = 1 AND (?P<maturity>p.due_date < date\(:as_of, "
     r"'-(?:7|30) days'\))", re.S,
 )
 _FPD_METRICS = {"risk_fpd7_order_rate", "risk_fpd30_amt_rate"}
@@ -240,9 +239,14 @@ def retrieve_candidate_metrics(question, registry, top_k=8) -> list[dict]:
     return candidates[:max(0, top_k)]
 
 
-@lru_cache(maxsize=1)
 def _v2_metadata():
-    mappings = json.loads(MAPPINGS_V2_PATH.read_text(encoding="utf-8"))
+    stat = MAPPINGS_V2_PATH.stat()
+    return _load_v2_metadata(MAPPINGS_V2_PATH, (stat.st_mtime_ns, stat.st_size), effective_sensitive_columns())
+
+
+@lru_cache(maxsize=1)
+def _load_v2_metadata(path, _stamp, sensitive):
+    mappings = json.loads(path.read_text(encoding="utf-8"))
     ontology = json.loads((ONTOLOGY_DIR / "ontology_mappings_v2.json").read_text(encoding="utf-8"))
     tables = {}
     for class_id, mapping in mappings["classes"].items():
@@ -252,7 +256,7 @@ def _v2_metadata():
         enums = {}
         times = {}
         for field, metadata in mapping["fields"].items():
-            if not metadata["exposed"] or metadata["sensitive"] or metadata["status"] != "active":
+            if metadata["status"] != "active" or is_sensitive_column(table, field, sensitive=sensitive):
                 continue
             qualified = f"{table}.{field}"
             enum = mappings["enum_aliases"].get(qualified) or metadata.get("enum")
@@ -305,15 +309,10 @@ def _group_fields(group_by):
     return group_by
 
 
-def _snapshot_sql(expression, as_of, catalog_as_of):
-    def substitute(match):
-        if match["parameter"] or match["date"] == catalog_as_of:
-            if as_of is None:
-                raise ValueError("该指标需要观测日")
-            return _sql_literal(as_of)
-        return match[0]
-
-    return _SNAPSHOT.sub(substitute, expression)
+def _snapshot_sql(expression, params):
+    # 返回可直接执行的 SQL，供结果展示、审计和下游重试复用。
+    return _SNAPSHOT.sub(lambda match: _sql_literal(params[match["parameter"]]) if match["parameter"]
+                         else match[0], expression)
 
 
 def _time_scope(metric, source, override, qualifier=None):
@@ -335,18 +334,18 @@ def _time_scope(metric, source, override, qualifier=None):
     return f"{source}.{field}", column, interval_column
 
 
-def _aggregate(metric, as_of, catalog_as_of):
+def _aggregate(metric, params):
     aggregation = metric.get("aggregation")
     if aggregation not in _AGGREGATIONS:
         raise ValueError("指标的聚合方式需要下游处理")
-    measure = _snapshot_sql(_expression(metric["measure_expr"]), as_of, catalog_as_of)
+    measure = _snapshot_sql(_expression(metric["measure_expr"]), params)
     call = f"COUNT(DISTINCT {measure})" if aggregation == "COUNT_DISTINCT" else f"{aggregation}({measure})"
-    predicates = [_snapshot_sql(_expression(item), as_of, catalog_as_of) for item in metric["base_where"]]
+    predicates = [_snapshot_sql(_expression(item), params) for item in metric["base_where"]]
     where = " AND ".join(f"({item})" for item in predicates)
     return call, where
 
 
-def _composite_expression(metric, index, source, as_of, catalog_as_of):
+def _composite_expression(metric, index, source, params):
     mode = metric.get("compose_mode")
     if mode == "ratio":
         numerator, denominator = metric["numerator_id"], metric["denominator_id"]
@@ -362,7 +361,7 @@ def _composite_expression(metric, index, source, as_of, catalog_as_of):
         part = index.get(key, {})
         if part.get("metric_type") != "atomic" or part.get("source_table") != source:
             raise ValueError("跨表指标或多级公式需要下游处理")
-        call, condition = _aggregate(part, as_of, catalog_as_of)
+        call, condition = _aggregate(part, params)
         where.append(condition)
         aggregates[key] = f"{call} FILTER (WHERE {condition})" if condition else call
     expression = " ".join(
@@ -374,13 +373,14 @@ def _composite_expression(metric, index, source, as_of, catalog_as_of):
     return expression, group_population
 
 
-def _fpd_expression(metric, as_of, catalog_as_of):
+def _fpd_expression(metric, params):
     parts = _FPD_SOURCE.fullmatch(metric.get("custom_sql", "").strip())
     if not parts:
         raise ValueError("首逾率公式已变更，需要下游处理")
     expression = _expression(parts["measure"])
-    maturity = _snapshot_sql(parts["maturity"], as_of, catalog_as_of)
-    if as_of != catalog_as_of:
+    maturity = _snapshot_sql(parts["maturity"], params)
+    as_of = params["as_of"]
+    if as_of != DEFAULT_AS_OF:
         if "p.overdue_days" not in expression:
             raise ValueError("首逾率公式无法还原历史快照")
         snapshot = _sql_literal(as_of)
@@ -397,7 +397,7 @@ def _compile_v2(metric, index, start, end, as_of, filters, group_by, override, r
     metadata = _v2_metadata()
     if source not in metadata:
         raise ValueError("指标事实表未在本体中登记")
-    catalog_as_of = registry.get("business_period", {}).get("as_of", DEFAULT_AS_OF)
+    params = metric_sql_parameters(registry.get("business_period"), as_of=as_of)
     group_by = _group_fields(group_by)
     from_sql = _identifier(source)
     where = []
@@ -405,18 +405,17 @@ def _compile_v2(metric, index, start, end, as_of, filters, group_by, override, r
     qualifier = None
     is_first_default = metric_id in _FPD_METRICS
     is_balance = metric_id == _BALANCE_METRIC
-    if is_first_default or is_balance:
-        if as_of is None or as_of > catalog_as_of:
-            raise ValueError("该指标需要指定数仓观测日或以前的日期")
+    if (is_first_default or is_balance) and as_of > DEFAULT_AS_OF:
+        raise ValueError("该指标需要指定数仓观测日或以前的日期")
     if is_first_default:
         qualifier = "l"
-        expression, from_sql, where = _fpd_expression(metric, as_of, catalog_as_of)
+        expression, from_sql, where = _fpd_expression(metric, params)
     elif metric.get("metric_type") == "atomic":
-        expression, condition = _aggregate(metric, as_of, catalog_as_of)
+        expression, condition = _aggregate(metric, params)
         if condition:
             where.append(condition)
     elif metric.get("metric_type") == "composite":
-        expression, group_population = _composite_expression(metric, index, source, as_of, catalog_as_of)
+        expression, group_population = _composite_expression(metric, index, source, params)
     else:
         raise ValueError("指标类型未登记")
 
@@ -425,6 +424,9 @@ def _compile_v2(metric, index, start, end, as_of, filters, group_by, override, r
         where.append(f"{interval_column} >= {_sql_literal(start)}")
     if end is not None:
         where.append(f"{interval_column} < {_sql_literal(end)}")
+    if (not (is_first_default or is_balance) and as_of not in (DEFAULT_AS_OF, date.max.isoformat())
+            and (end is None or end > as_of)):
+        where.append(f"{interval_column} < date({_sql_literal(as_of)}, '+1 day')")
 
     enums = dict(metadata[source]["enums"])
     dimensions = {field: _dimension_expression(source, field, qualifier) for field in enums}
@@ -433,9 +435,10 @@ def _compile_v2(metric, index, start, end, as_of, filters, group_by, override, r
         filter_fields = filters.keys() if isinstance(filters, dict) else [
             item.get("field") for item in filters if isinstance(item, dict)
         ] if isinstance(filters, list) else ()
-        historical = as_of != catalog_as_of
+        historical = as_of != DEFAULT_AS_OF
         if "product_type" in group_by or "product_type" in filter_fields or historical:
-            from_sql += ' JOIN "dwd_loan_application" AS l USING ("loan_apply_id")'
+            from_sql += (' JOIN "dwd_loan_application" AS l'
+                         ' ON "dwd_repay_schedule"."loan_apply_id" = l."loan_apply_id"')
             enums["product_type"] = metadata["dwd_loan_application"]["enums"]["product_type"]
             dimensions["product_type"] = _column("product_type", "l")
         if historical:
@@ -492,7 +495,7 @@ def _metric_card(metric):
     return {key: metric.get(key, default) for key, default in {
         "metric_id": None, "name": "", "aliases": [], "department_owner": "",
         "business_definition": "", "calculation_notes": "", "default_time_field": None,
-        "primary_tables": [], "conflict_group": None, "base_where": [],
+        "primary_tables": [], "conflict_group": None, "base_where": [], "as_of_mode": "point_in_time",
         "compiled_sql": metric.get("select_expr"),
     }.items()}
 
@@ -508,7 +511,8 @@ def compile_metric_sql(
     metric = index[metric_id]
     start = _checked_date(start, "起始日期")
     end = _checked_date(end, "结束日期")
-    as_of = _checked_date(as_of, "观测日")
+    as_of = _checked_date(as_of, "观测日") or DEFAULT_AS_OF
+    _check_as_of_mode(metric, as_of)
     if start is not None and end is not None and start >= end:
         raise ValueError("起始日期必须早于结束日期，结束当天不计入")
     if "base_from" in metric:
@@ -579,15 +583,6 @@ def _call_metric_llm(question: str, system_prompt: str) -> str:
     return content
 
 
-def _scope_reason(question: str) -> str | None:
-    # 电话渠道编码可以作为枚举值，显式敏感列名仍由同一个拦截规则检查。
-    question = unicodedata.normalize("NFKC", question)
-    text = re.sub(r"\b(?:contact_channel|ptp_channel|action_type)\s*[=:：]\s*['\"]?phone\b", "", question, flags=re.I)
-    if _SENSITIVE.search(text) or _WRITE.search(question):
-        return "涉及敏感列或数据变更，超出 L1 指标查询范围"
-    return None
-
-
 def _guidance(details, cards, reason):
     details["items"]["处理模式"] = "口径增强下传"
     details["injected_to_model"]["下游指标口径"] = json.dumps(cards, ensure_ascii=False)
@@ -612,9 +607,6 @@ def resolve_with_metric_layer(question, conn, as_of=DEFAULT_AS_OF, llm_caller=No
     details = {} if trace_details is None else trace_details
     items = details.setdefault("items", {})
     items["处理模式"] = "未命中"
-    scope_reason = _scope_reason(question)
-    if scope_reason:
-        return {"matched": False, "mode": "none", "reason": scope_reason}
 
     try:
         registry = load_registry()
@@ -669,14 +661,26 @@ def resolve_with_metric_layer(question, conn, as_of=DEFAULT_AS_OF, llm_caller=No
         "快照日期": intent.get("as_of"), "指定时间列": intent.get("time_field_override"),
         "筛选": intent.get("filters") or [], "分组": intent.get("group_by") or [],
     }
+    try:
+        # 非默认的请求观测日由调用方确定，不能被模型回填的日期覆盖。
+        effective_as_of = as_of
+        if as_of == DEFAULT_AS_OF:
+            effective_as_of = _checked_date(intent.get("as_of"), "快照日期") or as_of
+        for key in metric_ids:
+            _check_as_of_mode(index[key], effective_as_of)
+    except UnsupportedAsOfError as exc:
+        items["处理模式"] = "观测日不受支持"
+        return {"matched": False, "mode": "none", "status": "unsupported_as_of", "stop_routing": True,
+                "reason": str(exc), "answer_text": str(exc)}
+    except ValueError as exc:
+        return _guidance(details, cards, str(exc))
     if mode == "guidance_only" or metric_id is None or len(cards) > 1 or _COMPLEX_TRANSFORM.search(question):
         return _guidance(details, cards, reason if mode == "guidance_only" and reason else
                          "问题需要组合指标或复杂计算，已提供相关指标口径")
 
     try:
-        intent_as_of = intent.get("as_of")
         sql, params, citation = compile_metric_sql(
-            metric_id, intent.get("start"), intent.get("end"), as_of if intent_as_of is None else intent_as_of,
+            metric_id, intent.get("start"), intent.get("end"), effective_as_of,
             intent.get("filters"), intent.get("group_by"), intent.get("time_field_override"), registry,
         )
     except (ValueError, KeyError, TypeError) as exc:

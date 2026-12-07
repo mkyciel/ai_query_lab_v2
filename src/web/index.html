@@ -37,7 +37,7 @@
 <div id="page-message" role="alert"></div>
 <section id="panel-query" role="tabpanel" aria-labelledby="tab-query">
 <div class="card"><div class="section-heading"><div><h2>让插件效果可对照、可解释</h2><div class="muted">当前底座为 v2 24 个月仿真数仓。用相同问题和观测日比较两组插件配置。</div></div><span class="badge blue">基础只读与敏感列拦截始终生效</span></div>
-<div class="toolbar"><label>实验模式　<select id="query-mode"><option value="compare">A/B 左右对比</option><option value="single">单模式调试</option></select></label><label>观测日　<input id="as-of" type="date" value="2027-01-15" form="query-form" required></label></div>
+<div class="toolbar"><label>实验模式　<select id="query-mode"><option value="compare">A/B 左右对比</option><option value="single">单模式调试</option></select></label><label>观测日　<input id="as-of" type="date" form="query-form" required></label></div>
 <div class="plugins">
   <fieldset class="plugin-side" id="left-plugins"><legend>A 左侧</legend>
     <label><input data-plugin="metric_layer" type="checkbox"> L1 指标语义层</label>
@@ -652,6 +652,7 @@ $('log-rows').addEventListener('click', event=>{
 
 renderExamples();
 api('/api/model-status').then(status => {
+  $('as-of').value = status.default_as_of;
   $('model-status').textContent = `${status.is_mock ? '模拟模型' : status.model || '模型'} · ${status.api_key_ready ? '配置就绪（未测连通性）' : '待配置 API Key'}`;
   $('model-status').className = `badge ${status.api_key_ready ? 'good' : 'warn'}`;
 }).catch(() => { $('model-status').textContent = '模型状态读取失败'; });

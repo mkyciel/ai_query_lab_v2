@@ -16,7 +16,7 @@ from tempfile import mkdtemp
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from baseline_text2sql import open_readonly_db
 from metric_governance_v2 import (
-    COMMON_FIELDS, export_catalog_markdown, read_catalog, read_physical_schema, rebuild_metrics,
+    COMMON_FIELDS, export_catalog_markdown, metric_sql_parameters, read_catalog, read_physical_schema, rebuild_metrics,
 )
 from ontology_artifacts_v2 import (
     MAINTAINED_METRIC_FIELDS, MAINTAINED_OBDA_CLASS_FIELDS, MAINTAINED_OBDA_FIELD_FIELDS,
@@ -25,7 +25,7 @@ from ontology_artifacts_v2 import (
 )
 from ontology_governance_v2 import _asset_bytes, _ontology_source, _publish, _shapes_source
 from project_paths import (
-    DB_V2_PATH, MAPPINGS_V2_PATH, METRIC_CATALOG_V2_PATH, METRIC_EXPORT_V2_PATH, METRIC_REFERENCE_V2_PATH,
+    DB_V2_PATH, DEFAULT_AS_OF, MAPPINGS_V2_PATH, METRIC_CATALOG_V2_PATH, METRIC_EXPORT_V2_PATH, METRIC_REFERENCE_V2_PATH,
     ONTOLOGY_V2_PATH, PROJECT_ROOT, SHAPES_V2_PATH,
 )
 from validate_ontology_v2 import EFFECTIVE_INTERVAL, read_foreign_keys, validate_ontology_v2
@@ -210,16 +210,18 @@ def build_ontology(mappings):
     return render_ontology_turtle(mappings)
 
 
-def build_shapes(mappings):
-    return render_shapes_turtle(mappings)
+def build_shapes(mappings, *, as_of=DEFAULT_AS_OF):
+    return render_shapes_turtle(mappings, as_of=as_of)
 
 
 def build_catalog(conn, schema, reference):
     metrics = reference["metrics"]
+    period = {key: reference["business_period"][key] for key in ("start_date", "end_date")}
+    params = metric_sql_parameters(period)
     domains = list(dict.fromkeys(metric["domain"] for metric in metrics))
-    catalog = {"version": reference["version"], "business_period": reference["business_period"], "domains": domains,
+    catalog = {"version": reference["version"], "business_period": period, "domains": domains,
                "conflict_groups": reference["conflict_groups"], "revision": 1,
-               "updated_at": reference["business_period"]["as_of"] + "T00:00:00+00:00", "metrics": []}
+               "updated_at": DEFAULT_AS_OF + "T00:00:00+00:00", "metrics": []}
     for source in metrics:
         key = source["metric_id"]
         if key.startswith("v2_") or not re.fullmatch(r"[a-z][a-z0-9_]*_(?:cnt|amt|rate)", key):
@@ -240,7 +242,7 @@ def build_catalog(conn, schema, reference):
             if type(source["is_default"]) is not bool:
                 raise ValueError(f"{metric['metric_id']} 的 is_default 必须为布尔值。")
             metric["is_default"] = source["is_default"]
-        expected = conn.execute(source["reference_sql"]).fetchone()[0]
+        expected = conn.execute(source["reference_sql"], params).fetchone()[0]
         current = metric["last_preview_value"]
         if not math.isclose(current, expected, rel_tol=1e-13, abs_tol=1e-13):
             raise ValueError(f"{metric['metric_id']} 实库试算 {current} 与参考值 {expected} 不一致。")
@@ -309,7 +311,8 @@ def _rebuild_maintained_metrics(conn, catalog, schema):
         metric.update(maintained[metric["metric_id"]])
 
 
-def main(*, out_dir: Path | None = None, write_live: bool = False, from_seed: bool = False) -> Path:
+def main(*, out_dir: Path | None = None, write_live: bool = False, from_seed: bool = False,
+         as_of=DEFAULT_AS_OF) -> Path:
     if write_live and out_dir is not None:
         raise ValueError("正式写回（--write-live）与指定输出目录（--out-dir）不能同时使用。")
     live_paths = (METRIC_EXPORT_V2_PATH, ONTOLOGY_V2_PATH, SHAPES_V2_PATH, METRIC_CATALOG_V2_PATH, MAPPINGS_V2_PATH)
@@ -346,10 +349,11 @@ def main(*, out_dir: Path | None = None, write_live: bool = False, from_seed: bo
             )
 
         mappings["r2rml_example"] = render_r2rml_turtle(mappings)
-        ontology, shapes = build_ontology(mappings), build_shapes(mappings)
+        ontology, shapes = build_ontology(mappings), build_shapes(mappings, as_of=as_of)
         assert_rdf_semantics_equal(ontology, _ontology_source(mappings), label="OWL 本体")
-        assert_rdf_semantics_equal(shapes, _shapes_source(mappings), label="SHACL 约束")
-        report = validate_ontology_v2(conn, mappings=mappings, ontology_source=ontology, shapes_source=shapes)
+        assert_rdf_semantics_equal(shapes, _shapes_source(mappings, as_of=as_of), label="SHACL 约束")
+        report = validate_ontology_v2(conn, mappings=mappings, ontology_source=ontology, shapes_source=shapes,
+                                      as_of=as_of)
         if not report["ok"]:
             failures = "、".join(f"{check['id']}（{check['violation_count']} 条）"
                                 for check in report["shacl"]["checks"] if not check["passed"])

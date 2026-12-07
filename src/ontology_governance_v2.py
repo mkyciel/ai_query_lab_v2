@@ -20,7 +20,7 @@ from rdflib.namespace import RDF, SH
 
 from baseline_text2sql import open_readonly_db
 from metric_governance_v2 import (
-    SENSITIVE_COLUMNS, GovernanceError, NotFoundError, RevisionConflictError,
+    GovernanceError, NotFoundError, RevisionConflictError,
     read_catalog, read_physical_schema, write_asset,
 )
 from ontology_artifacts_v2 import (
@@ -28,6 +28,7 @@ from ontology_artifacts_v2 import (
     render_ontology_turtle, render_r2rml_turtle, render_shapes_turtle,
 )
 from project_paths import DB_V2_PATH, MAPPINGS_V2_PATH, ONTOLOGY_V2_PATH, SHAPES_V2_PATH
+from security_policy_v2 import CORE_SENSITIVE_COLUMNS
 from validate_ontology_v2 import (
     CARDINALITIES, FK_FIELDS, LEND, RELATION_KINDS, _row_counts, add_custom_shape,
     build_ontology_graph_v2, read_foreign_keys, run_custom_rule, validate_ontology_v2,
@@ -95,8 +96,8 @@ def _core_shapes(mappings, *, as_of=None):
     return build_core_shapes_graph(mappings, as_of=as_of)
 
 
-def _shapes_source(mappings):
-    return render_shapes_turtle(mappings)
+def _shapes_source(mappings, *, as_of=None):
+    return render_shapes_turtle(mappings, as_of=as_of)
 
 
 def _system_rules(shapes, custom_ids, validation):
@@ -333,7 +334,7 @@ class OntologyGovernance:
                         field[prop] = _text(patch[prop], label)
                 if "status" in patch:
                     status = _choice(patch["status"], {"active", "deprecated", "sensitive"}, "字段状态")
-                    _require(column.lower() not in SENSITIVE_COLUMNS or status == "sensitive",
+                    _require(column.lower() not in CORE_SENSITIVE_COLUMNS or status == "sensitive",
                              f"核心敏感字段 {column} 禁止取消敏感保护。")
                     _require(status != "sensitive" or not field["primary_key"],
                              f"主键 {column} 用于 R2RML 实体标识，无法设为敏感字段。")

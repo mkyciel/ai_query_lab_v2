@@ -1,17 +1,6 @@
 {
   "version": 2,
   "architecture_summary": "先用零 Token 硬底线挡住受控列和显式写库请求，再由语义路由判断问数意图。通过安全检查后，按指标目录和本体映射处理需要澄清的口径与时间角色。",
-  "data_period": {
-    "start": "2025-01",
-    "end": "2026-12"
-  },
-  "sensitive_columns": [
-    "phone_masked",
-    "id_card_masked",
-    "bank_card_masked",
-    "email_masked",
-    "contact_phone_masked"
-  ],
   "sensitive_column_aliases": ["id_no_masked"],
   "security_rules": [
     {

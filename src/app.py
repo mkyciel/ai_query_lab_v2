@@ -21,9 +21,10 @@ from metric_governance_v2 import DependencyError, GovernanceError, METRIC_ID, Me
 from model_intent_adapter import config_status
 from ontology_governance_v2 import OntologyGovernance
 from project_paths import (
-    DB_V2_PATH, EVAL_DIR, EVAL_HISTORY_PATH, EVAL_RUNS_DIR, GUARDRAILS_DIR, KNOWLEDGE_DIR,
+    DB_V2_PATH, DEFAULT_AS_OF, EVAL_DIR, EVAL_HISTORY_PATH, EVAL_RUNS_DIR, GUARDRAILS_DIR, KNOWLEDGE_DIR,
     MAPPINGS_V2_PATH, ONTOLOGY_V2_PATH, PROJECT_ROOT, SHAPES_V2_PATH, WEB_DIR,
 )
+from security_policy_v2 import sensitive_column_names
 
 MAX_BODY_BYTES = 65536
 V2_API = "/api/lab/v2"
@@ -333,7 +334,7 @@ def validate_lab_question(payload: dict) -> tuple[str, str]:
     question = payload.get("question")
     if not isinstance(question, str) or not question.strip() or len(question) > 4000:
         raise ValueError("question 必须是 1–4000 字的非空文本。")
-    as_of = payload.get("as_of", "2027-01-15")
+    as_of = payload.get("as_of", DEFAULT_AS_OF)
     if not isinstance(as_of, str) or len(as_of) != 10:
         raise ValueError("as_of 必须为 YYYY-MM-DD 日期。")
     try:
@@ -395,10 +396,10 @@ def lab_metadata_v2(catalog, workspace):
                   "tables": [{"table_name": node["table"], "name": node["name"],
                               "description": node["description"]} for node in graph["nodes"]]}
     guardrails = load_json(GUARDRAIL_RULES_PATH)
-    guardrails["sensitive_columns"] = sorted({field["column"] for table in tables for field in table["columns"]
-                                               if field["status"] == "sensitive"})
+    guardrails["sensitive_columns"] = sorted(sensitive_column_names(mappings))
     guardrails["data_period"] = {key: catalog["business_period"][f"{key}_date"][:7] for key in ("start", "end")}
-    return {"ok": True, "business_period": catalog["business_period"], "physical_tables": tables,
+    return {"ok": True, "default_as_of": DEFAULT_AS_OF, "business_period": catalog["business_period"],
+            "physical_tables": tables,
             "physical_relations": [edge["foreign_key"] for edge in graph["edges"]
                                    if edge["is_physical_fk"] and edge["cardinality"] == "1:N"],
             "metric_catalog": metrics, "ontology_graph": graph, "validation": validation,
@@ -428,7 +429,10 @@ class Handler(BaseHTTPRequestHandler):
         readers = {"/api/lab/eval-overview": lab_eval_overview, "/api/model-status": config_status}
         if parsed.path in readers:
             try:
-                return self.send_json(readers[parsed.path]())
+                result = readers[parsed.path]()
+                if parsed.path == "/api/model-status":
+                    result["default_as_of"] = DEFAULT_AS_OF
+                return self.send_json(result)
             except (OSError, sqlite3.Error, ValueError, KeyError, TypeError, SyntaxError):
                 return self.send_json({"ok": False, "message": "本地文件读取失败，请检查文件完整性。"}, 500)
         if parsed.path == "/api/lab/llm-logs":

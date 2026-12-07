@@ -2,10 +2,8 @@
 from __future__ import annotations
 
 import re
-from calendar import monthrange
-from datetime import date
-
 from llm_audit import L4_ROUTER
+from metric_governance_v2 import read_business_period
 from model_intent_adapter import parse_json
 from plugins.guardrails import hard_safety_action, read_guardrail_policy
 
@@ -50,8 +48,7 @@ def classify_intent(question: str, as_of: str, caller) -> tuple[dict, str]:
     try:
         policy = read_guardrail_policy()
         action = hard_safety_action(question, policy)
-        year, month = map(int, policy["data_period"]["end"].split("-"))
-        end_date = date(year, month, monthrange(year, month)[1])
+        end_date = read_business_period()["end_date"]
     except (OSError, ValueError, TypeError, KeyError):
         return _fallback(question)
     if action:
