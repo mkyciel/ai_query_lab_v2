@@ -176,6 +176,9 @@ class TestModelOnboardingAndCleanRelease(unittest.TestCase):
         self.assertNotIn("面试", roadmap)
         self.assertIn('id="model-modal"', html)
         self.assertIn('id="model-onboarding"', html)
+        self.assertIn('id="cfg-current-summary"', html)
+        self.assertIn('id="cfg-template"', html)
+        self.assertNotIn('id="cfg-presets"', html)
         self.assertIn('未配置模型 · 点击配置', html)
 
 

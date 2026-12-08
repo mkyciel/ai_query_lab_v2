@@ -33,12 +33,14 @@
 .modal-panel{width:min(560px,100%);max-height:92vh;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:16px;padding:24px;box-shadow:0 20px 50px rgba(20,30,48,.22)}
 .modal-header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
 .modal-close{border:0;background:#f2f5fa;width:32px;height:32px;padding:0;border-radius:8px;font-size:18px;line-height:1}
-.preset-list{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 14px}
-.preset-btn{font-size:12px;padding:6px 11px;background:#f6f8fd;border:1px solid var(--line)}
-.preset-btn.active{background:var(--soft);color:var(--blue);border-color:var(--blue);font-weight:600}
+.current-cfg{background:#f7f9fd;border:1px solid var(--line);border-radius:11px;padding:12px 14px;margin-bottom:16px}
+.current-cfg-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;font-size:13px;font-weight:600}
+.current-cfg-grid{display:grid;grid-template-columns:76px minmax(0,1fr);gap:4px 10px;font-size:12.5px;margin:0}
+.current-cfg-grid dt{color:var(--muted)}
+.current-cfg-grid dd{margin:0;overflow-wrap:anywhere;font-weight:500}
 .modal-field{display:grid;gap:5px;margin-bottom:13px}
 .modal-field label{font-size:13px;font-weight:600;color:var(--ink)}
-.modal-field input{width:100%;padding:9px 12px;background:#fff;color:var(--ink)}
+.modal-field input,.modal-field select{width:100%;padding:9px 12px;background:#fff;color:var(--ink)}
 .modal-field small{font-size:12px}
 .modal-feedback{margin:12px 0;padding:10px 12px;border-radius:9px;font-size:13px}
 .modal-feedback.good{background:#e6f6ef;color:var(--green)}
@@ -152,14 +154,18 @@
     <div class="modal-header">
       <div>
         <h3 id="model-modal-title">模型配置</h3>
-        <small class="muted">支持任意 OpenAI 兼容接口；保存后热生效，无需重启实验台。</small>
+        <small class="muted">本实验台使用单一当前生效配置（支持任意 OpenAI 兼容接口）；保存后将覆盖生效，无需重启。</small>
       </div>
       <button type="button" id="model-modal-close" class="modal-close" aria-label="关闭模型配置">×</button>
     </div>
-    <div class="label" style="margin-top:0">快速选择常见服务商</div>
-    <div id="cfg-presets" class="preset-list"></div>
+    <div id="cfg-current-summary" class="current-cfg"></div>
     <form id="model-config-form">
-      <input id="cfg-provider" type="hidden" value="deepseek">
+      <input id="cfg-provider" type="hidden" value="openai_compatible">
+      <div class="modal-field">
+        <label for="cfg-template">快速填入常用平台默认地址（可选）</label>
+        <select id="cfg-template"></select>
+        <small class="muted">仅用于自动填充下方 Base URL 与推荐模型名，不会保存多套配置。</small>
+      </div>
       <div class="modal-field">
         <label for="cfg-base-url">API Base URL</label>
         <input id="cfg-base-url" type="url" required placeholder="例如：https://api.deepseek.com/v1">
@@ -180,7 +186,7 @@
       <div id="cfg-feedback" class="modal-feedback" hidden role="status"></div>
       <div class="modal-footer">
         <button type="button" id="cfg-test-btn">测试连通性</button>
-        <button type="submit" id="cfg-save-btn" class="primary">保存并生效</button>
+        <button type="submit" id="cfg-save-btn" class="primary">保存并覆盖生效</button>
       </div>
     </form>
     <p class="muted" style="font-size:12px;margin:14px 0 0">安全提示：配置仅保存在本机 <code>data/platform/model_provider.json</code> 与 <code>.env</code>（仅当前用户可读），请勿将本服务直接暴露到公网。</p>
@@ -784,34 +790,72 @@ function setCfgFeedback(tone, text) {
   box.textContent = text;
 }
 
-function renderPresets(activeId = '') {
-  const list = modelState?.presets?.length ? modelState.presets : defaultPresets;
-  $('cfg-presets').innerHTML = list.map(item =>
-    `<button type="button" class="preset-btn${item.id === activeId ? ' active' : ''}" data-preset="${esc(item.id)}">${esc(item.label)}</button>`
-  ).join('');
+function renderCurrentConfigSummary() {
+  const box = $('cfg-current-summary');
+  if (!box) return;
+  const s = modelState || {};
+  if (s.is_mock) {
+    box.innerHTML = `<div class="current-cfg-head"><span>当前生效配置</span>${badge('模拟模式', 'good')}</div>
+      <dl class="current-cfg-grid"><dt>运行模式</dt><dd>本地模拟模型（不调用外部 API）</dd></dl>`;
+    return;
+  }
+  if (s.ready || s.configured_file || s.model) {
+    const keyDesc = s.api_key_ready
+      ? (s.api_key_masked ? `已配置（${s.api_key_masked}）` : '已配置（本机 .env，不显示明文）')
+      : '未配置';
+    const urlDesc = s.base_url || '已配置（重启服务后可完整显示地址）';
+    box.innerHTML = `<div class="current-cfg-head"><span>当前生效配置</span>${badge(s.ready ? (modelConnectionVerified ? '已连通' : '已生效') : '待补全', s.ready ? 'good' : 'warn')}</div>
+      <dl class="current-cfg-grid">
+        <dt>生效模型</dt><dd>${esc(s.model || '未设置')}</dd>
+        <dt>接口地址</dt><dd>${esc(urlDesc)}</dd>
+        <dt>API Key</dt><dd>${esc(keyDesc)}</dd>
+        <dt>超时设置</dt><dd>${esc(s.timeout_seconds || 45)} 秒</dd>
+      </dl>`;
+    return;
+  }
+  box.innerHTML = `<div class="current-cfg-head"><span>当前生效配置</span>${badge('未配置', 'warn')}</div>
+    <p class="muted" style="margin:0;font-size:12.5px">尚未配置本地模型。填写下方信息并保存后即刻生效。</p>`;
 }
 
-function openModelModal() {
-  const list = modelState?.presets?.length ? modelState.presets : defaultPresets;
-  const savedUrl = (modelState?.base_url || '').replace(/\/+$/, '');
-  const matched = list.find(item => item.base_url && item.base_url.replace(/\/+$/, '') === savedUrl);
-  const initial = matched || (modelState?.configured_file ? list.at(-1) : list[0]);
-  renderPresets(initial?.id || '');
-  $('cfg-provider').value = modelState?.provider || initial?.provider || 'openai_compatible';
-  $('cfg-base-url').value = modelState?.base_url || initial?.base_url || '';
-  $('cfg-model').value = modelState?.model || initial?.model || '';
+function renderTemplateOptions() {
+  const list = (modelState?.presets?.length ? modelState.presets : defaultPresets).filter(item => item.base_url);
+  $('cfg-template').innerHTML = `<option value="">— 选择常用平台自动填入默认地址与模型（可选）—</option>` +
+    list.map(item => `<option value="${esc(item.id)}">${esc(item.label)}（${esc(item.model)}）</option>`).join('');
+  $('cfg-template').value = '';
+}
+
+function syncModalFormFromState() {
+  renderCurrentConfigSummary();
+  renderTemplateOptions();
+  $('cfg-provider').value = modelState?.provider || 'openai_compatible';
+  $('cfg-base-url').value = modelState?.base_url || '';
+  $('cfg-model').value = modelState?.model || '';
   $('cfg-timeout').value = modelState?.timeout_seconds || 45;
   $('cfg-api-key').value = '';
-  if (modelState?.api_key_ready && modelState?.api_key_masked) {
-    $('cfg-api-key').placeholder = `当前已配置（${modelState.api_key_masked}），留空则保持不变`;
-    $('cfg-key-hint').textContent = `已在本机检测到密钥（${modelState.api_key_masked}）；仅在更换密钥时重新填写。`;
+  if (modelState?.api_key_ready) {
+    const masked = modelState.api_key_masked ? `（${modelState.api_key_masked}）` : '';
+    $('cfg-api-key').placeholder = `已配置${masked}，留空则保持当前密钥不变`;
+    $('cfg-key-hint').textContent = `当前密钥已保存在本机 .env${masked}；不暴露明文，仅在更换密钥时重新填写。`;
   } else {
     $('cfg-api-key').placeholder = '请粘贴你的大模型 API Key';
     $('cfg-key-hint').textContent = '仅写入本机 .env 文件（已被 .gitignore 忽略），页面不回显明文。';
   }
+}
+
+let modalDirty = false;
+function openModelModal() {
+  modalDirty = false;
+  syncModalFormFromState();
   setCfgFeedback('', '');
   $('model-modal').hidden = false;
   ($('cfg-base-url').value ? $('cfg-api-key') : $('cfg-base-url')).focus?.();
+  api('/api/model-status').then(fresh => {
+    applyModelStatus(fresh);
+    if (!$('model-modal').hidden) {
+      if (modalDirty) renderCurrentConfigSummary();
+      else syncModalFormFromState();
+    }
+  }).catch(() => {});
 }
 
 function closeModelModal() {
@@ -846,17 +890,19 @@ $('model-modal-close').addEventListener('click', closeModelModal);
 $('model-modal').addEventListener('click', event => { if (event.target === $('model-modal')) closeModelModal(); });
 document.addEventListener('keydown', event => { if (event.key === 'Escape' && !$('model-modal').hidden) closeModelModal(); });
 
-$('cfg-presets').addEventListener('click', event => {
-  const btn = event.target.closest('[data-preset]');
-  if (!btn) return;
+$('model-config-form').addEventListener('input', () => { modalDirty = true; });
+$('cfg-template').addEventListener('change', event => {
+  const id = event.target.value;
+  if (!id) return;
   const list = modelState?.presets?.length ? modelState.presets : defaultPresets;
-  const preset = list.find(item => item.id === btn.dataset.preset);
+  const preset = list.find(item => item.id === id);
+  event.target.value = '';
   if (!preset) return;
-  renderPresets(preset.id);
+  modalDirty = true;
   $('cfg-provider').value = preset.provider;
-  if (preset.base_url) $('cfg-base-url').value = preset.base_url;
-  if (preset.model) $('cfg-model').value = preset.model;
-  setCfgFeedback('', '');
+  $('cfg-base-url').value = preset.base_url;
+  $('cfg-model').value = preset.model;
+  setCfgFeedback('info', `已填入 ${preset.label} 默认地址与推荐模型；点击「保存并覆盖生效」后才会替换当前配置。`);
 });
 
 $('cfg-test-btn').addEventListener('click', async () => {
@@ -866,7 +912,10 @@ $('cfg-test-btn').addEventListener('click', async () => {
   try {
     const result = await postModelApi('/api/model-config/test', collectModelPayload());
     setCfgFeedback('good', result.message || '连接成功。');
-    if (modelState?.ready) applyModelStatus(modelState, {verified: true});
+    if (modelState?.ready) {
+      applyModelStatus(modelState, {verified: true});
+      renderCurrentConfigSummary();
+    }
   } catch (error) {
     setCfgFeedback('bad', error.message || '连通性测试失败。');
   } finally {
@@ -882,13 +931,9 @@ $('model-config-form').addEventListener('submit', async event => {
   try {
     const saved = await postModelApi('/api/model-config', collectModelPayload());
     applyModelStatus(saved);
+    syncModalFormFromState();
     $('query-error').textContent = '';
-    setCfgFeedback('good', `已保存模型配置（${saved.model}），无需重启，现可直接运行实时问数。`);
-    $('cfg-api-key').value = '';
-    if (saved.api_key_masked) {
-      $('cfg-api-key').placeholder = `当前已配置（${saved.api_key_masked}），留空则保持不变`;
-      $('cfg-key-hint').textContent = `已在本机检测到密钥（${saved.api_key_masked}）；仅在更换密钥时重新填写。`;
-    }
+    setCfgFeedback('good', `已保存并生效（当前模型：${saved.model}），无需重启，现可直接运行实时问数。`);
   } catch (error) {
     setCfgFeedback('bad', error.message || '保存失败。');
   } finally {
