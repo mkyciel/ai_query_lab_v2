@@ -21,6 +21,30 @@
 .audit-question{min-width:185px}
 .audit-detail{background:#f8fafd}
 .nowrap{white-space:nowrap}
+.model-trigger{border:1px solid transparent;cursor:pointer;font-weight:500;gap:6px;padding:6px 12px;border-radius:999px;transition:border-color .15s,background .15s}
+.model-trigger.warn{background:#fff4de;color:var(--amber);border-color:#f2d79c}
+.model-trigger.good{background:#e6f6ef;color:var(--green);border-color:#b8e5d4}
+.model-trigger:hover{border-color:var(--blue)}
+.onboarding{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;background:linear-gradient(135deg,#fffbf2,#f4f7ff);border:1px solid #dfe6fb;border-left:4px solid var(--blue);border-radius:12px;padding:16px 20px;margin-bottom:18px}
+.onboarding h3{margin:0 0 4px;font-size:15px}
+.onboarding p{margin:0;color:#4a5a73;font-size:13px}
+.onboarding-actions{display:flex;gap:8px;flex-wrap:wrap}
+.modal-backdrop{position:fixed;inset:0;background:rgba(20,30,48,.45);display:flex;align-items:center;justify-content:center;padding:20px;z-index:1000}
+.modal-panel{width:min(560px,100%);max-height:92vh;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:16px;padding:24px;box-shadow:0 20px 50px rgba(20,30,48,.22)}
+.modal-header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+.modal-close{border:0;background:#f2f5fa;width:32px;height:32px;padding:0;border-radius:8px;font-size:18px;line-height:1}
+.preset-list{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 14px}
+.preset-btn{font-size:12px;padding:6px 11px;background:#f6f8fd;border:1px solid var(--line)}
+.preset-btn.active{background:var(--soft);color:var(--blue);border-color:var(--blue);font-weight:600}
+.modal-field{display:grid;gap:5px;margin-bottom:13px}
+.modal-field label{font-size:13px;font-weight:600;color:var(--ink)}
+.modal-field input{width:100%;padding:9px 12px;background:#fff;color:var(--ink)}
+.modal-field small{font-size:12px}
+.modal-feedback{margin:12px 0;padding:10px 12px;border-radius:9px;font-size:13px}
+.modal-feedback.good{background:#e6f6ef;color:var(--green)}
+.modal-feedback.bad{background:#fdeef0;color:var(--red)}
+.modal-feedback.info{background:#f4f7ff;color:#3d5270}
+.modal-footer{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:16px}
 </style>
 <link rel="stylesheet" href="/v2_governance.css">
 <link rel="stylesheet" href="/trace_inspector.css">
@@ -28,7 +52,7 @@
 </head>
 <body>
 <header><div class="header-inner">
-<div class="title-row"><div><h1>借贷 AI 问数 · DataAgent 插件化消融实验台</h1><p class="muted">从看懂业务资产，到验证每一层插件的真实价值。</p></div><span id="model-status" class="badge" role="status">正在读取模型状态…</span></div>
+<div class="title-row"><div><h1>借贷 AI 问数 · DataAgent 插件化消融实验台</h1><p class="muted">从看懂业务资产，到验证每一层插件的真实价值。</p></div><button id="model-status" type="button" class="badge model-trigger" role="status" aria-haspopup="dialog">正在读取模型状态…</button></div>
 <nav class="tabs" role="tablist" aria-label="实验台主导航"><button id="tab-query" role="tab" aria-selected="true" aria-controls="panel-query" data-tab="query">01　插件化问数 &amp; A/B 对比</button><button id="tab-eval" role="tab" aria-selected="false" aria-controls="panel-eval" data-tab="eval" tabindex="-1">02　消融评测看板</button>
 <button id="tab-metadata" role="tab" aria-selected="false" aria-controls="panel-metadata" data-tab="metadata" tabindex="-1">03　元数据管理</button>
 <button id="tab-logs" role="tab" aria-selected="false" aria-controls="panel-logs" data-tab="logs" tabindex="-1">04　大模型调用审计</button></nav>
@@ -36,6 +60,16 @@
 <main>
 <div id="page-message" role="alert"></div>
 <section id="panel-query" role="tabpanel" aria-labelledby="tab-query">
+<div id="model-onboarding" class="onboarding" hidden>
+  <div>
+    <h3>首次启动指南：当前尚未配置大模型 API</h3>
+    <p>免配置即可直接浏览 <strong>02 消融评测看板</strong>（历史消融成绩与执行显微镜）和 <strong>03 元数据管理</strong>；如需体验实时问数与 A/B 对比，点击右侧 <strong>配置模型</strong>，选择服务商并填入 API Key 即可立即生效，无需重启。</p>
+  </div>
+  <div class="onboarding-actions">
+    <button type="button" class="primary" id="onboarding-config-btn">配置模型</button>
+    <button type="button" id="onboarding-eval-btn">先看评测看板</button>
+  </div>
+</div>
 <div class="card"><div class="section-heading"><div><h2>让插件效果可对照、可解释</h2><div class="muted">当前底座为 v2 24 个月仿真数仓。用相同问题和观测日比较两组插件配置。</div></div><span class="badge blue">基础只读与敏感列拦截始终生效</span></div>
 <div class="toolbar"><label>实验模式　<select id="query-mode"><option value="compare">A/B 左右对比</option><option value="single">单模式调试</option></select></label><label>观测日　<input id="as-of" type="date" form="query-form" required></label></div>
 <div class="plugins">
@@ -57,7 +91,6 @@
 <form id="query-form"><label for="question" class="muted">用业务语言提问</label><textarea id="question" maxlength="4000" required placeholder="例如：2025年上半年授信通过率是多少？">2025年上半年授信通过率是多少？</textarea><div class="toolbar"><span class="muted">L4 先判定能否查询。L1–L3 均未命中时回退 L0，L5 遇执行异常可重试一次。</span><button class="primary" id="run-query" type="submit">运行对比</button></div></form>
 <div class="label">经典陷阱题 · 点击填入后运行</div><div id="examples" class="examples"></div><div id="query-error" role="alert"></div></div>
 <div id="query-results" aria-live="polite"><div class="card placeholder">选择插件并运行，查看答案、SQL、业务引用和执行流水线。</div></div>
-<details class="card"><summary>学习小记与面试追问</summary><p>语义层固定指标口径，本体与 OBDA 管理业务关系和跨表查询，RAG 补充制度依据。L4 遇到权限或范围问题立即拒答，遇到缺失的统计口径先询问。L5 记录用了哪些能力，对执行报错或返空做一次复核并汇总证据。固定题集度量澄清命中与误拦。</p><ol><li>月度放款转化率中，申请时间和放款时间分别会把哪些记录计入本月？</li><li>同一个查询返回空行或数值 0 时，为什么要区别处理？</li><li>安全拒答与拦截模型生成的越权 SQL，应如何分别计入评测？</li></ol></details>
 </section>
 <section id="panel-eval" role="tabpanel" aria-labelledby="tab-eval" hidden>
   <div class="section-heading">
@@ -114,6 +147,45 @@
   </div>
 </section>
 </main>
+<div id="model-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="model-modal-title">
+  <div class="modal-panel">
+    <div class="modal-header">
+      <div>
+        <h3 id="model-modal-title">模型配置</h3>
+        <small class="muted">支持任意 OpenAI 兼容接口；保存后热生效，无需重启实验台。</small>
+      </div>
+      <button type="button" id="model-modal-close" class="modal-close" aria-label="关闭模型配置">×</button>
+    </div>
+    <div class="label" style="margin-top:0">快速选择常见服务商</div>
+    <div id="cfg-presets" class="preset-list"></div>
+    <form id="model-config-form">
+      <input id="cfg-provider" type="hidden" value="deepseek">
+      <div class="modal-field">
+        <label for="cfg-base-url">API Base URL</label>
+        <input id="cfg-base-url" type="url" required placeholder="例如：https://api.deepseek.com/v1">
+      </div>
+      <div class="modal-field">
+        <label for="cfg-model">模型名称（Model）</label>
+        <input id="cfg-model" type="text" required placeholder="例如：deepseek-chat、qwen-plus、gpt-4o-mini">
+      </div>
+      <div class="modal-field">
+        <label for="cfg-api-key">API Key</label>
+        <input id="cfg-api-key" type="password" autocomplete="off" placeholder="请粘贴你的大模型 API Key">
+        <small id="cfg-key-hint" class="muted">仅写入本机 .env 文件（已被 .gitignore 忽略），页面不回显明文。</small>
+      </div>
+      <div class="modal-field">
+        <label for="cfg-timeout">单次调用超时（秒）</label>
+        <input id="cfg-timeout" type="number" min="5" max="180" value="45" required>
+      </div>
+      <div id="cfg-feedback" class="modal-feedback" hidden role="status"></div>
+      <div class="modal-footer">
+        <button type="button" id="cfg-test-btn">测试连通性</button>
+        <button type="submit" id="cfg-save-btn" class="primary">保存并生效</button>
+      </div>
+    </form>
+    <p class="muted" style="font-size:12px;margin:14px 0 0">安全提示：配置仅保存在本机 <code>data/platform/model_provider.json</code> 与 <code>.env</code>（仅当前用户可读），请勿将本服务直接暴露到公网。</p>
+  </div>
+</div>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -190,6 +262,11 @@ function resultCard(result, title, enabled) {
 $('query-form').addEventListener('submit',async event=>{
   event.preventDefault();
   const question=$('question').value.trim(); if(!question){$('query-error').innerHTML='<div class="error">请输入非空问题。</div>';return;}
+  if(modelState && !modelState.ready){
+    $('query-error').innerHTML='<div class="error">当前尚未配置大模型，请先在弹窗中填入服务商地址与 API Key，再运行实时问数。</div>';
+    openModelModal();
+    return;
+  }
   const compare=$('query-mode').value==='compare';
   const left=selectedPlugins('left'), right=selectedPlugins('right');
   const payload={question,as_of:$('as-of').value};
@@ -314,7 +391,7 @@ function renderEvaluation() {
   container.className = '';
   if (!rounds.length && (evalVersion === 'v2.0' || !questions.length)) {
     const message = evalVersion === 'v2.0' ?
-      '等待接入 Claude 制定的 v2.0 开发集并运行首版评测。完成后刷新，即可查看完整 L1–L5 执行链路与 Prompt 投喂详情。' :
+      '暂无 v2.0 开发集评测报告。运行评测脚本后刷新，即可查看完整 L1–L5 执行链路与上下文投喂详情。' :
       '暂无历史开发集评测记录。';
     container.innerHTML = `<div class="card placeholder"><h3>暂无开发集跑测结果</h3><p>${message}</p></div>`;
     return;
@@ -666,12 +743,166 @@ $('log-rows').addEventListener('click', event=>{
   button.textContent = row.hidden ? '展开' : '收起';
 });
 
+let modelState = null;
+let modelConnectionVerified = false;
+const defaultPresets = [
+  {id:'deepseek',label:'DeepSeek',provider:'deepseek',base_url:'https://api.deepseek.com/v1',model:'deepseek-chat'},
+  {id:'dashscope',label:'通义千问（DashScope）',provider:'dashscope',base_url:'https://dashscope.aliyuncs.com/compatible-mode/v1',model:'qwen-plus'},
+  {id:'zhipu',label:'智谱 GLM',provider:'zhipu',base_url:'https://open.bigmodel.cn/api/paas/v4',model:'glm-4-flash'},
+  {id:'moonshot',label:'Moonshot Kimi',provider:'moonshot',base_url:'https://api.moonshot.cn/v1',model:'moonshot-v1-8k'},
+  {id:'openai',label:'OpenAI',provider:'openai',base_url:'https://api.openai.com/v1',model:'gpt-4o-mini'},
+  {id:'custom',label:'自定义 OpenAI 兼容接口',provider:'openai_compatible',base_url:'',model:''},
+];
+
+function applyModelStatus(status, {verified = false} = {}) {
+  const ready = status.ready !== undefined ? Boolean(status.ready) : (status.api_key_ready !== undefined ? Boolean(status.api_key_ready) : true);
+  modelState = {...status, ready};
+  if (verified) modelConnectionVerified = true;
+  if (!ready) modelConnectionVerified = false;
+  if (status.default_as_of) $('as-of').value = status.default_as_of;
+  const button = $('model-status');
+  if (status.is_mock) {
+    button.textContent = '模拟模型 · 已就绪';
+    button.className = 'badge model-trigger good';
+  } else if (ready) {
+    const stateLabel = modelConnectionVerified ? '已连通' : '已就绪 · 配置';
+    button.textContent = `${status.model || '已配置模型'} · ${stateLabel}`;
+    button.className = 'badge model-trigger good';
+  } else {
+    button.textContent = '未配置模型 · 点击配置';
+    button.className = 'badge model-trigger warn';
+  }
+  const onboarding = $('model-onboarding');
+  if (onboarding) onboarding.hidden = ready;
+}
+
+function setCfgFeedback(tone, text) {
+  const box = $('cfg-feedback');
+  if (!text) { box.hidden = true; box.textContent = ''; return; }
+  box.hidden = false;
+  box.className = `modal-feedback ${tone}`;
+  box.textContent = text;
+}
+
+function renderPresets(activeId = '') {
+  const list = modelState?.presets?.length ? modelState.presets : defaultPresets;
+  $('cfg-presets').innerHTML = list.map(item =>
+    `<button type="button" class="preset-btn${item.id === activeId ? ' active' : ''}" data-preset="${esc(item.id)}">${esc(item.label)}</button>`
+  ).join('');
+}
+
+function openModelModal() {
+  const list = modelState?.presets?.length ? modelState.presets : defaultPresets;
+  const savedUrl = (modelState?.base_url || '').replace(/\/+$/, '');
+  const matched = list.find(item => item.base_url && item.base_url.replace(/\/+$/, '') === savedUrl);
+  const initial = matched || (modelState?.configured_file ? list.at(-1) : list[0]);
+  renderPresets(initial?.id || '');
+  $('cfg-provider').value = modelState?.provider || initial?.provider || 'openai_compatible';
+  $('cfg-base-url').value = modelState?.base_url || initial?.base_url || '';
+  $('cfg-model').value = modelState?.model || initial?.model || '';
+  $('cfg-timeout').value = modelState?.timeout_seconds || 45;
+  $('cfg-api-key').value = '';
+  if (modelState?.api_key_ready && modelState?.api_key_masked) {
+    $('cfg-api-key').placeholder = `当前已配置（${modelState.api_key_masked}），留空则保持不变`;
+    $('cfg-key-hint').textContent = `已在本机检测到密钥（${modelState.api_key_masked}）；仅在更换密钥时重新填写。`;
+  } else {
+    $('cfg-api-key').placeholder = '请粘贴你的大模型 API Key';
+    $('cfg-key-hint').textContent = '仅写入本机 .env 文件（已被 .gitignore 忽略），页面不回显明文。';
+  }
+  setCfgFeedback('', '');
+  $('model-modal').hidden = false;
+  ($('cfg-base-url').value ? $('cfg-api-key') : $('cfg-base-url')).focus?.();
+}
+
+function closeModelModal() {
+  $('model-modal').hidden = true;
+}
+
+function collectModelPayload() {
+  return {
+    provider: $('cfg-provider').value.trim() || 'openai_compatible',
+    base_url: $('cfg-base-url').value.trim(),
+    model: $('cfg-model').value.trim(),
+    api_key: $('cfg-api-key').value.trim(),
+    timeout_seconds: Number($('cfg-timeout').value) || 45,
+  };
+}
+
+async function postModelApi(path, payload) {
+  const response = await fetch(path, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-Lab-Request': '1'},
+    body: JSON.stringify(payload),
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.message || data.error || `请求失败（${response.status}）`);
+  return data;
+}
+
+$('model-status').addEventListener('click', openModelModal);
+$('onboarding-config-btn')?.addEventListener('click', openModelModal);
+$('onboarding-eval-btn')?.addEventListener('click', () => switchTab('eval', true));
+$('model-modal-close').addEventListener('click', closeModelModal);
+$('model-modal').addEventListener('click', event => { if (event.target === $('model-modal')) closeModelModal(); });
+document.addEventListener('keydown', event => { if (event.key === 'Escape' && !$('model-modal').hidden) closeModelModal(); });
+
+$('cfg-presets').addEventListener('click', event => {
+  const btn = event.target.closest('[data-preset]');
+  if (!btn) return;
+  const list = modelState?.presets?.length ? modelState.presets : defaultPresets;
+  const preset = list.find(item => item.id === btn.dataset.preset);
+  if (!preset) return;
+  renderPresets(preset.id);
+  $('cfg-provider').value = preset.provider;
+  if (preset.base_url) $('cfg-base-url').value = preset.base_url;
+  if (preset.model) $('cfg-model').value = preset.model;
+  setCfgFeedback('', '');
+});
+
+$('cfg-test-btn').addEventListener('click', async () => {
+  const testBtn = $('cfg-test-btn'), saveBtn = $('cfg-save-btn');
+  testBtn.disabled = saveBtn.disabled = true;
+  setCfgFeedback('info', '正在测试模型连通性，请稍候…');
+  try {
+    const result = await postModelApi('/api/model-config/test', collectModelPayload());
+    setCfgFeedback('good', result.message || '连接成功。');
+    if (modelState?.ready) applyModelStatus(modelState, {verified: true});
+  } catch (error) {
+    setCfgFeedback('bad', error.message || '连通性测试失败。');
+  } finally {
+    testBtn.disabled = saveBtn.disabled = false;
+  }
+});
+
+$('model-config-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const testBtn = $('cfg-test-btn'), saveBtn = $('cfg-save-btn');
+  testBtn.disabled = saveBtn.disabled = true;
+  setCfgFeedback('info', '正在保存到本机配置…');
+  try {
+    const saved = await postModelApi('/api/model-config', collectModelPayload());
+    applyModelStatus(saved);
+    $('query-error').textContent = '';
+    setCfgFeedback('good', `已保存模型配置（${saved.model}），无需重启，现可直接运行实时问数。`);
+    $('cfg-api-key').value = '';
+    if (saved.api_key_masked) {
+      $('cfg-api-key').placeholder = `当前已配置（${saved.api_key_masked}），留空则保持不变`;
+      $('cfg-key-hint').textContent = `已在本机检测到密钥（${saved.api_key_masked}）；仅在更换密钥时重新填写。`;
+    }
+  } catch (error) {
+    setCfgFeedback('bad', error.message || '保存失败。');
+  } finally {
+    testBtn.disabled = saveBtn.disabled = false;
+  }
+});
+
 renderExamples();
 api('/api/model-status').then(status => {
-  $('as-of').value = status.default_as_of;
-  $('model-status').textContent = `${status.is_mock ? '模拟模型' : status.model || '模型'} · ${status.api_key_ready ? '配置就绪（未测连通性）' : '待配置 API Key'}`;
-  $('model-status').className = `badge ${status.api_key_ready ? 'good' : 'warn'}`;
-}).catch(() => { $('model-status').textContent = '模型状态读取失败'; });
+  applyModelStatus(status);
+}).catch(() => {
+  $('model-status').textContent = '模型状态读取失败 · 点击配置';
+  $('model-status').className = 'badge model-trigger warn';
+});
 
 document.addEventListener('DOMContentLoaded', loadEvaluation, {once: true});
 </script>

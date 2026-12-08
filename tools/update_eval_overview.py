@@ -49,7 +49,7 @@ def main() -> None:
     lines: list[str] = [
         "# AI 问数（DataAgent）评测与演进总览",
         "",
-        f"> 本文档由 `tools/update_eval_overview.py` 自动同步生成，始终展示**最新评测基准集（共 {len(bench['questions'])} 题，观测快照日 {bench['as_of']}）**与**历史每一轮优化的量化演进记录**，便于复盘与面试演示。",
+        f"> 本文档由 `tools/update_eval_overview.py` 自动同步生成，始终展示**最新评测基准集（共 {len(bench['questions'])} 题，观测快照日 {bench['as_of']}）**与**历史每一轮优化的量化演进记录**，便于复盘与实验分析。",
         "",
         "---",
         "",

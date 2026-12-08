@@ -635,7 +635,7 @@ const versioned = {
   assert.equal((ui.expandFirst().match(/data-ti-round=/g) ?? []).length, 6);
   ui.select('v2.0');
   assert.equal(ui.tabs.hidden, false);
-  assert.match(ui.get('eval-content').innerHTML, /等待接入 Claude 制定的 v2.0 开发集/);
+  assert.match(ui.get('eval-content').innerHTML, /暂无 v2\.0 开发集评测报告/);
   assert.doesNotMatch(ui.get('eval-content').innerHTML, /逐题对比/);
   ui.show('probes');
   assert.match(ui.get('probe-content').innerHTML, /暂无归因探针跑测记录/);

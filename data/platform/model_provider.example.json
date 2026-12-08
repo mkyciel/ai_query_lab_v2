@@ -1,7 +1,7 @@
 {
-  "provider": "openai_compatible",
-  "base_url": "https://your-provider.example.com/v1",
-  "model": "your-cheap-model",
+  "provider": "deepseek",
+  "base_url": "https://api.deepseek.com/v1",
+  "model": "deepseek-chat",
   "api_key_env": "AI_QUERY_LAB_API_KEY",
   "timeout_seconds": 45
 }

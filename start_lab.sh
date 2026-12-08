@@ -28,8 +28,8 @@ try:
 except (OSError, ValueError, TypeError, AttributeError):
     print('模型配置读取失败。可先查看资产和历史评测，实时问数前请检查配置文件。', file=sys.stderr)
 else:
-    if not status['configured_file'] or not status['api_key_ready']:
-        print('资产和历史评测可直接查看。体验实时问数前，请按 README 配置模型和 API Key。', file=sys.stderr)
+    if not status.get('ready'):
+        print('提示：尚未配置大模型。打开页面后可直接查看消融评测看板与元数据管理，或点击右上角「未配置模型 · 点击配置」完成 30 秒配置后体验实时问数。', file=sys.stderr)
 PY
 
 exec python3 src/app.py "$@"

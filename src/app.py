@@ -19,7 +19,7 @@ from rdflib.exceptions import ParserError
 from eval_isolation import blind_summary, is_blind_benchmark
 from llm_audit import L0, LAYERS, LOG_STATUSES, load_recent_llm_logs
 from metric_governance_v2 import DependencyError, GovernanceError, METRIC_ID, MetricGovernance, compute_lineage
-from model_intent_adapter import config_status
+from model_intent_adapter import config_status, save_model_config, test_model_connection
 from ontology_governance_v2 import OntologyGovernance
 from plugins.semantic_router import load_intent_examples
 from project_paths import (
@@ -482,6 +482,21 @@ class Handler(BaseHTTPRequestHandler):
         if self._is_v2_path():
             return self._dispatch_v2("POST")
         path = urlparse(self.path).path
+        if path in ("/api/model-config", "/api/model-config/test"):
+            if not self._check_v2_write_request():
+                return self.send_json({"ok": False, "message": "此操作要求本机同源和 X-Lab-Request 请求头。"}, 403)
+            try:
+                payload = self._v2_body(optional=path.endswith("/test"))
+                if path.endswith("/test"):
+                    result = test_model_connection(payload or None)
+                    return self.send_json(result, 200 if result.get("ok") else 400)
+                status = save_model_config(payload)
+                status["default_as_of"] = DEFAULT_AS_OF
+                return self.send_json({"ok": True, **status})
+            except (GovernanceError, ValueError) as exc:
+                return self.send_json({"ok": False, "message": str(exc)}, 400)
+            except OSError:
+                return self.send_json({"ok": False, "message": "本地模型配置文件写入失败，请检查文件权限。"}, 500)
         if path not in ("/api/lab/query", "/api/lab/compare"):
             return self.send_error(404)
         try:
