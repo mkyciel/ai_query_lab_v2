@@ -16,6 +16,7 @@ from urllib.parse import parse_qs, urlparse
 
 from rdflib.exceptions import ParserError
 
+from blind_eval_runner import BLIND_EVAL_MANAGER, BlindRunnerError, MAX_BLIND_BODY_BYTES
 from eval_isolation import blind_summary, is_blind_benchmark
 from llm_audit import L0, LAYERS, LOG_STATUSES, load_recent_llm_logs
 from metric_governance_v2 import DependencyError, GovernanceError, METRIC_ID, MetricGovernance, compute_lineage
@@ -448,11 +449,45 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"logs": load_recent_llm_logs(limit, layer, status)})
             except OSError:
                 return self.send_json({"ok": False, "message": "本地审计日志读取失败。"}, 500)
+        if parsed.path == "/api/lab/blind-eval/status":
+            job_id = parse_qs(parsed.query).get("job_id", [None])[0]
+            return self.send_json({"ok": True, "job": BLIND_EVAL_MANAGER.get_status(job_id)})
+        if parsed.path == "/api/lab/blind-eval/details":
+            if not self._check_v2_write_request():
+                return self.send_json({"ok": False, "message": "此操作要求本机同源和 X-Lab-Request 请求头。"}, 403)
+            job_id = parse_qs(parsed.query).get("job_id", [None])[0]
+            try:
+                return self.send_json({"ok": True, "details": BLIND_EVAL_MANAGER.get_details(job_id)})
+            except BlindRunnerError as exc:
+                return self.send_json({"ok": False, "message": str(exc)}, 404)
+        if parsed.path == "/api/lab/blind-eval/export":
+            if not self._check_v2_write_request():
+                return self.send_json({"ok": False, "message": "此操作要求本机同源和 X-Lab-Request 请求头。"}, 403)
+            params = parse_qs(parsed.query)
+            job_id = params.get("job_id", [None])[0]
+            mode = params.get("mode", ["summary"])[0]
+            try:
+                content, filename = BLIND_EVAL_MANAGER.export_excel_bytes(job_id, mode)
+            except BlindRunnerError as exc:
+                return self.send_json({"ok": False, "message": str(exc)}, 400)
+            except Exception:
+                return self.send_json({"ok": False, "message": "Excel 生成失败，请确认已安装 openpyxl。"}, 500)
+            self.send_response(200)
+            self.send_header("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+            self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Length", str(len(content)))
+            self.end_headers()
+            self.wfile.write(content)
+            return
         governance_assets = {
             "/v2_governance.js": (WEB_DIR / "v2_governance.js", "text/javascript; charset=utf-8"),
             "/v2_governance.css": (WEB_DIR / "v2_governance.css", "text/css; charset=utf-8"),
             "/trace_inspector.js": (WEB_DIR / "trace_inspector.js", "text/javascript; charset=utf-8"),
             "/trace_inspector.css": (WEB_DIR / "trace_inspector.css", "text/css; charset=utf-8"),
+            "/blind_eval.js": (WEB_DIR / "blind_eval.js", "text/javascript; charset=utf-8"),
+            "/blind_eval.css": (WEB_DIR / "blind_eval.css", "text/css; charset=utf-8"),
         }
         if parsed.path in governance_assets and not parsed.params:
             file, content_type = governance_assets[parsed.path]
@@ -497,6 +532,33 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": False, "message": str(exc)}, 400)
             except OSError:
                 return self.send_json({"ok": False, "message": "本地模型配置文件写入失败，请检查文件权限。"}, 500)
+        if path in ("/api/lab/blind-eval/start", "/api/lab/blind-eval/cancel", "/api/lab/blind-eval/clear"):
+            if not self._check_v2_write_request():
+                return self.send_json({"ok": False, "message": "此操作要求本机同源和 X-Lab-Request 请求头。"}, 403)
+            try:
+                if path.endswith("/start"):
+                    payload = self._v2_body(max_bytes=MAX_BLIND_BODY_BYTES)
+                    plugins = parse_plugins(payload.get("plugins", {
+                        "metric_layer": True, "ontology_obda": True, "hybrid_rag": True,
+                        "guardrails": True, "agent_orchestrator": True,
+                    }))
+                    runs = payload.get("runs", 3)
+                    save_summary = payload.get("save_summary", True)
+                    if type(save_summary) is not bool:
+                        raise BlindRunnerError("save_summary 必须为布尔值。")
+                    job = BLIND_EVAL_MANAGER.start_job(payload.get("benchmark"), plugins, runs, save_summary=save_summary)
+                    return self.send_json({"ok": True, "job": job})
+                payload = self._v2_body(optional=True)
+                job_id = payload.get("job_id")
+                if job_id is not None and not isinstance(job_id, str):
+                    raise BlindRunnerError("job_id 格式不正确。")
+                if path.endswith("/cancel"):
+                    return self.send_json({"ok": True, "job": BLIND_EVAL_MANAGER.cancel_job(job_id)})
+                return self.send_json({"ok": True, "job": BLIND_EVAL_MANAGER.clear_details(job_id)})
+            except (BlindRunnerError, GovernanceError, ValueError) as exc:
+                return self.send_json({"ok": False, "message": str(exc)}, 400)
+            except Exception:
+                return self.send_json({"ok": False, "message": "盲测任务请求处理失败，请检查题集与服务状态。"}, 500)
         if path not in ("/api/lab/query", "/api/lab/compare"):
             return self.send_error(404)
         try:
@@ -577,18 +639,18 @@ class Handler(BaseHTTPRequestHandler):
                 return False
         return True
 
-    def _v2_body(self, optional=False):
+    def _v2_body(self, optional=False, *, max_bytes=MAX_BODY_BYTES):
         lengths = self.headers.get_all("Content-Length", [])
         if self.headers.get_all("Transfer-Encoding") is not None or len(lengths) > 1:
             raise GovernanceError("请求必须使用单个有效的 Content-Length。")
         if optional and not lengths:
             return {}
-        if not lengths or not re.fullmatch(r"[0-9]{1,6}", lengths[0]):
+        if not lengths or not re.fullmatch(r"[0-9]{1,9}", lengths[0]):
             raise GovernanceError("请求须提供有效的 Content-Length。")
         length = int(lengths[0])
         if optional and length == 0:
             return {}
-        if not 1 <= length <= MAX_BODY_BYTES:
+        if not 1 <= length <= max_bytes:
             raise GovernanceError("请求体长度超出允许范围。")
         if len(self.headers.get_all("Content-Type", [])) != 1 or self.headers.get_content_type() != "application/json":
             raise GovernanceError("有请求体时 Content-Type 必须为 application/json。")

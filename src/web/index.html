@@ -50,6 +50,7 @@
 </style>
 <link rel="stylesheet" href="/v2_governance.css">
 <link rel="stylesheet" href="/trace_inspector.css">
+<link rel="stylesheet" href="/blind_eval.css">
 <script defer src="/v2_governance.js"></script>
 </head>
 <body>
@@ -633,32 +634,41 @@ function renderBlindEvaluation() {
     return [[label, number(values.length), format(values.reduce((sum, value) => sum + value, 0) / values.length),
       format(Math.min(...values)), format(Math.max(...values))]];
   });
-  $('blind-content').innerHTML = `<article class="card"><h3>外部测试集盲测</h3>
-    <p class="muted">这里只展示汇总得分和运行成本，题目原文与标准 SQL 保存在隔离环境中。</p>
+  $('blind-content').innerHTML = `<div id="blind-runner-mount"></div><article class="card"><h3>历史盲测汇总记录</h3>
+    <p class="muted">这里仅展示已落盘的脱敏汇总得分与运行成本，不含题目原文、标准 SQL 或逐题回答。</p>
     ${stability.length ? `<div class="eval-stability"><h4>多轮稳定性</h4>
       ${summaryTable(['指标', '有效轮次', '均值', '最小', '最大'], stability)}</div>` : ''}
     ${summaries.length ? summaryTable(
       ['轮次', '汇总准确率', '分类得分', '覆盖率', '过度澄清率', '错误归因分布', 'Token', '时延（毫秒）'],
       summaries.map((summary, index) => {
         const [accuracy, coverage, clarification, tokens, latency] = metrics.map(([, read]) => read(summary));
+        const errors = (summary.business_error_attribution && Object.keys(summary.business_error_attribution).length)
+          ? summary.business_error_attribution : (summary.error_attribution ?? summary.error_distribution);
         return [number(index + 1), percent(accuracy),
           blindNumbers(summary.by_category ?? summary.category_scores, item => percent(item?.accuracy ?? item?.score ?? item),
-            key => /^C[0-9]+(?:_[a-z0-9_]+)?$/i.test(key)),
+            key => /^(?:[A-H][0-9]?_[a-z0-9_]+|C[0-9]+(?:_[a-z0-9_]+)?|其他分类\s*\d+)$/i.test(key)),
           percent(coverage), percent(clarification),
-          blindNumbers(summary.error_attribution ?? summary.error_distribution, item => number(item?.count ?? item),
-            key => /^[a-z][a-z0-9_]{0,60}$/i.test(key)),
+          blindNumbers(errors, item => number(item?.count ?? item),
+            key => /^(?:[a-z][a-z0-9_]{0,60}|[\u4e00-\u9fff]{2,12})$/i.test(key)),
           Number.isFinite(tokens) ? number(tokens) : blindNumbers(tokens, number, usageKeys),
           Number.isFinite(latency) ? number(latency) : blindNumbers(latency, number, usageKeys)];
-      })) : '<p class="muted">暂无盲测汇总记录。完成盲测跑测后刷新页面即可查看。</p>'}</article>`;
+      })) : '<p class="muted">暂无历史盲测汇总记录。在上方操作台完成一次盲测后会自动显示。</p>'}</article>`;
+  const mount = $('blind-runner-mount');
+  if (mount && window.blindEvalRunner) {
+    window.blindEvalRunner.mount(mount, {onComplete: () => loadEvaluation({preserveView: true})});
+  }
 }
 
-async function loadEvaluation() {
+async function loadEvaluation(options) {
+  const preserveView = options?.preserveView === true;
   try {
     const data = await api('/api/lab/eval-overview');
     evalVersions = data.versions ?? {
       'v1.0': {has_test_eval: false, dev_eval: data.dev_eval ?? data, test_eval: data.test_eval},
     };
-    selectEvalVersion(data.default_version ?? 'v1.0');
+    const nextVersion = preserveView ? evalVersion : (data.default_version ?? 'v1.0');
+    const nextView = preserveView ? evalView : 'dev';
+    selectEvalVersion(nextVersion, nextView);
     evalVersionControl.disabled = false;
   } catch (error) {
     $('benchmark-badge').textContent = '评测读取失败';
@@ -952,5 +962,6 @@ api('/api/model-status').then(status => {
 document.addEventListener('DOMContentLoaded', loadEvaluation, {once: true});
 </script>
 <script defer src="/trace_inspector.js"></script>
+<script defer src="/blind_eval.js"></script>
 </body>
 </html>
